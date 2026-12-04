@@ -21,3 +21,6 @@ At the start of each phase in `private/design.md` section 14, or when a design q
 - Every issue traces to the design.
 - No new technology outside section 4.
 - Each phase ends with something Billy can run and see.
+
+## Note
+Make the last item of phase A a checklist step for me: add the CI workflow's check to the "protect main" ruleset as a required status check, and note it in PROGRESS.md.
