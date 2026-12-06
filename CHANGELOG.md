@@ -14,7 +14,11 @@ All notable changes to this project are documented here. The format follows
   conditions, a session state machine with server-side scoring, comprehension check,
   practice items and an attention item, quality flags and exclusions, provenance for every
   session, and the `validate` and `schema` command-line tools.
+- Phase C (participant API), in progress: database tables and a repository for studies,
+  sessions and responses (migration `0002`).
 
 ### Changed
 - The aid library folder is `aids/` (it was `strategies/`), and `materials.aid_library` is
   required in every study config.
+- The attention item's response no longer carries a task type (it is `null`: the item belongs
+  to no task type).

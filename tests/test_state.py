@@ -140,7 +140,7 @@ def test_state_freezes_hashes_selection_and_answer_keys() -> None:
     )
     assert (
         state.aid_library_sha256
-        == hashlib.sha256((ROOT / (config.materials.aid_library or "")).read_bytes()).hexdigest()
+        == hashlib.sha256((ROOT / config.materials.aid_library).read_bytes()).hexdigest()
     )
     assert state.mode == "demo" and state.explain_mode is True
     assert state.started_at.utcoffset() == timedelta(0)
