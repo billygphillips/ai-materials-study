@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 in review (PR open). Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 in review. Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,10 +13,10 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done: PR #29 (#18, B1) merged. Implemented #19 (B2) on `feat/puzzle-generator`: `engine/materials.py` (item model and `load_items`), `materials/generate.py` (seeded generator, brute-force solver, runnable as `python -m materials.generate`), committed `materials/puzzles.yaml` (seed 1: 12 scored plus 1 practice per task type, one attention item), `tests/test_materials.py` (independent brute force in the tests). Learning note added to private notes.
-- Branches open: `feat/puzzle-generator`
-- Pull requests open: B2 (#19), awaiting Reviewer
-- Note for #20 and #28: item `task_type` is a free string (so `anagram` fits); the attention item has `task_type: attention_check`, `is_attention: true`; practice items have ids like `tc-p1`.
+- Done: PR #30 (#19, B2) merged. Implemented #20 (B3) on `feat/demo-aids`: `engine/aids.py` (`Aid` model, `load_aids` for JSONL with file and line in errors), `strategies/demo_strategies_v1.jsonl` (3 invented strategies per task type), `materials/hints_puzzles.yaml` (8 scored anagram items, 1 practice, 1 attention) and `strategies/demo_hints_v1.jsonl` (one hint per scored anagram, linked by `item_id`), `tests/test_aids.py`. Learning note added to private notes.
+- Branches open: `feat/demo-aids`
+- Pull requests open: B3 (#20), awaiting Reviewer
+- Note for #21 and #28: strategies have no `item_id` and apply to every item of their `task_type`; each hint has an `item_id` naming its puzzle in `materials/hints_puzzles.yaml`. Anagram answer letters are balanced (2 each of A to D). The anagram items use `seed: 0` and `generator_version: hand-written` as placeholders.
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -52,8 +52,8 @@ Start of phase C, before any React screens:
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #19 pull request; Architect merges after APPROVE and green CI.
-2. Engineer starts #20 (B3); then #21, #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #20 pull request (including the local 6-word overlap check against `~/Projects/private-notes/`); Architect merges after APPROVE and green CI.
+2. Engineer starts #21 (B4); then #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
 3. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
@@ -76,4 +76,4 @@ Start of phase C, before any React screens:
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 1 / 8 | no | #18 merged; #19 in review; #20 to #24 and #28 planned |
+| B | 2 / 8 | no | #18, #19 merged; #20 in review; #21 to #24 and #28 planned |

@@ -17,8 +17,6 @@ from typing import Any, Literal
 
 import yaml
 from pydantic import (
-    BaseModel,
-    ConfigDict,
     Field,
     TypeAdapter,
     ValidationError,
@@ -27,6 +25,7 @@ from pydantic import (
     model_validator,
 )
 
+from engine.base import FrozenModel
 from engine.yaml_io import load_yaml
 
 
@@ -34,17 +33,13 @@ class ConfigError(ValueError):
     """The config could not be read or is invalid. The message names the file and fields."""
 
 
-class _Model(BaseModel):
-    """Base for every config block: unknown fields are errors, and models are read-only
-    (frozen), so a validated config cannot change after its hash was taken."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
+# Config blocks are frozen (see FrozenModel) so that a validated config cannot change after
+# its hash was taken.
 
 # ---------------------------------------------------------------- design
 
 
-class Design(_Model):
+class Design(FrozenModel):
     type: Literal["within", "between"] = Field(
         description="within: every participant sees both conditions; between: one condition each."
     )
@@ -90,7 +85,7 @@ class Design(_Model):
         return self
 
 
-class Materials(_Model):
+class Materials(FrozenModel):
     problems: str = Field(description="Path to the puzzle items file, stored as written.")
     aid_library: str | None = Field(
         default=None, description="Path to the aid library (JSONL); null if the study has no aids."
@@ -106,14 +101,14 @@ class Materials(_Model):
 # ---------------------------------------------------------------- flow, checks, caps
 
 
-class ComprehensionCheck(_Model):
+class ComprehensionCheck(FrozenModel):
     must_pass: bool = Field(description="Participants must pass before the study continues.")
     max_attempts: int = Field(
         ge=1, description="Attempts allowed before the participant is stopped."
     )
 
 
-class Flow(_Model):
+class Flow(FrozenModel):
     consent: bool = Field(default=True, description="Show a consent step.")
     comprehension_check: ComprehensionCheck | None = Field(
         default=None, description="Comprehension check settings; null to skip the check."
@@ -129,7 +124,7 @@ class Flow(_Model):
     )
 
 
-class Checks(_Model):
+class Checks(FrozenModel):
     attention_item: bool = Field(default=True, description="Include one attention-check item.")
     min_seconds_per_item: float = Field(
         default=3, ge=0, description="Answers faster than this count as too fast."
@@ -142,7 +137,7 @@ class Checks(_Model):
     )
 
 
-class Caps(_Model):
+class Caps(FrozenModel):
     max_sessions: int = Field(ge=1, description="Maximum sessions allocated, incomplete included.")
     starts_per_ip_per_hour: int = Field(ge=1, description="Session starts allowed per IP per hour.")
 
@@ -150,7 +145,7 @@ class Caps(_Model):
 # ---------------------------------------------------------------- participants
 
 
-class Completion(_Model):
+class Completion(FrozenModel):
     mode: Literal["code", "redirect"] = Field(
         default="code", description="Show a completion code or redirect to another site."
     )
@@ -166,7 +161,7 @@ class Completion(_Model):
         return self
 
 
-class Participants(_Model):
+class Participants(FrozenModel):
     id_param: str = Field(
         default="participant_id", description="URL parameter with the participant ID."
     )
@@ -189,13 +184,13 @@ class Participants(_Model):
 # and extra="forbid" rejects mappings with any other or additional key.
 
 
-class FractionFastAbove(_Model):
+class FractionFastAbove(FrozenModel):
     fraction_fast_above: float = Field(
         ge=0, le=1, description="Exclude if the fraction of too-fast answers is above this."
     )
 
 
-class BotFlagScoreAtLeast(_Model):
+class BotFlagScoreAtLeast(FrozenModel):
     bot_flag_score_at_least: int = Field(
         ge=0, description="Exclude if the bot flag score is at least this."
     )
@@ -206,7 +201,7 @@ ExclusionRule = (
 )
 
 
-class Analysis(_Model):
+class Analysis(FrozenModel):
     primary: str = Field(description="Name of the pre-planned primary analysis.")
     secondary: tuple[str, ...] = Field(default_factory=tuple, description="Secondary analyses.")
     planned_n: int = Field(ge=1, description="Planned sample size, justified by the power curve.")
@@ -215,7 +210,7 @@ class Analysis(_Model):
 # ---------------------------------------------------------------- the whole config
 
 
-class StudyConfig(_Model):
+class StudyConfig(FrozenModel):
     study_id: str = Field(description="Short identifier of the study.")
     version: str = Field(description="Version of this config.")
     title: str = Field(description="Study title.")
