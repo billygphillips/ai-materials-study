@@ -4,6 +4,11 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ## Decisions
 
+### 2026-12-06: MIT licence and a citation file
+- **Decision:** the repository is released under the MIT licence, with a `CITATION.cff` file so that GitHub offers a citation. Third-party parts keep their own licences (for example the Roboto fonts, under the Apache 2.0 licence, once they are added).
+- **Why:** researchers should be able to copy, adapt and run the template for their own studies, including inside institutes, with as few conditions as possible; MIT is the most common licence for research software and is short enough to read.
+- **Alternatives:** Apache 2.0 (adds an explicit patent grant and more conditions; nothing here needs it); GPL (would require derived versions to stay open, which could stop institutes adapting it internally).
+
 ### 2026-12-06: A template for testing people or language models
 - **Decision:** the project is presented as a reusable experiment template. A study measures how well people, or language models, answer items that have one correct answer, in conditions with and without an aid (an AI-written strategy, for instance). The template covers the parts researchers would otherwise build themselves (design and counterbalancing, the screens participants use, storage, analysis), so that little programming is needed, and coding agents can assist with setup. Language models are full participants: a researcher can send any study to a model from their own installation, with the key for the model provider kept in their local `.env` (one provider in v0.1.0). Each session records which kind of participant took it; results are always split by that type and never combined, and comparing people with models is its own clearly named analysis. The public demo never contacts a model provider; it shows one small model run that was recorded in advance and is marked as such. Scripted bots remain for pilots and CI.
 - **Why:** a study of models uses the same items, scoring and analysis as a study of people, so the existing pipeline already supports it; stating this opens the template to more researchers without new machinery.

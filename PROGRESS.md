@@ -59,13 +59,13 @@ Issues (label `phase-C`): #49 (C0, housekeeping), #47 (C1, database models and r
 
 Start of phase C, before any React screens:
 1. UI style guide: ported from Billy's draft to git-ignored `private/STYLE.md` (done 2026-12-06); updated with Billy's choice after the mockups.
-2. Static HTML mockups in git-ignored `private/mockups/`, in two rounds: four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); **Billy picks one**; then a researcher workspace view, a participant puzzle page with the strategy box, and explain mode in the chosen style. Based on Billy's private reference screenshots (never committed). All copy is `TODO(Billy): text`.
+2. Static HTML mockups in git-ignored `private/mockups/`, in two rounds: four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); **Billy picks one**; then a researcher workspace view, a participant puzzle page with the strategy box, and explain mode in the chosen style. Based on Billy's private reference screenshots (never committed). All copy is `TODO(Billy): text`. *(Superseded 2026-12-06: round 1 was rejected; round 1b was approved, and agents now draft all text.)*
 3. **Billy approves the mockups** before React work starts; record the approval here.
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at 1440px and 390px; Engineers check screenshots against `private/STYLE.md` and the mockups after UI changes and attach them to the pull request.
 
 Practice feedback appears in the public state of the step after the practice item (`practice_feedback` in the public state; the engine fills it from the submit that answered the practice item); the UI for #26 must show it there.
 
-Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a drafted note telling participants not to type personal information in the scratch pad (listed in #69) (it may be recorded: `flow.scratch_pad.record`).
+Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a drafted note telling participants not to type personal information in the scratch pad, since it may be recorded (`flow.scratch_pad.record`); list it in #69.
 
 ## Docs track and start page (planned 2026-12-06)
 Issues #57 to #72.
@@ -127,7 +127,7 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 - The style guide and mockups gate phase C screens; both are private build aids (`private/STYLE.md`, `private/mockups/`).
 - Approved implied dependencies: uvicorn, httpx (dev), psycopg[binary], pydantic-settings.
 - Per-pull-request explain-back replaced by a private explainer per phase (`private/explainers/`); all learning material is private.
-- Agents draft invented demo materials (plausible fake questions and strategies); Billy writes participant-facing, landing-page and guided-tour text.
+- Agents draft invented demo materials (plausible fake questions and strategies); Billy writes participant-facing, landing-page and guided-tour text. *(Superseded: agents now draft all text; see "Agents draft all text".)*
 - Demo task types: `truth_chain`, `swap_tracking`, `order_deduction`. Researcher walkthrough becomes a tabbed workspace with a guided tour. PyYAML approved. Explainers are written for a total beginner (2026-12-06).
 
 ## Phase status

@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this template in your research, please cite it as below."
+title: "ai-materials-study: a reusable template for experiments that test people or language models with and without aids"
+authors:
+  - family-names: Phillips
+    given-names: Billy
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/billygphillips/ai-materials-study"
+type: software
