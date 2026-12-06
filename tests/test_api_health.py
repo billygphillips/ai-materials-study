@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy.engine import make_url
 
 from api.main import create_app
 from api.settings import Settings
@@ -22,7 +23,7 @@ def client(tmp_path: Path) -> TestClient:
 
 
 def test_health_shape_and_commit_from_settings(tmp_path: Path) -> None:
-    client = make_client(f"sqlite:///{tmp_path / 't.db'}", git_commit="abc123")
+    client = make_client(f"sqlite:///{tmp_path / 't.db'}", GIT_COMMIT="abc123")
     body = client.get("/health").json()
     assert body == {"status": "ok", "version": body["version"], "git_commit": "abc123"}
     assert body["version"]
@@ -32,6 +33,7 @@ def test_health_commit_falls_back_to_unknown(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.delenv("GIT_COMMIT", raising=False)
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
     client = make_client(f"sqlite:///{tmp_path / 't.db'}")
     assert client.get("/health").json()["git_commit"] == "unknown"
 
@@ -39,6 +41,25 @@ def test_health_commit_falls_back_to_unknown(
 def test_git_commit_is_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GIT_COMMIT", "fromenv")
     assert Settings(_env_file=None).git_commit == "fromenv"
+
+
+def test_git_commit_is_read_from_render_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GIT_COMMIT", raising=False)
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "fromrender")
+    assert Settings(_env_file=None).git_commit == "fromrender"
+
+
+def test_git_commit_wins_over_render_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_COMMIT", "ours")
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "fromrender")
+    assert Settings(_env_file=None).git_commit == "ours"
+
+
+def test_render_postgres_url_scheme_uses_psycopg3() -> None:
+    # Render gives DATABASE_URL as postgresql://...; SQLAlchemy 2.1 maps that scheme
+    # to psycopg 3 (the driver we install), so no "+psycopg" rewrite is needed.
+    url = make_url("postgresql://user:pw@host:5432/db")
+    assert url.get_dialect().driver == "psycopg"
 
 
 def test_health_db_ok(client: TestClient) -> None:

@@ -5,8 +5,8 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 ## Decisions
 
 ### 2026-12-06: Host on Render
-- **Decision:** Render for API (Starter web service, Docker), managed Postgres (`basic-256mb`) and the React frontend (static site), all in the Frankfurt region, configured with a `render.yaml` Blueprint.
-- **Why:** a fixed, predictable cost (about $13/month); paid services do not sleep; the frontend is a native, free static site with a CDN rather than a container; managed Postgres includes point-in-time recovery; one readable config file in the repo.
+- **Decision:** Render for API (Docker web service, plan `0.5c-512mb`, $7/month), managed Postgres (plan `0.1c-256mb`, $6/month plus 1 GB storage at $0.30, version 16 to match Compose) and the React frontend (static site), all in the Frankfurt region, configured with a `render.yaml` Blueprint. The plan IDs replace Render's older "Starter" and "Basic" names.
+- **Why:** a fixed, predictable cost (about $13.30/month); paid services do not sleep; the frontend is a native, free static site with a CDN rather than a container; managed Postgres includes point-in-time recovery; one readable config file in the repo.
 - **Alternatives:** Railway (Hobby, $5/month plus usage). Also always-on and pleasant to use, but billing is usage-based and a static frontend has to be served from a container (for example Caddy). Render's free tier was rejected because free web services sleep after 15 minutes and free Postgres expires after 30 days.
 
 ### 2026-12-06: Frontend in plain JavaScript

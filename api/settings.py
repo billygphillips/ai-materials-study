@@ -1,5 +1,6 @@
 """Configuration, read from environment variables (and a local .env file)."""
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,8 +14,11 @@ class Settings(BaseSettings):
     # Comma-separated origins. Kept as a plain string because pydantic-settings
     # would otherwise expect JSON for a list field; see cors_origin_list.
     cors_origins: str = ""
-    # Set by the build or host to the git commit being served.
-    git_commit: str = "unknown"
+    # The git commit being served. GIT_COMMIT is set by us (Docker, CI); Render sets
+    # RENDER_GIT_COMMIT and render.yaml cannot rename a variable, so accept both.
+    git_commit: str = Field(
+        default="unknown", validation_alias=AliasChoices("GIT_COMMIT", "RENDER_GIT_COMMIT")
+    )
     app_version: str = "0.1.0"
 
     @property
