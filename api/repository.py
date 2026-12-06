@@ -114,30 +114,24 @@ def _find_study(db: Session, study_id: str, digest: str) -> Study | None:
 def allocate_counter(db: Session, study: Study) -> int:
     """Return the next counter value (0 for the first session) and record it as taken.
 
-    Everything happens in the caller's transaction. The increment is written first, as an
-    UPDATE: that takes the write lock (a row lock on Postgres, the database write lock on
-    SQLite), so two concurrent starts queue up and never read the same value. The value is
-    then read back with SELECT ... FOR UPDATE (a no-op on SQLite, which has no row locks).
-    Doing the write first, instead of read then write, is what keeps SQLite safe too: its
-    transactions only start at the first write, so a read-first version could let two
-    threads read the same number. SQLite still serialises all writers, so it is only for
-    tests and a single process; Postgres is the real deployment.
+    Everything happens in the caller's transaction, in one statement: `UPDATE ... SET
+    allocated = allocated + 1 RETURNING allocated`. An UPDATE takes the write lock (a row
+    lock on Postgres, the database write lock on SQLite), so two concurrent starts queue up
+    and never get the same value. Write first, instead of read then write, is what keeps
+    SQLite safe too: its transactions only start at the first write, so a read-first version
+    could let two threads read the same number. SQLite still serialises all writers, so it
+    is only for tests and a single process; Postgres is the real deployment. The lock is held
+    until the caller commits, so keep the transaction short.
     """
-    locked = db.execute(
+    allocated = db.scalar(
         update(AssignmentCounter)
         .where(AssignmentCounter.study_pk == study.id)
         .values(allocated=AssignmentCounter.allocated + 1)
+        .returning(AssignmentCounter.allocated)
     )
-    if locked.rowcount != 1:  # type: ignore[attr-defined]
+    if allocated is None:
         raise RepositoryError(f"study {study.study_id!r} has no assignment counter")
-    counter = db.scalar(
-        select(AssignmentCounter)
-        .where(AssignmentCounter.study_pk == study.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    assert counter is not None
-    return counter.allocated - 1
+    return allocated - 1
 
 
 # Sessions ------------------------------------------------------------------------------
@@ -188,9 +182,11 @@ def create_session(
             select(StudySession.id).where(
                 StudySession.study_id == study.study_id,
                 StudySession.participant_id == participant_id,
+                StudySession.participant_type.in_(("human", "human_demo")),
             )
         )
         if taken is not None and participant_type in ("human", "human_demo"):
+            # Only human rows count, so another integrity error is not mislabelled.
             raise DuplicateParticipantError(
                 f"participant {participant_id!r} already has a session in this study"
             ) from error

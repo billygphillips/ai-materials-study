@@ -10,12 +10,14 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import Engine, inspect, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api import repository as repo
 from api.db import make_engine
-from api.models import Base, ResponseRow, StudySession
+from api.models import AssignmentCounter, Base, ResponseRow, StudySession
 from engine.assign import assign
+from engine.config import config_hash
 from engine.state import SessionState, make_state
 from tests.session_builders import CLEAN_SECONDS, ROOT, T0, load, play
 
@@ -82,15 +84,33 @@ def test_create_study_stores_snapshot_and_is_idempotent(engine: Engine) -> None:
         assert study.created_at.utcoffset() == timedelta(0)
 
 
-def test_different_config_hash_is_a_different_study_row(engine: Engine) -> None:
-    config, _ = load("strategy_demo")
-    changed = config.model_copy(update={"seed_note": None}) if False else None  # placeholder
-    other, _ = load("hints_demo")
+def test_new_config_hash_is_a_new_study_row_but_participants_stay_unique(
+    engine: Engine,
+) -> None:
+    config, cells = load("strategy_demo")
+    edited = config.model_copy(update={"explain_mode": not config.explain_mode})
+    assert edited.study_id == config.study_id and config_hash(edited) != config_hash(config)
     with Session(engine) as db, db.begin():
-        first = repo.create_study(db, config, root=ROOT, now=NOW)
-        second = repo.create_study(db, other, root=ROOT, now=NOW)
-        assert first.id != second.id
-    assert changed is None
+        first = make_study(db)
+        assert repo.allocate_counter(db, first) == 0
+        assert repo.allocate_counter(db, first) == 1
+        create(db, "p1")
+        second = repo.create_study(db, edited, root=ROOT, now=NOW)
+        assert second.id != first.id and second.config_hash != first.config_hash
+        # A new row has its own counter, starting again at 0.
+        assert repo.allocate_counter(db, second) == 0
+        # The same human participant is still refused under the new config version.
+        state = make_state(edited, cells[0], 1, root=ROOT, now=NOW)
+        with pytest.raises(repo.DuplicateParticipantError):
+            repo.create_session(
+                db,
+                second,
+                state,
+                participant_id="p1",
+                experiment_id="e",
+                participant_type="human",
+                now=NOW,
+            )
 
 
 def test_counter_is_sequential_and_never_repeats(engine: Engine) -> None:
@@ -324,3 +344,75 @@ def test_full_played_state_round_trips_through_json(engine: Engine, name: str) -
         loaded = repo.load_session_by_token(db, token)
         assert repo.session_state(loaded) == final
         assert db.scalar(text("select count(*) from responses")) == len(final.responses)
+
+
+# Integrity, big numbers and error messages ----------------------------------------------
+
+
+def test_sqlite_enforces_foreign_keys(engine: Engine) -> None:
+    with Session(engine) as db, db.begin():
+        db.add(AssignmentCounter(study_pk=999, allocated=0))
+        with pytest.raises(IntegrityError):
+            db.flush()
+
+
+def test_large_seed_and_response_ms_round_trip(engine: Engine) -> None:
+    big = 2**40  # more than a 32-bit integer holds (Postgres would refuse that)
+    with Session(engine) as db, db.begin():
+        study = make_study(db)
+        state = new_state().model_copy(update={"seed": big})
+        row, _ = repo.create_session(
+            db,
+            study,
+            state,
+            participant_id="p1",
+            experiment_id="e",
+            participant_type="human",
+            now=NOW,
+        )
+        sid = row.id
+        db.add(
+            ResponseRow(
+                session_id=sid,
+                step_index=0,
+                kind="item",
+                response_ms=big,
+                events=[],
+                recorded_at=NOW,
+            )
+        )
+    with Session(engine) as db:
+        assert db.get(StudySession, sid).seed == big
+        assert db.scalar(select(ResponseRow.response_ms)) == big
+
+
+def test_failed_insert_message_has_no_state_or_answer_key(engine: Engine) -> None:
+    with Session(engine) as db, db.begin():
+        study = make_study(db)
+        state = new_state()
+        assert state.items[0].answer and state.items[0].prompt
+        # A foreign key failure: the session points at a study row that does not exist.
+        row_state = state.model_dump(mode="json")
+        db.add(
+            StudySession(
+                id=repo.new_session_id(),
+                study_pk=study.id + 1000,
+                study_id="x",
+                token_hash="secret-token-hash",
+                participant_id="p",
+                experiment_id="e",
+                participant_type="human",
+                cell_id="c",
+                seed=1,
+                revision=0,
+                status="in_progress",
+                state=row_state,
+                created_at=NOW,
+            )
+        )
+        with pytest.raises(IntegrityError) as info:
+            db.flush()
+    message = str(info.value)
+    assert "secret-token-hash" not in message
+    assert state.items[0].prompt not in message
+    assert "answer" not in message.lower().replace("answer_", "")  # no answer-key field

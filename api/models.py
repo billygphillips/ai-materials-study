@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -122,7 +123,7 @@ class StudySession(Base):
     experiment_id: Mapped[str] = mapped_column(String(200))
     participant_type: Mapped[str] = mapped_column(String(20))
     cell_id: Mapped[str] = mapped_column(String(100))
-    seed: Mapped[int] = mapped_column(Integer)
+    seed: Mapped[int] = mapped_column(BigInteger)
     demo_chosen: Mapped[bool] = mapped_column(Boolean, default=False)
     revision: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20))
@@ -147,7 +148,7 @@ class ResponseRow(Base):
     correct: Mapped[bool | None] = mapped_column(Boolean, default=None)
     value: Mapped[str | None] = mapped_column(Text, default=None)
     comprehension: Mapped[dict[str, Any] | None] = mapped_column(JsonType, default=None)
-    response_ms: Mapped[int | None] = mapped_column(Integer, default=None)
+    response_ms: Mapped[int | None] = mapped_column(BigInteger, default=None)
     clock_skew: Mapped[bool] = mapped_column(Boolean, default=False)
     is_practice: Mapped[bool] = mapped_column(Boolean, default=False)
     is_attention: Mapped[bool] = mapped_column(Boolean, default=False)
