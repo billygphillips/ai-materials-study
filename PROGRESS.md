@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2), #4 (A3) and #5 (A4) are merged (PRs #10, #11, #12, #13); #6 (A5) is open as a pull request; #7 and #8 not started. Billy configured #8 (A7): the "protect main" ruleset now requires `python` and `web` (verified via the API; #8 closed).
+A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2), #4 (A3) and #5 (A4) are merged (PRs #10, #11, #12, #13); #6 (A5) is open as a pull request; #7 not started. Billy configured #8 (A7): the "protect main" ruleset now requires `python` and `web` (verified via the API; #8 closed).
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5)
