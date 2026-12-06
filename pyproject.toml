@@ -1,0 +1,27 @@
+[project]
+name = "ai-materials-study"
+version = "0.1.0"
+description = "Config-driven platform for running and simulating online studies."
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Lets tests import engine, api, ... from the repo root without installing the project.
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["private"]
+
+[tool.ruff.lint]
+# E/F: pycodestyle and pyflakes basics; I: import sorting; B: likely bugs;
+# UP: modern syntax for 3.12; SIM: simplifications.
+select = ["E", "F", "I", "B", "UP", "SIM"]
