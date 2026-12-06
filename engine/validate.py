@@ -42,7 +42,23 @@ def validate_study(config_path: str | Path, root: str | Path | None = None) -> V
         config, warnings = load_config(config_path)
     except ConfigError as exc:
         return ValidationReport(None, None, tuple(str(exc).splitlines()), ())
+    return validate_loaded_study(config, tuple(warnings), root_dir, str(config_path))
 
+
+def validate_loaded_study(
+    config: StudyConfig,
+    warnings: tuple[str, ...],
+    root: Path,
+    source: str,
+) -> ValidationReport:
+    """The checks of `validate_study` for a config that is already loaded.
+
+    The session state machine calls this at session start, so a study that does not
+    validate (including a live study with fake materials) can never begin a session.
+    `source` only labels messages.
+    """
+    root_dir = root
+    config_path = source
     errors: list[str] = []
     try:
         build_cells(config)
@@ -63,7 +79,7 @@ def validate_study(config_path: str | Path, root: str | Path | None = None) -> V
     if items is not None and aids is not None:
         errors += _check_aids(config, items, aids, config.materials.aid_library or "")
     errors += _launch_guard(config, items, aids)
-    return ValidationReport(config.study_id, config_hash(config), tuple(errors), tuple(warnings))
+    return ValidationReport(config.study_id, config_hash(config), tuple(errors), warnings)
 
 
 def _load_or_report(loader, path: Path, errors: list[str]):

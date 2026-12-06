@@ -1,0 +1,609 @@
+"""The session state machine.
+
+A session is a fixed list of steps (consent, instructions, practice, ...). The state says
+which step the participant is on and what they have answered so far. `advance` moves one
+step along the list; it never decides what comes next, because the whole list is built once
+in `make_state`. That makes the flow easy to read, test and resume.
+
+Design choices, in short:
+
+* **Frozen and replaced.** `SessionState` is a frozen (read-only) model. `advance` returns a
+  new state and leaves the old one untouched, so a stored state is never half-updated and a
+  test can keep the "before" state to compare.
+* **Frozen content.** `make_state` resolves every selected item and aid (answer keys
+  included) into the state and records SHA-256 hashes of the problems file and the aid
+  library. Scoring uses the frozen items and never re-reads files that may have changed.
+  The global random state is never stored: all randomness came from the seed (`engine/select.py`).
+* **Revisions.** Each state has a revision number. The client sends the revision it saw.
+  A different revision is rejected, except a retry of the submit that was just applied
+  (same payload, one revision behind), which returns the state unchanged. This makes a
+  double click or a network retry harmless.
+* **Answer keys never reach the client.** `public_state` builds the client's view from
+  separate public models that have no field for an answer key (see `PublicItem`). The one
+  exception is `PracticeFeedback`, shown for a practice item right after it was answered.
+* **Server-side time.** Response times are measured from when the server showed the step to
+  when it received the submit, using the `now` the caller passes in (timezone-aware).
+
+Comprehension check failure (documented decision): a failed attempt is recorded and the
+participant tries again until `max_attempts` is used up. If `must_pass` is true the session
+then ends with status `screened_out` and `advance` refuses further steps. If `must_pass` is
+false, a failed attempt is recorded but the participant continues.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
+
+from engine.aids import Aid, load_aids
+from engine.base import FrozenModel
+from engine.config import StudyConfig, config_hash
+from engine.design import Cell, build_cells
+from engine.materials import Item, load_items
+from engine.scoring import PracticeFeedback, ScoringError, practice_feedback, score
+from engine.select import Selection, select
+from engine.validate import validate_loaded_study
+
+PLACEHOLDER_TEXT = "TODO(Billy): text"
+MAX_SCRATCH_CHARS = 5000  # scratch pad text above this is an error, not silently cut
+MAX_TEXT_CHARS = 1000  # recall and final question answers
+
+StepKind = Literal[
+    "consent",
+    "instructions",
+    "practice",
+    "comprehension",
+    "aid",
+    "example",
+    "item",
+    "recall",
+    "feedback",
+    "final",
+    "complete",
+]
+Status = Literal["in_progress", "complete", "screened_out"]
+
+# Steps whose participant text is Billy's (placeholders for now).
+TEXT_STEPS: frozenset[str] = frozenset(
+    {"consent", "instructions", "comprehension", "recall", "feedback", "final", "complete"}
+)
+
+
+class StateError(ValueError):
+    """Base class for all state machine errors."""
+
+
+class StartError(StateError):
+    """A session cannot be started (study invalid, live with fake materials, bad cell...)."""
+
+
+class PayloadError(StateError):
+    """The submitted payload is not valid for the current step."""
+
+
+class StaleRevisionError(StateError):
+    """The client's revision is not the current one."""
+
+
+class SessionClosedError(StateError):
+    """The session is complete or screened out; nothing more can be submitted."""
+
+
+# ---------------------------------------------------------------- state models
+
+
+class Step(FrozenModel):
+    """One entry of the fixed step list."""
+
+    kind: StepKind = Field(description="What the participant does in this step.")
+    block_index: int | None = Field(
+        default=None, description="Block (0-based) the step belongs to; null outside blocks."
+    )
+    aided: bool | None = Field(
+        default=None, description="Whether the block is aided; null outside blocks."
+    )
+    item_id: str | None = Field(default=None, description="Item shown (practice and item steps).")
+    aid_id: str | None = Field(
+        default=None,
+        description="Aid shown: the block's strategy (aid step) or the item's hint (item step).",
+    )
+    name: str | None = Field(default=None, description="Question name for final steps.")
+    is_practice: bool = Field(default=False, description="True for practice items.")
+    is_attention: bool = Field(default=False, description="True for the attention item.")
+
+
+class Response(FrozenModel):
+    """What the participant submitted for one step."""
+
+    step_index: int = Field(description="Index of the step in the session's step list.")
+    step_kind: StepKind = Field(description="Kind of the step answered.")
+    item_id: str | None = Field(default=None, description="Item answered, if any.")
+    block_index: int | None = Field(default=None, description="Block of the item, if any.")
+    task_type: str | None = Field(default=None, description="Task type of the item's block.")
+    aided: bool | None = Field(default=None, description="Whether the item's block was aided.")
+    chosen_option: str | None = Field(default=None, description="Option id chosen, if any.")
+    correct: bool | None = Field(
+        default=None,
+        description="Scored items only. Null for practice and attention items and non-items.",
+    )
+    value: str | None = Field(
+        default=None,
+        description="Text answer (recall, final), or consent / comprehension outcome.",
+    )
+    response_ms: int = Field(ge=0, description="Milliseconds from the step shown to the submit.")
+    is_practice: bool = Field(default=False, description="Practice response: never scored.")
+    is_attention: bool = Field(default=False, description="Attention-check response.")
+    scratch_text: str | None = Field(
+        default=None,
+        description="Scratch pad working. Stored only if flow.scratch_pad.record; never scored.",
+    )
+    timestamp: AwareDatetime = Field(description="When the server received the submit (UTC).")
+
+
+class SessionState(FrozenModel):
+    """Everything about one session, server-side. Contains answer keys: never send it."""
+
+    config: StudyConfig = Field(description="The config the session was started with, frozen.")
+    config_hash: str = Field(description="SHA-256 of the normalised config.")
+    problems_sha256: str = Field(description="SHA-256 of the problems file at session start.")
+    aid_library_sha256: str = Field(description="SHA-256 of the aid library at session start.")
+    seed: int = Field(description="Seed that produced the selection.")
+    cell: Cell = Field(description="Counterbalancing cell of the session.")
+    selection: Selection = Field(description="The ids chosen for the session (no answer keys).")
+    items: tuple[Item, ...] = Field(description="Frozen items used (answer keys included).")
+    aids: tuple[Aid, ...] = Field(description="Frozen aids used.")
+    steps: tuple[Step, ...] = Field(description="The whole ordered step list, built once.")
+    current: int = Field(ge=0, description="Index of the current step.")
+    revision: int = Field(ge=0, description="Increases by one on every applied submit.")
+    status: Status = Field(description="in_progress, complete or screened_out.")
+    responses: tuple[Response, ...] = Field(description="Responses so far, in order.")
+    comprehension_attempts: int = Field(default=0, description="Failed comprehension attempts.")
+    practice_feedback: PracticeFeedback | None = Field(
+        default=None, description="Feedback for the practice item answered by the last submit."
+    )
+    last_payload_sha256: str | None = Field(
+        default=None,
+        description="Hash of the last applied payload, to recognise a retried submit. A hash, "
+        "not the payload, so discarded scratch text is not kept here.",
+    )
+    started_at: AwareDatetime = Field(description="When the session started (UTC).")
+    step_shown_at: AwareDatetime = Field(description="When the current step was shown (UTC).")
+    completed_at: AwareDatetime | None = Field(default=None, description="When it finished.")
+
+    @property
+    def mode(self) -> str:
+        return self.config.mode
+
+    @property
+    def explain_mode(self) -> bool:
+        return self.config.explain_mode
+
+    @property
+    def current_step(self) -> Step:
+        return self.steps[self.current]
+
+    def item(self, item_id: str) -> Item:
+        for item in self.items:
+            if item.item_id == item_id:
+                return item
+        raise StateError(f"item '{item_id}' is not in the frozen session")
+
+    def aid(self, aid_id: str) -> Aid:
+        for aid in self.aids:
+            if aid.aid_id == aid_id:
+                return aid
+        raise StateError(f"aid '{aid_id}' is not in the frozen session")
+
+
+# ---------------------------------------------------------------- starting a session
+
+
+def _utc(now: datetime) -> datetime:
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise StateError("timestamps must be timezone-aware")
+    return now.astimezone(UTC)
+
+
+def _sha256_of_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def build_steps(config: StudyConfig, selection: Selection) -> tuple[Step, ...]:
+    """The ordered list of steps for one session. All flow decisions are made here."""
+    flow = config.flow
+    steps: list[Step] = []
+    if flow.consent:
+        steps.append(Step(kind="consent"))
+    steps.append(Step(kind="instructions"))
+    for item_id in selection.practice_item_ids:
+        steps.append(Step(kind="practice", item_id=item_id, is_practice=True))
+    if flow.comprehension_check is not None:
+        steps.append(Step(kind="comprehension"))
+
+    per_item_aids = config.materials.aid_selection == "per_item"
+    for b, block in enumerate(selection.blocks):
+        common: dict[str, Any] = {"block_index": b, "aided": block.aided}
+        if block.aided and not per_item_aids:
+            steps.append(Step(kind="aid", aid_id=block.aid_ids[0], **common))
+        if block.aided and flow.worked_example:
+            # TODO(#33): worked examples. Until they exist the example step is skipped.
+            pass
+
+        # Displayed items: scored items (each with its hint if hints) plus the attention
+        # item, inserted before the scored item at its position (or last).
+        shown: list[Step] = []
+        for i, item_id in enumerate(block.item_ids):
+            hint = block.aid_ids[i] if block.aided and per_item_aids else None
+            shown.append(Step(kind="item", item_id=item_id, aid_id=hint, **common))
+        attention = selection.attention
+        if attention is not None and attention.block_index == b:
+            shown.insert(
+                attention.position,
+                Step(kind="item", item_id=attention.item_id, is_attention=True, **common),
+            )
+        steps.extend(shown)
+
+        if flow.recall_question_per_block:
+            steps.append(Step(kind="recall", **common))
+        if flow.feedback_after_block:
+            steps.append(Step(kind="feedback", **common))
+    for name in flow.final_questions:
+        steps.append(Step(kind="final", name=name))
+    steps.append(Step(kind="complete"))
+    return tuple(steps)
+
+
+def make_state(
+    config: StudyConfig,
+    cell: Cell,
+    seed: int,
+    *,
+    root: str | Path,
+    now: datetime,
+) -> SessionState:
+    """Start a session: validate the study, select, resolve and freeze everything.
+
+    `root` is the directory the config's material paths are relative to. Raises `StartError`
+    if the study does not validate (this is the launch guard: a live study with fake
+    materials is refused here), the cell is not one of the config's cells, or a selected id
+    cannot be resolved.
+    """
+    now = _utc(now)
+    root_dir = Path(root)
+    report = validate_loaded_study(config, (), root_dir, config.study_id)
+    if not report.ok:
+        raise StartError("the study does not validate:\n" + "\n".join(report.errors))
+    if cell not in build_cells(config):
+        raise StartError(f"cell {cell.id} is not one of the cells built from this config")
+
+    problems_path = root_dir / config.materials.problems
+    aid_path = root_dir / (config.materials.aid_library or "")
+    items = load_items(problems_path)
+    aids = load_aids(aid_path)
+    selection = select(config, cell, items, aids, seed)
+
+    # Freeze exactly the items and aids the selection names, in selection order.
+    items_by_id = {item.item_id: item for item in items}
+    aids_by_id = {aid.aid_id: aid for aid in aids}
+    item_ids = list(selection.practice_item_ids)
+    aid_ids: list[str] = []
+    for block in selection.blocks:
+        item_ids += block.item_ids
+        aid_ids += block.aid_ids
+    if selection.attention is not None:
+        item_ids.append(selection.attention.item_id)
+    try:
+        frozen_items = tuple(items_by_id[i] for i in item_ids)
+        frozen_aids = tuple(aids_by_id[a] for a in aid_ids)
+    except KeyError as exc:
+        raise StartError(f"selected id {exc} was not found in the materials") from exc
+
+    return SessionState(
+        config=config,
+        config_hash=config_hash(config),
+        problems_sha256=_sha256_of_file(problems_path),
+        aid_library_sha256=_sha256_of_file(aid_path),
+        seed=seed,
+        cell=cell,
+        selection=selection,
+        items=frozen_items,
+        aids=frozen_aids,
+        steps=build_steps(config, selection),
+        current=0,
+        revision=0,
+        status="in_progress",
+        responses=(),
+        started_at=now,
+        step_shown_at=now,
+    )
+
+
+# ---------------------------------------------------------------- payloads
+
+
+class _Payload(FrozenModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+class _Empty(_Payload):
+    """Steps the participant only reads: the submit carries nothing."""
+
+
+class _ConsentPayload(_Payload):
+    consent: Literal[True]
+
+
+class _AnswerPayload(_Payload):
+    option: str
+    scratch: str | None = None
+
+
+class _ComprehensionPayload(_Payload):
+    passed: bool
+
+
+class _TextPayload(_Payload):
+    text: str = Field(max_length=MAX_TEXT_CHARS)
+
+
+_PAYLOADS: dict[str, type[_Payload]] = {
+    "consent": _ConsentPayload,
+    "instructions": _Empty,
+    "practice": _AnswerPayload,
+    "comprehension": _ComprehensionPayload,
+    "aid": _Empty,
+    "example": _Empty,
+    "item": _AnswerPayload,
+    "recall": _TextPayload,
+    "feedback": _Empty,
+    "final": _TextPayload,
+}
+
+
+def _parse_payload(kind: str, payload: Any) -> Any:
+    if not isinstance(payload, dict):
+        raise PayloadError("the payload must be a mapping")
+    try:
+        return _PAYLOADS[kind].model_validate(payload)
+    except ValidationError as exc:
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in e['loc']) or 'payload'}: {e['msg']}" for e in exc.errors()
+        )
+        raise PayloadError(f"invalid payload for a {kind} step: {problems}") from exc
+
+
+def _payload_hash(payload: Any) -> str | None:
+    try:
+        text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    except (TypeError, ValueError):
+        return None
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------- advancing
+
+
+def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) -> SessionState:
+    """Apply the participant's submit for the current step and return the new state.
+
+    `revision` is the revision the client saw. If it is the current revision the submit is
+    applied. If it is one behind and the payload is identical to the one just applied, the
+    state is returned unchanged (a retry). Anything else raises `StaleRevisionError`.
+    """
+    now = _utc(now)
+    digest = _payload_hash(payload)
+    if revision != state.revision:
+        if (
+            revision == state.revision - 1
+            and digest is not None
+            and digest == state.last_payload_sha256
+        ):
+            return state
+        raise StaleRevisionError(
+            f"revision {revision} is not current (the session is at revision {state.revision})"
+        )
+    if state.status != "in_progress":
+        raise SessionClosedError(f"the session is {state.status}")
+
+    step = state.current_step
+    parsed = _parse_payload(step.kind, payload)
+    response_ms = max(0, int((now - state.step_shown_at).total_seconds() * 1000))
+    response = Response(
+        step_index=state.current,
+        step_kind=step.kind,
+        item_id=step.item_id,
+        block_index=step.block_index,
+        aided=step.aided,
+        is_practice=step.is_practice,
+        is_attention=step.is_attention,
+        response_ms=response_ms,
+        timestamp=now,
+    )
+    if step.block_index is not None:
+        response = response.model_copy(
+            update={"task_type": state.selection.blocks[step.block_index].task_type}
+        )
+    feedback: PracticeFeedback | None = None
+    attempts = state.comprehension_attempts
+    stay = False  # True: remain on this step (a failed comprehension attempt)
+    status: Status = "in_progress"
+
+    if step.kind in ("practice", "item"):
+        response, feedback = _answer(state, step, parsed, response, response_ms)
+    elif step.kind == "consent":
+        response = response.model_copy(update={"value": "true"})
+    elif step.kind == "comprehension":
+        check = state.config.flow.comprehension_check
+        assert check is not None  # the step only exists when the check is configured
+        response = response.model_copy(update={"value": "passed" if parsed.passed else "failed"})
+        if not parsed.passed:
+            attempts += 1
+            if check.must_pass:
+                stay = True
+                if attempts >= check.max_attempts:
+                    status = "screened_out"
+    elif step.kind in ("recall", "final"):
+        response = response.model_copy(update={"value": parsed.text})
+
+    update: dict[str, Any] = {
+        "responses": state.responses + (response,),
+        "revision": state.revision + 1,
+        "comprehension_attempts": attempts,
+        "practice_feedback": feedback,
+        "last_payload_sha256": digest,
+        "step_shown_at": now,
+        "status": status,
+    }
+    if not stay:
+        update["current"] = state.current + 1
+        if state.steps[state.current + 1].kind == "complete":
+            update["status"] = "complete"
+            update["completed_at"] = now
+    return state.model_copy(update=update)
+
+
+def _answer(
+    state: SessionState,
+    step: Step,
+    parsed: Any,
+    response: Response,
+    response_ms: int,
+) -> tuple[Response, PracticeFeedback | None]:
+    """Handle a practice or item answer: check the option, score, keep or drop scratch text."""
+    assert step.item_id is not None
+    item = state.item(step.item_id)
+    if parsed.option not in {option.id for option in item.options}:
+        raise PayloadError(f"option '{parsed.option}' is not one of this item's options")
+    if parsed.scratch is not None and len(parsed.scratch) > MAX_SCRATCH_CHARS:
+        raise PayloadError(f"scratch pad text is longer than {MAX_SCRATCH_CHARS} characters")
+    pad = state.config.flow.scratch_pad
+    update: dict[str, Any] = {
+        "chosen_option": parsed.option,
+        "scratch_text": parsed.scratch if pad.enabled and pad.record else None,
+    }
+    feedback: PracticeFeedback | None = None
+    try:
+        if step.is_practice:
+            feedback = practice_feedback(item, parsed.option)  # feedback only, no score
+        elif not step.is_attention:
+            update["correct"] = score(item, parsed.option, response_ms).correct
+    except ScoringError as exc:  # cannot happen for a well-formed step list
+        raise StateError(str(exc)) from exc
+    return response.model_copy(update=update), feedback
+
+
+# ---------------------------------------------------------------- what the client may see
+
+
+class PublicOption(FrozenModel):
+    id: str
+    text: str
+
+
+class PublicItem(FrozenModel):
+    """An item as the participant sees it. There is deliberately no answer field, and no
+    item id or task type either (the id or type of the attention item would give it away)."""
+
+    prompt: str
+    options: tuple[PublicOption, ...]
+    hint_text: str | None = Field(default=None, description="The item's hint, if hints are used.")
+
+
+class PublicPracticeFeedback(FrozenModel):
+    chosen_option: str
+    correct_option: str
+    was_correct: bool
+
+
+class PublicProgress(FrozenModel):
+    label: Literal["practice", "item"]
+    current: int = Field(description="1-based position, as in 'item 2 of 6'.")
+    total: int
+
+
+class PublicScratchPad(FrozenModel):
+    enabled: bool
+    record: bool = Field(description="True if what is typed is stored.")
+
+
+class PublicState(FrozenModel):
+    kind: StepKind | Literal["screened_out"]
+    revision: int = Field(description="Send this back with the next submit.")
+    status: Status
+    mode: Literal["demo", "live"]
+    is_demo: bool
+    explain_mode: bool
+    text: str | None = Field(default=None, description="Placeholder for Billy's wording.")
+    item: PublicItem | None = None
+    aid_text: str | None = Field(default=None, description="Strategy text on aid steps.")
+    question_name: str | None = Field(default=None, description="Name of a final question.")
+    scratch_pad: PublicScratchPad | None = None
+    progress: PublicProgress | None = None
+    practice_feedback: PublicPracticeFeedback | None = None
+    comprehension_attempts_left: int | None = None
+
+
+def _progress(state: SessionState, step: Step) -> PublicProgress | None:
+    if step.kind == "practice":
+        group = [s for s in state.steps if s.kind == "practice"]
+        label: Literal["practice", "item"] = "practice"
+    elif step.kind == "item":
+        # The attention item counts like any other item so it does not stand out.
+        group = [s for s in state.steps if s.kind == "item"]
+        label = "item"
+    else:
+        return None
+    return PublicProgress(label=label, current=group.index(step) + 1, total=len(group))
+
+
+def public_state(state: SessionState) -> PublicState:
+    """The client's view of the current step. Built field by field from public models."""
+    step = state.current_step
+    config = state.config
+    kind: StepKind | Literal["screened_out"] = step.kind
+    if state.status == "screened_out":
+        kind = "screened_out"
+    fields: dict[str, Any] = {
+        "kind": kind,
+        "revision": state.revision,
+        "status": state.status,
+        "mode": config.mode,
+        "is_demo": config.mode == "demo",
+        "explain_mode": config.explain_mode,
+    }
+    if kind in TEXT_STEPS or kind == "screened_out":
+        fields["text"] = PLACEHOLDER_TEXT
+    if step.kind in ("practice", "item") and kind == step.kind:
+        assert step.item_id is not None
+        item = state.item(step.item_id)
+        hint = state.aid(step.aid_id).text if step.aid_id else None
+        fields["item"] = PublicItem(
+            prompt=item.prompt,
+            options=tuple(PublicOption(id=o.id, text=o.text) for o in item.options),
+            hint_text=hint,
+        )
+        fields["scratch_pad"] = PublicScratchPad(
+            enabled=config.flow.scratch_pad.enabled,
+            record=config.flow.scratch_pad.enabled and config.flow.scratch_pad.record,
+        )
+        fields["progress"] = _progress(state, step)
+    if step.kind == "aid" and step.aid_id:
+        fields["aid_text"] = state.aid(step.aid_id).text
+    if step.kind == "final":
+        fields["question_name"] = step.name
+    if state.practice_feedback is not None:
+        fb = state.practice_feedback
+        fields["practice_feedback"] = PublicPracticeFeedback(
+            chosen_option=fb.chosen_option,
+            correct_option=fb.correct_option,
+            was_correct=fb.was_correct,
+        )
+    check = config.flow.comprehension_check
+    if step.kind == "comprehension" and kind == "comprehension" and check is not None:
+        fields["comprehension_attempts_left"] = check.max_attempts - state.comprehension_attempts
+    return PublicState(**fields)

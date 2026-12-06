@@ -94,3 +94,11 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 ### 2026-12-06: PyYAML for configs and materials
 - **Decision:** PyYAML (`safe_load` only) is added to read study configs and materials.
 - **Why:** configs and materials are YAML files and the stack had no YAML parser; PyYAML is the standard one and has no further dependencies.
+
+### 2026-12-06: Session state machine (`engine/state.py`, `engine/scoring.py`)
+- **Decision:** a session is a frozen Pydantic model; `advance` returns a new state. The full ordered step list is built once in `make_state` (consent, instructions, practice, comprehension, then per block: aid (strategies only), example (skipped until #33), items with the attention item inserted, recall, feedback; then final questions, complete). `make_state` runs the study validation (so the launch guard applies at session start), resolves and freezes the selected items and aids (answer keys included) with SHA-256 hashes of the problems file and aid library. Each submit carries the revision the client saw: a stale revision is rejected, a retry of the just-applied identical payload returns the same state. `public_state` is built from separate public models with no answer field; the only reveal is the practice feedback for the practice item just answered. Hints are shown with the item (no aid step); the attention item looks like any other item in the public state (no item id, no task type). A failed comprehension check allows retries up to `max_attempts`; with `must_pass` the session then ends as `screened_out`, otherwise the participant continues. Scoring refuses practice and attention items.
+- **Why:** one list makes the flow easy to read, test and resume; frozen content means scoring cannot be changed by later edits to files; revisions make double clicks and retries harmless.
+- **Open:** the comprehension check has no questions in the config yet, so the step takes `{"passed": bool}` computed by the caller; real questions and their key would move into the frozen state.
+
+### 2026-12-06: strategy_demo practises one puzzle of each type
+- **Decision:** `practice_items: 3` in `config/strategy_demo.yaml` (Billy). The materials hold exactly one practice item per task type, so every participant practises all three types.

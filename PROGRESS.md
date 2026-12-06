@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 merged (PR #32); #22 merged (PR #34); #28 in review (B5b). Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 merged (PR #32); #22 merged (PR #34); #28 merged (PR #35); #23 in review (B6). Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,10 +13,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done: PR #34 (#22, B5) merged. Implemented #28 (B5b) on `feat/select`: `engine/select.py` with `select_items`, `select_aids` and `select(config, cell, items, aids, seed)` returning a frozen `Selection` of ids only (per block: task type, aided, scored item ids, aid ids; practice ids; attention item with block index and position). Separate labelled `random.Random` streams per call. `hints_demo.yaml` now has `items_per_block: 8` so all 8 anagrams are used. `tests/test_select.py`. Decision-log entry added; counterbalancing wording fixed (the run of 6 holds for the 3-task demo; in general a run of `len(pattern_sequence)` cells). Learning note added to private notes.
-- Branches open: `feat/select`
-- Pull requests open: B5b (#28), awaiting Reviewer
-- Note for #23: call `select(config, cell, items, aids, seed)` inside `make_state` and look items and aids up by id. The attention item is shown in addition to the block's scored items, at `position` among the displayed items of block `block_index`. For hints, `aid_ids` lines up with `item_ids`.
+- Done: PR #35 (#28, B5b) merged. Implemented #23 (B6) on `feat/state-machine`: `engine/state.py` (frozen `SessionState`, `make_state`, `advance`, `public_state`, step list built once, revisions and idempotent retries, practice phase, comprehension failure handling, scratch pad record and cap, launch guard at session start, frozen items/aids and file SHA-256s), `engine/scoring.py` (`score`, `practice_feedback`), `validate_loaded_study` split out of `validate_study`. `strategy_demo` now has `practice_items: 3`. Tests in `tests/test_state.py`, `tests/test_scoring.py`. Learning note added to private notes.
+- Branches open: `feat/state-machine`
+- Pull requests open: B6 (#23), awaiting Reviewer
+- Notes for #24: responses carry step kind, item id, block, task type, aided, chosen option, `correct` (scored items only; null for practice and attention), response time, flags and scratch text. The attention item's answer key is in `state.items`; #24 checks the attention response against it. Events (paste, copy, blur, visibility) and the honeypot are not recorded by the state machine yet; #24 or phase C must decide where they are stored.
+- Notes for #33: the `example` step is skipped in `build_steps` (TODO(#33)).
+- Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow.
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -55,18 +57,19 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #28 pull request; Architect merges after APPROVE and green CI.
-2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #28, #23, #24, #33 close).
-3. Engineer continues with #23, #24, then #33 (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #23 pull request; Architect merges after APPROVE and green CI.
+2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #23, #24, #33 close).
+3. Engineer continues with #24, then #33 (Architect orchestrates, merges on APPROVE + green CI).
 4. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
-- The launch guard lives in `validate_study` but nothing calls it at session start yet. #23 (a check in `make_state`) or #25 (the API) must refuse a live study unless `validate_study` passes.
+- The comprehension check has no questions in the config yet (text is Billy's): the state machine takes `{passed: bool}` from the caller. Real questions and their key need a config design before phase C.
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
+- strategy_demo practises one puzzle of each type, `practice_items: 3` (Billy, 2026-12-06).
 - Billy authorised the Architect session to run Engineer and Reviewer subagents and to merge phase A PRs for #2 to #6 after the Reviewer's APPROVE and green CI (2026-12-06); extended to all of phase B the same day.
 - Two audiences, two modes: researchers learn from the public site and docs; participants only see the study itself. The public site runs `mode: demo`; real studies run in `mode: live` on the researcher's own deployment (2026-12-06).
 - Hosting: Render (API `0.5c-512mb`, Postgres 16 `0.1c-256mb` with 1 GB, free static site, Frankfurt), about $13.30/month. Deployed 2026-12-06.
@@ -81,4 +84,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 5 / 9 | no | #18 to #22 merged (checkpoint met); #28 in review; #23, #24, #33 planned |
+| B | 6 / 9 | no | #18 to #22 and #28 merged (checkpoint met); #23 in review; #24, #33 planned |
