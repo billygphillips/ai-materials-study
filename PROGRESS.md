@@ -43,6 +43,7 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 3. Continue #6 and #7 in order; Billy does the Render steps in #7 and the ruleset step in #8.
 
 ## Blockers and open questions for Billy
+- Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy to add the strategy style brief, example questions and example strategies to `~/Projects/private-notes/` before phase B strategy work. They are private background only: the generator writes original puzzles, synthetic strategies copy form not content, and the Reviewer's local overlap check runs against everything in that folder.
 - Billy sets up Render payment at issue #7 (A6), after #2 to #6 are merged.
 - Billy to add reference screenshots and notes to `~/Projects/private-notes/ui-references/` before phase C mockups.
