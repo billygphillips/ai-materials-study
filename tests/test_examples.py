@@ -83,7 +83,7 @@ def test_bad_file_shapes_are_clear_errors(tmp_path: Path) -> None:
 def copy_root(tmp_path: Path, examples_text: str | None = None, config_edit=None) -> Path:
     for rel in (
         "materials/puzzles.yaml",
-        "strategies/demo_strategies_v1.jsonl",
+        "aids/demo_strategies_v1.jsonl",
         "materials/worked_examples.yaml",
     ):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -222,3 +222,12 @@ def test_warning_when_examples_file_is_set_but_the_flag_is_off(tmp_path: Path) -
 
 def test_no_warning_when_the_flag_is_on() -> None:
     assert validate_study(ROOT / "config/strategy_demo.yaml", root=ROOT).warnings == ()
+
+
+def test_example_puzzles_avoid_the_given_study_seed() -> None:
+    """The study seed is a parameter: the examples never equal that seed's study puzzles."""
+    from materials.generate import generate_puzzles
+
+    for study_seed in (1, 2):
+        taken = {p.item.prompt for p in generate_puzzles(study_seed)}
+        assert not taken & {p.item.prompt for p in generate_example_puzzles(study_seed=study_seed)}

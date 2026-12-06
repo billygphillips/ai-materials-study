@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Issues: #18 to #24, #28, #33, #37, #38, #41 and #45. Merged: #18 (PR #29), #19 (PR #30), #20 (PR #31), #21 (PR #32), #22 (PR #34), #28 (PR #35), #23 (PR #36), #37 (PR #39), #38 (PR #40), #41 (PR #42), #24 (PR #43), #33 (PR #44). #45 (B12, worked-example clean-ups) in review. Phase A is complete (2026-12-06).
+**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; this pull request), #47, #48, #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -12,11 +12,10 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
-- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (B12, #45, after B8, #33)
-- Done earlier this day (B8, #33, branch `feat/worked-examples`): `materials/worked_examples.yaml` has one invented worked example per task type (puzzle from `generate_example_puzzles()`, seed 9001, ids `tc-ex`, `sw-ex`, `od-ex`; hand-written solution ending in `Answer: <option>`), validated by the frozen `WorkedExample` model in `engine/examples.py`. Config: `materials.worked_examples` (optional path; required when `flow.worked_example` is true). `cli validate` checks one example per design task type, no id or puzzle shared with the items, and the launch guard covers fake examples. State machine: the `example` step comes after the aid step and before the items, aided blocks only; its public state (`worked_example`: prompt, options, solution, `correct_option`) shows the answer on purpose; never scored, never in quality flags. The aided blocks' examples are frozen in the state (`worked_examples`, `worked_examples_sha256`) and the hash is in provenance. `strategy_demo.yaml` sets `worked_example: true`; hints_demo is unchanged apart from the new field default. The pinned-session test now lists the example step. PR #43 (#24, B7) is merged.
-- B12 (#45, branch `chore/example-cleanups`): removed the "Strategy:" line from each worked solution (method-neutral); the `Answer:` line check is an exact match (`Answer: AB` is not `A`); example puzzles are no longer flagged `is_practice`; `cli validate` warns when `materials.worked_examples` is set but `flow.worked_example` is false. PR #44 (#33, B8) merged.
-- Branches open: `chore/example-cleanups`
-- Pull requests open: PR #46 (B12, closes #45), awaiting re-review after requested PROGRESS fixes.
+- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C0, #49)
+- Done (branch `chore/phase-c-housekeeping`): PROGRESS and `docs/architecture.md` brought up to date; `materials.aid_library` is now required in the model (a missing or null value is a config error; `SessionState` and `Provenance` hash fields were already plain strings); the top-level `strategies/` folder is renamed `aids/` (`git mv`; configs, tests, AGENTS.md and the schema updated; config hashes changed: `strategy_demo` 380a997ee8aa to 6baf6bc6cb44, `hints_demo` 4e905e3f2255 to 2f2219cf47ed); `generate_example_puzzles` takes `study_seed` (default 1); the attention item's response has `task_type: null`; `max_attempts` description says it has no effect when `must_pass` is false; `engine/assign.py` docstring fixed; `CHANGELOG.md` added.
+- Branches open: `chore/phase-c-housekeeping`
+- Pull requests open: the C0 pull request (closes #49).
 - Notes for the API (phase C): `make_state` takes `demo_chosen` and the API must pass `Assignment.demo_chosen` from `assign` (it is stored in the state and provenance). The Reviewer's note: `make_state` accepts `demo_chosen=True` in live mode; the API should refuse it (defence in depth). The API needs a request body size limit (the engine parses the whole `events` list before capping it). Pass `GIT_COMMIT` / `RENDER_GIT_COMMIT` to `provenance(state, git_commit)`; the client sends `events` (`[{kind, at}]` with timezone, ISO strings accepted) with practice and item submits and `honeypot` (a hidden field) with item submits. The honeypot and events are not in the retry-hash exemption: a retry must repeat them exactly. The `example` step is submitted with an empty payload `{}` like `aid`; the UI for it is phase C.
 - Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow. Quality thresholds are unvalidated guesses: revisit after a pilot.
 
@@ -37,7 +36,7 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 | #37 | B9: Server-side comprehension check, questions in config (merged, PR #39) | B6 |
 | #38 | B10: Generic aids: configurable `aid_display`, one `aid_text` + `aid_label`, optional `generation` / `score`, `author_type` (merged, PR #40) | B9 |
 | #41 | B11: Comprehension feedback: `show_wrong_questions` switch (default hidden); demo configs with 4 options and 2 attempts (merged, PR #42) | B9, B10 |
-| #45 | B12: Worked-example clean-ups (method-neutral solutions, exact answer check; in review) | #33 |
+| #45 | B12: Worked-example clean-ups (method-neutral solutions, exact answer check; merged, PR #46) | #33 |
 
 **Live-mode safeguards are tested in:** #18 (explain mode forced off), #21 (fake materials refused), #22 (condition choice refused), #24 (strict bot-flag profile).
 
@@ -47,7 +46,7 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 Issues #2 to #8, all closed. See `private/explainers/phase-A.md`.
 
 ## Planned for phase C
-Issues created so far (label `phase-C`): #25 (API and UI respect demo and live mode), #26 (participant practice screen). The rest are created when phase C is planned.
+Issues (label `phase-C`): #49 (C0, housekeeping), #47 (C1, database models and repository), #48 (C2, participant API), #25 (API and UI respect demo and live mode), #26 (participant practice screen). More are created as phase C is planned.
 
 Start of phase C, before any React screens:
 1. UI style guide: ported from Billy's draft to git-ignored `private/STYLE.md` (done 2026-12-06); updated with Billy's choice after the mockups.
@@ -55,16 +54,19 @@ Start of phase C, before any React screens:
 3. **Billy approves the mockups** before React work starts; record the approval here.
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at 1440px and 390px; Engineers check screenshots against `private/STYLE.md` and the mockups after UI changes and attach them to the pull request.
 
+Practice feedback appears in the public state of the step after the practice item (`practice_feedback` in the public state; the engine fills it from the submit that answered the practice item); the UI for #26 must show it there.
+
 Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a `TODO(Billy): text` note telling participants not to type personal information in the scratch pad (it may be recorded: `flow.scratch_pad.record`).
 
 ## Planned for phase G (docs and release)
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #45 pull request; Architect merges after APPROVE and green CI.
-2. Phase B checkpoint met (PR #44 merged; both configs validate; tests pass). The Architect writes `private/explainers/phase-B.md` and plans phase C.
-3. Billy replaces the `TODO(Billy)` comprehension wording and `aid_label` in both demo configs.
-4. Billy reads the rewritten `private/explainers/phase-A.md`.
+1. Reviewer reviews the #49 pull request; Architect merges after APPROVE and green CI.
+2. #47 (C1, database models), then #48 (C2, participant API), then #25 and #26 once the mockups are approved.
+3. The Architect writes `private/explainers/phase-B.md` and finishes planning phase C.
+4. Billy replaces the `TODO(Billy)` comprehension wording and `aid_label` in both demo configs.
+5. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
 - The comprehension questions in both demo configs are `TODO(Billy): text` placeholders (the answers are placeholders too): Billy writes the wording and sets the real answers.
@@ -90,4 +92,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 12 / 13 | no | #18 to #24, #28, #33, #37, #38 and #41 merged (checkpoint met); #45 (clean-ups) in review |
+| B | 13 / 13 | no | Complete 2026-12-06 (checkpoint met, PR #32; last issue #45, PR #46) |
