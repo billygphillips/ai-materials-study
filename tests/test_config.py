@@ -1,0 +1,169 @@
+"""Tests for engine/config.py. Configs are inline YAML written to tmp_path."""
+
+from pathlib import Path
+
+import pytest
+
+from engine.config import ConfigError, config_hash, config_json_schema, load_config
+
+MINIMAL = """
+study_id: t
+version: 0.1.0
+title: Test
+design:
+  type: within
+  task_types: [truth_chain]
+materials:
+  problems: materials/puzzles.yaml
+caps: {max_sessions: 10, starts_per_ip_per_hour: 5}
+analysis: {primary: p, planned_n: 20}
+"""
+
+
+def write(tmp_path: Path, text: str, name: str = "study.yaml") -> Path:
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_minimal_config_loads_with_defaults(tmp_path: Path) -> None:
+    config, warnings = load_config(write(tmp_path, MINIMAL))
+    assert config.mode == "demo"
+    assert config.explain_mode is False
+    assert config.practice_items == 1
+    assert config.materials.problems == "materials/puzzles.yaml"  # stored as given
+    assert warnings == []
+
+
+def test_full_section_6_style_config_loads(tmp_path: Path) -> None:
+    text = (
+        MINIMAL
+        + """
+explain_mode: true
+exclusions:
+  - failed_attention_item
+  - fraction_fast_above: 0.5
+  - incomplete_session
+  - bot_flag_score_at_least: 2
+flow:
+  comprehension_check: {must_pass: true, max_attempts: 3}
+checks: {log_events: [paste, copy, blur, visibility]}
+participants:
+  allowlist: null
+  completion: {mode: code, code_prefix: DEMO, redirect_url: null}
+"""
+    )
+    config, _ = load_config(write(tmp_path, text))
+    assert config.exclusions[1].fraction_fast_above == 0.5
+    assert config.exclusions[0] == "failed_attention_item"
+
+
+def test_unknown_field_rejected_naming_it(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError) as exc:
+        load_config(write(tmp_path, MINIMAL + "bogus_field: 1\n"))
+    assert "bogus_field" in str(exc.value)
+    assert "study.yaml" in str(exc.value)
+
+
+def test_unknown_field_in_nested_block_rejected(tmp_path: Path) -> None:
+    text = MINIMAL.replace("planned_n: 20", "planned_n: 20, extra_thing: 1")
+    with pytest.raises(ConfigError, match=r"analysis\.extra_thing"):
+        load_config(write(tmp_path, text))
+
+
+def test_live_mode_forces_explain_mode_off_with_warning(tmp_path: Path) -> None:
+    config, warnings = load_config(write(tmp_path, MINIMAL + "mode: live\nexplain_mode: true\n"))
+    assert config.explain_mode is False
+    assert len(warnings) == 1
+    assert "explain_mode" in warnings[0]
+
+
+def test_live_mode_without_explain_mode_has_no_warning(tmp_path: Path) -> None:
+    _, warnings = load_config(write(tmp_path, MINIMAL + "mode: live\n"))
+    assert warnings == []
+
+
+def test_demo_mode_keeps_explain_mode(tmp_path: Path) -> None:
+    config, warnings = load_config(write(tmp_path, MINIMAL + "explain_mode: true\n"))
+    assert config.explain_mode is True
+    assert warnings == []
+
+
+def test_hash_ignores_key_order_and_whitespace(tmp_path: Path) -> None:
+    reordered = """
+analysis:   {planned_n: 20,   primary: p}
+caps: {starts_per_ip_per_hour: 5, max_sessions: 10}
+
+
+materials:
+    problems: materials/puzzles.yaml
+design:
+    task_types: [truth_chain]
+    type: within
+title: Test
+version: 0.1.0
+study_id: t
+"""
+    a, _ = load_config(write(tmp_path, MINIMAL, "a.yaml"))
+    b, _ = load_config(write(tmp_path, reordered, "b.yaml"))
+    assert config_hash(a) == config_hash(b)
+
+
+def test_hash_changes_when_a_value_changes(tmp_path: Path) -> None:
+    a, _ = load_config(write(tmp_path, MINIMAL, "a.yaml"))
+    b, _ = load_config(write(tmp_path, MINIMAL.replace("planned_n: 20", "planned_n: 21"), "b.yaml"))
+    assert config_hash(a) != config_hash(b)
+    assert len(config_hash(a)) == 64
+
+
+@pytest.mark.parametrize(
+    ("extra", "field"),
+    [
+        ("mode: staging\n", "mode"),
+        ("practice_items: -1\n", "practice_items"),
+        ("explain_mode: maybe\n", "explain_mode"),
+        ("exclusions: [made_up_rule]\n", "exclusions"),
+        (
+            "exclusions:\n  - fraction_fast_above: 0.5\n    bot_flag_score_at_least: 2\n",
+            "exclusions",
+        ),
+        ("exclusions:\n  - unknown_rule: 1\n", "exclusions"),
+    ],
+)
+def test_invalid_values_rejected(tmp_path: Path, extra: str, field: str) -> None:
+    with pytest.raises(ConfigError, match=field):
+        load_config(write(tmp_path, MINIMAL + extra))
+
+
+def test_invalid_design_type_and_missing_required_field(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match=r"design\.type"):
+        load_config(write(tmp_path, MINIMAL.replace("within", "sideways")))
+    with pytest.raises(ConfigError, match="caps"):
+        load_config(write(tmp_path, MINIMAL.replace("caps:", "caps_x:")))
+
+
+def test_file_level_errors_name_the_file(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="missing.yaml"):
+        load_config(tmp_path / "missing.yaml")
+    with pytest.raises(ConfigError, match="bad.yaml"):
+        load_config(write(tmp_path, "a: [unclosed", "bad.yaml"))
+    with pytest.raises(ConfigError, match="mapping"):
+        load_config(write(tmp_path, "- just\n- a list\n", "list.yaml"))
+
+
+def test_json_schema_describes_config() -> None:
+    schema = config_json_schema()
+    assert schema["additionalProperties"] is False
+    assert "mode" in schema["properties"]
+    assert schema["properties"]["mode"]["enum"] == ["demo", "live"]
+
+
+def test_every_field_has_a_description() -> None:
+    schema = config_json_schema()
+    missing = [
+        f"{name}.{field}"
+        for name, definition in {"StudyConfig": schema, **schema["$defs"]}.items()
+        for field, spec in definition.get("properties", {}).items()
+        if "description" not in spec
+    ]
+    assert missing == []
