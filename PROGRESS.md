@@ -3,13 +3,13 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2), #4 (A3) and #5 (A4) are merged (PRs #10, #11, #12, #13); #6 (A5) is open as a pull request; #7 not started. Billy configured #8 (A7): the "protect main" ruleset now requires `python` and `web` (verified via the API; #8 closed).
+A. Setup (see `private/design.md` section 14). #2 (A1), #3 (A2), #4 (A3), #5 (A4) and #6 (A5) are merged (PRs #10 to #14); #8 (A7) is done (the "protect main" ruleset requires `python` and `web`). #7 (A6, Render deploy) is in review as a pull request; it closes only after the live checks pass.
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5)
-- Done: PR #13 (#5, A4) is merged. Implemented #6 (A5) on `chore/docker-compose`: `api/Dockerfile` (python:3.12-slim, uv 0.10.7, `uv sync --locked --no-dev`, non-root, runs `alembic upgrade head` then uvicorn on `$PORT`, default 8000), root `.dockerignore`, `docker-compose.yml` (db, api, web), `.env.example`, `README.md` stub with Quickstart. Verified with real `docker compose up --build`. Docker/Compose note added to `private/LEARNING_NOTES.md`.
-- Branches open: `chore/docker-compose`
-- Pull requests open: A5 Docker Compose (closes #6)
+- Done: PR #14 (#6, A5) is merged. Prepared #7 (A6) on `chore/render-deploy`: `render.yaml` (API web service on Docker, Postgres, static site with SPA rewrite, auto-deploy after checks pass), `docs/deploy.md` (steps for Billy), `api/settings.py` accepts `GIT_COMMIT` or `RENDER_GIT_COMMIT` (tests), test that `postgresql://` URLs use psycopg 3. Plan IDs in `render.yaml` use Render's current names (`0.5c-512mb`, `0.1c-256mb`). Learning note added to `private/LEARNING_NOTES.md`.
+- Branches open: `chore/render-deploy`
+- Pull requests open: A6 Render deploy (part of #7, does not close it)
 
 ## Phase A plan
 Every issue is labelled `phase-A`. Work them in order; dependencies are in the table.
@@ -38,9 +38,9 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at desktop and phone widths; Engineers check screenshots against STYLE.md and the mockups after UI changes.
 
 ## Next steps (in order)
-1. Reviewer reviews the A5 pull request; merge after APPROVE and green CI (`python` and `web`).
-2. Engineer starts #7 (A6, Render deploy); the `api/Dockerfile` is meant to be reused (listens on `$PORT`, reads `GIT_COMMIT`).
-3. Billy does the Render steps in #7 and the ruleset step in #8 (add `python` and `web`; both have run, and #8 is done).
+1. Reviewer reviews the A6 pull request; merge after APPROVE and green CI (`python` and `web`).
+2. Billy follows `docs/deploy.md` (account, card, GitHub, apply Blueprint, paste the two URLs) and runs the live checks.
+3. A follow-up pull request records the live URLs here and closes #7; then the Architect writes `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
@@ -62,4 +62,4 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 ## Phase status
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
-| A | 5 / 7 | no | #6 in review; #7 next |
+| A | 6 / 7 | no | #7 in review (deploy by Billy after merge) |
