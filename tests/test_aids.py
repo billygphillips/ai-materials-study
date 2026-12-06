@@ -158,7 +158,7 @@ def test_every_anagram_has_a_near_miss_option() -> None:
             o.id
             for o in item.options
             if o.id != item.answer
-            and sum(len(o.text) for _ in [0]) == sum(scrambled.values())
+            and len(o.text) == sum(scrambled.values())
             and sum((Counter(o.text.lower()) & scrambled).values()) == sum(scrambled.values()) - 1
         ]
         assert near, item.item_id
