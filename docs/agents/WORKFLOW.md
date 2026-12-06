@@ -80,7 +80,7 @@ Commits made by Claude Code end with the attribution lines the tool adds.
 ## UI changes
 After any change to `web/` that affects what is shown, the Engineer runs the Playwright screenshot script (from phase C), takes screenshots at 1440px and 390px width, checks them against `private/STYLE.md` and the approved mockups in `private/mockups/`, fixes differences, and attaches them to the pull request before showing Billy.
 
-Billy writes all participant-facing text (consent, instructions, practice feedback, explain mode, debrief), the sentence on the start page, the guided tour, and two docs pages: Overview and The demo study. Agents use clearly marked `TODO(Billy): text` placeholders for these and never generate this copy. For reference and guide pages, an agent may write a first version based on the code; the page's front matter then says `draft_by_agent: true`, and Billy removes the flag after rewriting it. Invented study materials (puzzles, strategies, hints) are synthetic demo content and are drafted by agents.
+Agents write all text, including participant-facing screens (consent, instructions, practice feedback, explain mode, debrief), the guided tour and every docs page; Billy edits it later. A docs page an agent wrote says `draft_by_agent: true` in its front matter until Billy has edited it. App and config text an agent wrote is listed in the "Text for Billy to edit" tracking issue. Do not add new `TODO(Billy)` placeholders; replace existing ones with drafts. Invented study materials (puzzles, strategies, hints) are synthetic demo content and are drafted by agents.
 
 ## Learning material (private)
 All learning material for Billy is private and lives only in git-ignored `private/`:

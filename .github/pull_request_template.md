@@ -26,7 +26,7 @@
 ## Docs
 - [ ] `private/LEARNING_NOTES.md` updated for new modules (git-ignored, not in this PR)
 - [ ] UI changes: screenshots (1440px, 390px) checked against `private/STYLE.md` and the mockups, attached
-- [ ] Participant-facing text is `TODO(Billy)` placeholders only
+- [ ] Drafted text is listed for Billy (docs: `draft_by_agent: true`; app and config: tracking issue)
 - [ ] README / CHANGELOG / data dictionary updated if relevant
 - [ ] Decisions recorded in `docs/architecture.md` if any were made
 
