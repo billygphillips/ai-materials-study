@@ -45,9 +45,11 @@ caps: {max_sessions: 200, starts_per_ip_per_hour: 10}
 participants:
   completion: {mode: code, code_prefix: DEMO}
 
-exclusions:
+exclusions:  # same quality rules as strategy_demo, so both demos exercise them
   - failed_attention_item
   - incomplete_session
+  - fraction_fast_above: 0.5
+  - bot_flag_score_at_least: 2
 
 analysis:
   primary: hint_vs_no_hint_accuracy

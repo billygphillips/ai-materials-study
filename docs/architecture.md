@@ -4,6 +4,11 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ## Decisions
 
+### 2026-12-06: Config paths are relative to the repo root
+- **Decision:** paths inside a study config (`materials.problems`, `materials.aid_library`) are relative to the repo root, which is the current directory by default. `cli validate --root DIR` overrides it.
+- **Why:** one stable base for the CLI, CI and Docker; a config can be moved between folders without editing its paths; several configs share the same material files.
+- **Alternatives:** relative to the config file's directory (paths such as `../materials/puzzles.yaml`, and moving a config breaks them); absolute paths only (not portable).
+
 ### 2026-12-06: Host on Render
 - **Decision:** Render for API (Docker web service, plan `0.5c-512mb`, $7/month), managed Postgres (plan `0.1c-256mb`, $6/month plus 1 GB storage at $0.30, version 16 to match Compose) and the React frontend (static site), all in the Frankfurt region, configured with a `render.yaml` Blueprint. The plan IDs replace Render's older "Starter" and "Basic" names.
 - **Why:** a fixed, predictable cost (about $13.30/month); paid services do not sleep; the frontend is a native, free static site with a CDN rather than a container; managed Postgres includes point-in-time recovery; one readable config file in the repo.

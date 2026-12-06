@@ -59,6 +59,8 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 3. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
+- Planned phase B follow-up: worked examples. `strategy_demo.yaml` keeps `flow.worked_example: false` until worked-example content exists; then set it to true.
+- The launch guard lives in `validate_study` but nothing calls it at session start yet. #23 (a check in `make_state`) or #25 (the API) must refuse a live study unless `validate_study` passes.
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 

@@ -30,11 +30,11 @@ materials:
 flow:
   consent: true
   comprehension_check: {must_pass: true, max_attempts: 3}
-  worked_example: false
+  worked_example: false  # worked examples are planned (see PROGRESS.md); set true once they exist
   scratch_pad: {enabled: true, record: true}  # record: store what participants type
-  recall_question_per_block: false
-  feedback_after_block: false
-  final_questions: []
+  recall_question_per_block: true
+  feedback_after_block: true
+  final_questions: [used_outside_help]
 
 checks:
   attention_item: true       # materials/puzzles.yaml has an attention item
@@ -42,7 +42,7 @@ checks:
   honeypot_field: true
   log_events: [paste, copy, blur, visibility]
 
-caps: {max_sessions: 200, starts_per_ip_per_hour: 10}
+caps: {max_sessions: 300, starts_per_ip_per_hour: 20}
 
 participants:
   completion: {mode: code, code_prefix: DEMO}
@@ -54,6 +54,6 @@ exclusions:
   - bot_flag_score_at_least: 2
 
 analysis:
-  primary: aided_vs_unaided_accuracy
-  secondary: []
-  planned_n: 200
+  primary: within_person_accuracy_difference_bootstrap_ci
+  secondary: [logit_clustered_by_participant_with_task_effects, response_time_by_condition]
+  planned_n: 120  # justified by the power curve

@@ -50,7 +50,8 @@ def validate_study(config_path: str | Path, root: str | Path | None = None) -> V
         aid_path = root_dir / config.materials.aid_library
         aids = _load_or_report(load_aids, aid_path, errors)
     else:
-        warnings = [*warnings, f"{config_path}: no aid_library, so no block can be aided"]
+        # Every design compares an aided condition with an unaided one, so aids are required.
+        errors.append(f"{config_path}: no aid_library, but the design needs aids to compare")
 
     if items is not None:
         errors += _check_items(config, items, config.materials.problems)
@@ -64,7 +65,12 @@ def _load_or_report(loader, path: Path, errors: list[str]):
     try:
         return loader(path)
     except MaterialsError as exc:
-        errors.extend(str(exc).splitlines())
+        lines = str(exc).splitlines()
+        if "cannot read file" in str(exc):
+            lines.append(
+                "  (paths in a config are relative to the repo root: run from there or pass --root)"
+            )
+        errors.extend(lines)
         return None
 
 
@@ -86,10 +92,13 @@ def _check_items(config: StudyConfig, items: tuple[Item, ...], name: str) -> lis
             f"{name}: checks.attention_item is true but the file has no is_attention item "
             "(add one, or set checks.attention_item to false)"
         )
-    if sum(item.is_practice for item in items) < config.practice_items:
+    practice = sum(
+        item.is_practice and item.task_type in config.design.task_types for item in items
+    )
+    if practice < config.practice_items:
         errors.append(
             f"{name}: practice_items is {config.practice_items} but the file has "
-            f"{sum(item.is_practice for item in items)} practice items"
+            f"{practice} practice items for the design's task types"
         )
     return errors
 
@@ -98,12 +107,22 @@ def _check_aids(
     config: StudyConfig, items: tuple[Item, ...], aids: tuple[Aid, ...], name: str
 ) -> list[str]:
     errors: list[str] = []
-    item_ids = {item.item_id for item in items}
+    by_id = {item.item_id: item for item in items}
     for aid in aids:
-        if aid.item_id is not None and aid.item_id not in item_ids:
+        if aid.item_id is None:
+            if config.materials.aid_selection == "per_item":
+                errors.append(
+                    f"{name}: aid '{aid.aid_id}' has no item_id but aid_selection is per_item"
+                )
+        elif aid.item_id not in by_id:
             errors.append(
                 f"{name}: aid '{aid.aid_id}' refers to item_id '{aid.item_id}', "
                 f"which is not in {config.materials.problems}"
+            )
+        elif by_id[aid.item_id].task_type != aid.task_type:
+            errors.append(
+                f"{name}: aid '{aid.aid_id}' has task_type '{aid.task_type}' but item "
+                f"'{aid.item_id}' has task_type '{by_id[aid.item_id].task_type}'"
             )
     have_aids = {aid.task_type for aid in aids}
     for task_type in config.design.task_types:
