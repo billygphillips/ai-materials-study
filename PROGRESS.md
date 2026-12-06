@@ -5,6 +5,8 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ## Current phase
 **C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; in review), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
+**Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
+
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
 - API: https://ams-api-9zqg.onrender.com (`/health` returns the deployed commit; `/health/db` returns ok against managed Postgres 16)
@@ -12,11 +14,22 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5)
+- Done: docs-site plan (PR #56, merged); with Billy, the internal-tool look and page structure (round 1b mockups, two agent reviews applied); positioning as a template for testing people or language models; decisions and plan in PR #73 (branch `docs/positioning-and-pages`); issues #57 to #72.
+- Open: PR #52 (C2) in review; PR #73 in review.
+
+### Earlier session (C2)
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C2, #48)
 - Done (branch `feat/participant-api`): `api/routes_participant.py` (start, resume, advance), `api/studies.py` (loads `STUDY_CONFIGS` at startup, refuses to start on invalid configs), `api/ratelimit.py` (in-memory sliding window, per process), `api/middleware.py` (body size limit, 413), migration `0003` (`sessions.git_commit`), settings `STUDY_CONFIGS`, `STUDY_ROOT`, `MAX_BODY_BYTES`, Dockerfile now copies `engine`, `config`, `materials`, `aids`; docker-compose and render.yaml set `STUDY_CONFIGS`; tests in `tests/test_api_participant.py`; learning note C2 in `private/LEARNING_NOTES.md`; decision in `docs/architecture.md`. Checked in Docker on Postgres (start, resume, advance, 401). PR #51 (C1, #47) is merged.
 - Branches open: `feat/participant-api`
 - Pull requests open: the C2 pull request (closes #48).
 - Notes for #25 / #26 / later: handlers commit explicitly (the `get_db` dependency only rolls back on error and closes). `study_key` is accepted and validated but not stored (no column yet). The config's `participants.allowlist` is not enforced yet. The start rate limit uses the client address from uvicorn (`--proxy-headers`, `FORWARDED_ALLOW_IPS`: `*` on Render, default 127.0.0.1 elsewhere); after the first deploy run the spoofed `X-Forwarded-For` check in `docs/deploy.md` (if the limit is bypassed, open the follow-up issue). Starts re-read the material files inside the counter transaction (see the phase C note below). `GET /api/session` and the others are not rate limited. Explain-mode data and demo-only UI are #25.
+
+### Earlier session
+- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C1, #47)
+- Done (branch `feat/db-models`): `api/models.py` (tables `studies`, `assignment_counters`, `sessions`, `responses`; JSON columns are JSONB on Postgres; timestamps timezone-aware), migration `0002` (checked up and down on SQLite and on Postgres 16), `api/repository.py` (plain functions, the caller owns the transaction: `create_study`, `allocate_counter`, `create_session`, `load_session_by_token`, `session_state`, `save_advanced_session`), tests in `tests/test_repository.py`. Also: dead `or ""` removed in `tests/test_state.py`; `CHANGELOG.md` notes the attention response has no task type. C0 (#49, PR #50) was merged before this session.
+- Branches open: `feat/db-models`
+- Pull requests open: the C1 pull request (closes #47).
 - Notes for the API (C2): the repository never commits; open `with Session(engine) as db, db.begin():` and do allocate, `make_state`, `create_session` in one transaction. Catch `DuplicateParticipantError` (409-style message) and `StaleRevisionSaveError` (roll back, then 409; reload and treat as the retry case if the state now matches). To advance: load by token, `session_state(row)`, `advance(...)`; if the returned state is the same object (a retry) do not save, otherwise `save_advanced_session(db, row.id, new_state, expected_revision=old.revision)`. The one-session-per-participant rule is a partial unique index on (study_id, participant_id) for `human` and `human_demo` only, so bots and agents may repeat ids. `allocate_counter` returns 0 for the first session (the value `assign` expects). Participant ids are matched exactly (no trimming or case folding): the API should normalise them. `make_engine` turns on SQLite foreign keys and sets `hide_parameters=True` (error messages never contain the frozen state or answer keys). `seed` and `response_ms` are 64-bit.
   - For #48: keep the start transaction short (the counter row lock serialises starts for a study until commit). Caps count all sessions with the same `study_id` across config versions (Architect decision), while the assignment counter stays per config version (per study row). #48 adds a `git_commit` column to `sessions` in migration `0003`.
 - Earlier notes for the API: `make_state` takes `demo_chosen` and the API must pass `Assignment.demo_chosen` from `assign` (it is stored in the state and provenance). The Reviewer's note: `make_state` accepts `demo_chosen=True` in live mode; the API should refuse it (defence in depth). The API needs a request body size limit (the engine parses the whole `events` list before capping it). Pass `GIT_COMMIT` / `RENDER_GIT_COMMIT` to `provenance(state, git_commit)`; the client sends `events` (`[{kind, at}]` with timezone, ISO strings accepted) with practice and item submits and `honeypot` (a hidden field) with item submits. The honeypot and events are not in the retry-hash exemption: a retry must repeat them exactly. The `example` step is submitted with an empty payload `{}` like `aid`; the UI for it is phase C.
@@ -53,32 +66,65 @@ Issues (label `phase-C`): #49 (C0, housekeeping), #47 (C1, database models and r
 
 Start of phase C, before any React screens:
 1. UI style guide: ported from Billy's draft to git-ignored `private/STYLE.md` (done 2026-12-06); updated with Billy's choice after the mockups.
-2. Static HTML mockups in git-ignored `private/mockups/`, in two rounds: four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); **Billy picks one**; then a researcher workspace view, a participant puzzle page with the strategy box, and explain mode in the chosen style. Based on Billy's private reference screenshots (never committed). All copy is `TODO(Billy): text`.
+2. Static HTML mockups in git-ignored `private/mockups/`, in two rounds: four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); **Billy picks one**; then a researcher workspace view, a participant puzzle page with the strategy box, and explain mode in the chosen style. Based on Billy's private reference screenshots (never committed). All copy is `TODO(Billy): text`. *(Superseded 2026-12-06: round 1 was rejected; round 1b was approved, and agents now draft all text.)*
 3. **Billy approves the mockups** before React work starts; record the approval here.
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at 1440px and 390px; Engineers check screenshots against `private/STYLE.md` and the mockups after UI changes and attach them to the pull request.
 
 Practice feedback appears in the public state of the step after the practice item (`practice_feedback` in the public state; the engine fills it from the submit that answered the practice item); the UI for #26 must show it there.
 
-Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a `TODO(Billy): text` note telling participants not to type personal information in the scratch pad (it may be recorded: `flow.scratch_pad.record`).
+Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a drafted note telling participants not to type personal information in the scratch pad, since it may be recorded (`flow.scratch_pad.record`); list it in #69.
 
-## Planned for phase G (docs and release)
-- README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
+## Docs track and start page (planned 2026-12-06)
+Issues #57 to #72.
+
+| Key | Phase | What | Writer |
+|---|---|---|---|
+| SRC (#57) | C | Aid `source` field (ai, human, generic, none); run id renamed `source_run` | Engineer |
+| START (#58) | C | App start page: the list of studies | Engineer |
+| DOC1 (#59) | C | Docusaurus scaffold, theme, navbar, full sidebar of stubs, `docs` CI job, GitHub Pages deploy, README links | Engineer |
+| DOC2 (#60) | C | Config reference generated from the config models, checked in CI | Engineer |
+| DOC3 (#61) | C | Setting up a study from a config file; Designs and counterbalancing | Agent draft |
+| DOC4 (#62) | D | Embedding in oTree, Qualtrics or another page (after embeddable mode) | Agent draft |
+| DOC5 (#63) | D | Testing the analysis on simulated data (after simulate and power) | Agent draft |
+| DOC6 (#64) | F | Self-hosting your own copy; Quick start by role; Limitations | Agent draft |
+| HOME (#65) | C | Docs home page and Overview (questions researchers ask) | Agent draft |
+| AGENT (#66) | C | Agent guide: skill file and docs page | Engineer |
+| INSTR (#67) | C | Participant instructions built from the config | Engineer |
+| DRAFT (#68) | C | Replace `TODO(Billy)` placeholders with drafted text | Engineer |
+| LLM (#70) | D | Language models as first-class participants | Engineer |
+| WALK (#71) | E | Walkthroughs: using the study dashboard; what participants see | Agent draft |
+| DOCKER (#72) | F | Production Docker setup for self-hosting | Engineer |
+
+Tracking: #69 "Text for Billy to edit" (every agent-written app or config string). START (#58) is now the list of studies.
+
+Main track, phase G: the README links to both the documentation and the demo app; the governance page and the generated dictionary of data fields go up on the site; the navbar shows `v0.1.0`.
+
+Billy: after DOC1's pull request has run the `docs` check once, add `docs` to the required checks of the "protect main" ruleset. GitHub Pages is enabled (source: GitHub Actions).
 
 ## Next steps (in order)
-1. Reviewer reviews the #48 pull request; Architect merges after APPROVE and green CI.
-2. #25 (mode handling), then #26 once the mockups are approved.
-3. The Architect writes `private/explainers/phase-B.md` and finishes planning phase C.
-4. Billy replaces the `TODO(Billy)` comprehension wording and `aid_label` in both demo configs.
-5. Billy reads the rewritten `private/explainers/phase-A.md`.
+1. PR #52 (C2, participant API; review fixes in 8975fe8, `main` merged in): Reviewer re-review; Architect merges after APPROVE and green CI.
+2. Round 2 mockups (participant puzzle page, explain mode), reviewed by two agents, then Billy's approval.
+3. App track: #57, #67, #68, #25, #53, #54, #55; React work once the mockups are approved (#58 among it).
+4. Docs track, only alongside the app track: #59, #60, #61, #65, #66; later #62, #63, #64, #71 as their features land.
+5. Billy chooses a name and a licence, and edits drafted text listed in #69.
 
 ## Blockers and open questions for Billy
-- The comprehension questions in both demo configs are `TODO(Billy): text` placeholders (the answers are placeholders too): Billy writes the wording and sets the real answers.
-- The `aid_label` in both demo configs is a `TODO(Billy): text` placeholder (in the demos it means "Strategy" / "Hint").
+- Name (placeholder "AidBench"), and a licence for the repository (none yet).
+- Round 2 mockups (participant puzzle page, explain mode) to approve before the participant screens.
+- The `TODO(Billy)` placeholders in both demo configs (comprehension questions and answers, `aid_label`) get drafts in #68; Billy edits them later (#69).
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
+- The project is a reusable template; language models can take part as participants in their own right (Billy, 2026-12-06).
+- Docs home page and Overview as researchers' questions; app start page is the list of studies; "study dashboard" and "demo" in user-facing text; look: Material-style, Roboto, self-hosted (Billy, 2026-12-06).
+- Agents draft all text; Billy edits later (Billy, 2026-12-06).
+- Agent guide with a skill file; participant instructions built from the config (2026-12-06).
+- Docs site instead of a landing page: Docusaurus in `docs-site/`, GitHub Pages, minimal app start page; docs run as a parallel, capped track (Billy, 2026-12-06).
+- Agents draft factual docs pages flagged `draft_by_agent: true`; Billy writes Overview and The demo study; docs PRs get no learning note (Billy, 2026-12-06).
+- Aid `source` field (ai, human, generic, none) replaces `author_type`; `mixed` dropped (Billy, 2026-12-06).
+- Mockups: the start page and docs were mocked up after all (round 1b, approved); round 2 covers the puzzle page and explain mode (Billy, 2026-12-06).
 - Comprehension feedback (Billy, 2026-12-06, option 3: decided): with as many attempts as options, a guesser passes by elimination when wrong question ids are shown. Fix (issue #41): a `show_wrong_questions` config switch defaulting to hidden, and demo configs with 4 options and 2 attempts.
 - strategy_demo practises one puzzle of each type, `practice_items: 3` (Billy, 2026-12-06).
 - Billy authorised the Architect session to run Engineer and Reviewer subagents and to merge phase A PRs for #2 to #6 after the Reviewer's APPROVE and green CI (2026-12-06); extended to all of phase B the same day.
@@ -88,7 +134,7 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - The style guide and mockups gate phase C screens; both are private build aids (`private/STYLE.md`, `private/mockups/`).
 - Approved implied dependencies: uvicorn, httpx (dev), psycopg[binary], pydantic-settings.
 - Per-pull-request explain-back replaced by a private explainer per phase (`private/explainers/`); all learning material is private.
-- Agents draft invented demo materials (plausible fake questions and strategies); Billy writes participant-facing, landing-page and guided-tour text.
+- Agents draft invented demo materials (plausible fake questions and strategies); Billy writes participant-facing, landing-page and guided-tour text. *(Superseded: agents now draft all text; see "Agents draft all text".)*
 - Demo task types: `truth_chain`, `swap_tracking`, `order_deduction`. Researcher walkthrough becomes a tabbed workspace with a guided tour. PyYAML approved. Explainers are written for a total beginner (2026-12-06).
 
 ## Phase status
