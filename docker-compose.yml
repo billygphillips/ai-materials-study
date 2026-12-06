@@ -1,0 +1,46 @@
+# Local development only. These credentials are throwaway defaults, not secrets.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: study
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d study"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # postgresql+psycopg selects the psycopg 3 driver.
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/study
+      CORS_ORIGINS: http://localhost:5173
+      GIT_COMMIT: local
+    ports:
+      - "8000:8000"
+
+  web:
+    image: node:22
+    working_dir: /app
+    # npm ci installs into the container's own node_modules (anonymous volume below).
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_URL: http://localhost:8000
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+
+volumes:
+  db-data:
