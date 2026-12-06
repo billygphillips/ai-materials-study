@@ -251,3 +251,19 @@ def test_list_fields_are_immutable(tmp_path: Path) -> None:
     for items in (config.design.task_types, config.exclusions, config.checks.log_events):
         assert isinstance(items, tuple)
         assert not hasattr(items, "append")
+
+
+def test_scratch_pad_is_a_model_with_defaults_and_rejects_a_bare_bool(tmp_path: Path) -> None:
+    config = _demo_config(tmp_path)
+    assert config.flow.scratch_pad.enabled is True and config.flow.scratch_pad.record is True
+    config = _demo_config(tmp_path, "flow: {scratch_pad: {enabled: true, record: false}}\n")
+    assert config.flow.scratch_pad.record is False
+    with pytest.raises(ConfigError, match="flow.scratch_pad"):
+        _demo_config(tmp_path, "flow: {scratch_pad: true}\n")
+
+
+def test_aid_selection_accepts_per_item(tmp_path: Path) -> None:
+    text = MINIMAL.replace(
+        "problems: materials/puzzles.yaml", "problems: x.yaml\n  aid_selection: per_item"
+    )
+    assert load_config(write(tmp_path, text))[0].materials.aid_selection == "per_item"
