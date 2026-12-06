@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24; not started. Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; not started. Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,7 +13,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5) with Billy
-- Done: PR #17 merged (demo and live modes). Private design doc v0.6 (task types, researcher workspace with guided tour, `practice` phase, mode rules across sections 7, 8, 12, 13, "Self-hosting for a real study" in the README plan). Billy's style draft ported to git-ignored `private/STYLE.md`; mockups will live in git-ignored `private/mockups/`. Phase B issues #18 to #24 and phase C mode issues #25, #26 created. Phase A explainer being rewritten for a total beginner.
+- Done: PR #17 merged (demo and live modes). Private design doc v0.6 (task types, researcher workspace with guided tour, `practice` phase, mode rules across sections 7, 8, 12, 13, "Self-hosting for a real study" in the README plan). Billy's style draft ported to git-ignored `private/STYLE.md`; mockups will live in git-ignored `private/mockups/`. Phase B issues #18 to #24 and #28, and phase C mode issues #25, #26 created. Phase A explainer being rewritten for a total beginner.
 - Branches open: `docs/phase-b-plan`
 - Pull requests open: this one
 
@@ -22,12 +22,13 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 
 | # | Issue | Depends on |
 |---|---|---|
-| #18 | B1: Study config model, mode rules (`mode`, `explain_mode`, `practice_items`), hash, JSON Schema | phase A |
-| #19 | B2: Seeded puzzle generator with uniqueness solver (`truth_chain`, `swap_tracking`, `order_deduction`) | B1 |
+| #18 | B1: Study config model, mode rules (`mode`, `explain_mode`, `practice_items`), hash and JSON Schema | phase A |
+| #19 | B2: Seeded puzzle generator with uniqueness solver (`truth_chain`, `swap_tracking`, `order_deduction`); owns the item model (`engine/materials.py`) | B1 |
 | #20 | B3: Invented strategy library and hints demo materials | B2 |
 | #21 | B4: Demo configs, `cli validate` / `cli schema`, launch guard (**checkpoint**) | B1, B2, B3 |
-| #22 | B5: Counterbalancing cells, balance report, assignment (condition choice refused in live) | B1, B4 |
-| #23 | B6: Session state machine with `practice` phase, and scoring (answer keys never public) | B2, B4, B5 |
+| #22 | B5: Counterbalancing cells (18 for `strategy_demo`, each with aided and unaided tasks), balance report, assignment (condition choice refused in live) | B1, B4 |
+| #28 | B5b: Seeded item and aid selection, attention item placement | B2, B3, B5 |
+| #23 | B6: Session state machine with `practice` phase, and scoring (answer keys never public) | B2, B4, B5, B5b |
 | #24 | B7: Quality flags (lenient demo / strict live profiles), exclusions, provenance | B6 |
 
 **Live-mode safeguards are tested in:** #18 (explain mode forced off), #21 (fake materials refused), #22 (condition choice refused), #24 (strict bot-flag profile).
@@ -46,9 +47,12 @@ Start of phase C, before any React screens:
 3. **Billy approves the mockups** before React work starts; record the approval here.
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at 1440px and 390px; Engineers check screenshots against `private/STYLE.md` and the mockups after UI changes and attach them to the pull request.
 
+## Planned for phase G (docs and release)
+- README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
+
 ## Next steps (in order)
 1. Merge this pull request after review.
-2. Engineer starts #18 (B1); then #19 to #24 in order (Architect orchestrates, merges on APPROVE + green CI).
+2. Engineer starts #18 (B1); then #19, #20, #21, #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
 3. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
@@ -71,4 +75,4 @@ Start of phase C, before any React screens:
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 0 / 7 | no | Planned: #18 to #24 |
+| B | 0 / 8 | no | Planned: #18 to #24 and #28 |
