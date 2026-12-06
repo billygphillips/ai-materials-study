@@ -403,15 +403,15 @@ def test_comprehension_all_correct_passes() -> None:
 def test_comprehension_one_wrong_fails_and_is_retried() -> None:
     config, cells = load("strategy_demo")
     state = to_comprehension(config, cells[0])
-    assert public_state(state).comprehension_attempts_left == 3
+    assert public_state(state).comprehension_attempts_left == 2
     state = fail(state)
     assert state.status == "in_progress" and state.current_step.kind == "comprehension"
     attempt = state.responses[-1].comprehension
     assert attempt.attempt == 1 and attempt.wrong_question_ids == ("q1",)
     assert {a.question_id for a in attempt.answers} == {"q1", "q2"}
     pub = public_state(state)
-    assert pub.comprehension_attempts_left == 2
-    assert pub.comprehension_wrong_question_ids == ("q1",)
+    assert pub.comprehension_attempts_left == 1
+    assert pub.comprehension_failed is True and pub.comprehension_wrong_question_ids is None
     state = advance(state, comprehension_answers(state), revision=state.revision, now=T0)
     assert state.current_step.kind in ("aid", "item")
     assert state.responses[-1].comprehension.attempt == 2
@@ -420,15 +420,15 @@ def test_comprehension_one_wrong_fails_and_is_retried() -> None:
 def test_comprehension_failure_after_max_attempts_screens_out() -> None:
     config, cells = load("strategy_demo")
     state = to_comprehension(config, cells[0])
-    for attempt in range(1, 4):
+    for attempt in range(1, 3):
         state = fail(state)
-        if attempt < 3:
+        if attempt < 2:
             assert state.status == "in_progress"
-            assert public_state(state).comprehension_attempts_left == 3 - attempt
+            assert public_state(state).comprehension_attempts_left == 2 - attempt
     assert state.status == "screened_out"
     assert public_state(state).kind == "screened_out"
-    assert [r.value for r in state.responses[-3:]] == ["failed"] * 3
-    assert [r.comprehension.attempt for r in state.responses[-3:]] == [1, 2, 3]
+    assert [r.value for r in state.responses[-2:]] == ["failed"] * 2
+    assert [r.comprehension.attempt for r in state.responses[-2:]] == [1, 2]
     with pytest.raises(SessionClosedError):
         advance(state, comprehension_answers(state), revision=state.revision, now=T0)
 
@@ -482,12 +482,37 @@ def test_comprehension_public_state_has_questions_but_no_answers() -> None:
         assert not keys_in(data) & ANSWER_KEYS
     # the right answer of the question that was wrong is not revealed by the failed state
     failed = json.loads(states[1].model_dump_json())
-    assert failed["comprehension_wrong_question_ids"] == ["q1"]
+    assert failed["comprehension_failed"] is True
+    assert failed["comprehension_wrong_question_ids"] is None  # hidden by default
     assert failed["comprehension_questions"][0].keys() == {"id", "prompt", "options"}
     # the walk's states never show it either
     _, seen = walk(start(config, cells[0], 4))
     assert all(not keys_in(json.loads(p.model_dump_json())) & ANSWER_KEYS for p in seen)
     assert any(p.comprehension_questions for p in seen)
+
+
+def test_show_wrong_questions_defaults_to_hidden_and_can_be_switched_on() -> None:
+    config, cells = load("strategy_demo")
+    check = config.flow.comprehension_check
+    assert check.show_wrong_questions is False and check.max_attempts == 2
+    assert all(len(q.options) == 4 for q in check.questions)
+    hidden = fail(to_comprehension(config, cells[0]))
+    pub = public_state(hidden)
+    assert pub.comprehension_failed is True and pub.comprehension_wrong_question_ids is None
+    assert pub.comprehension_attempts_left == 1
+    assert json.loads(pub.model_dump_json())["comprehension_wrong_question_ids"] is None
+    assert hidden.responses[-1].comprehension.wrong_question_ids == ("q1",)  # still recorded
+    shown_config = with_flow(
+        config, comprehension_check={**check.model_dump(), "show_wrong_questions": True}
+    )
+    shown = public_state(fail(to_comprehension(shown_config, cells[0])))
+    assert shown.comprehension_wrong_question_ids == ("q1",)
+    for pub in (public_state(hidden), shown):
+        assert not keys_in(json.loads(pub.model_dump_json())) & ANSWER_KEYS
+        assert '"answer"' not in pub.model_dump_json()
+    # a state before any failed attempt carries neither field
+    first = public_state(to_comprehension(shown_config, cells[0]))
+    assert first.comprehension_failed is None and first.comprehension_wrong_question_ids is None
 
 
 def test_no_comprehension_step_when_not_configured() -> None:
@@ -693,9 +718,10 @@ def test_each_aid_display_gives_the_expected_steps_and_item_aid_text(
     assert len(aided_scored) == 2
     assert sum(p.item.aid_text is not None for p in aided_scored) == aided_items_with_text
     check_aid_fields(config, state, seen)
+    assert all(not keys_in(json.loads(p.model_dump_json())) & ANSWER_KEYS for p in seen)
 
 
-def test_per_item_aids_with_before_block_are_refused_at_start() -> None:
+def test_per_item_aids_with_before_block_are_refused_when_the_config_is_built() -> None:
     config, cells = load("hints_demo")
     with pytest.raises(ValueError, match="per_item needs aid_display with_each_item"):
         with_materials(config, aid_display="before_block")
@@ -716,7 +742,7 @@ def test_screened_out_session_has_an_end_time() -> None:
     state = to_comprehension(config, cells[0])
     assert state.ended_at is None
     later = T0 + timedelta(minutes=1)
-    for _ in range(3):
+    for _ in range(2):
         state = fail(state, later)
     assert state.status == "screened_out" and state.ended_at == later
     done, _ = walk(start(config, cells[0], 4))

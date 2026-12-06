@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 merged (PR #32); #22 merged (PR #34); #28 merged (PR #35); #23 merged (PR #36); #37 merged (PR #39); #38 in review (B10). Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Issues: #18 to #24, #28, #33, #37, #38 and #41. Merged: #18 (PR #29), #19 (PR #30), #20 (PR #31), #21 (PR #32), #22 (PR #34), #28 (PR #35), #23 (PR #36), #37 (PR #39), #38 (PR #40). #41 in review (B11). Open: #24, #33. Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,12 +13,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done (B10, #38, branch `feat/generic-aids`): aids made generic: `materials.aid_display` (required) and `materials.aid_label` (required), one `aid_text` + `aid_label` on public items and the aid step (no `strategy_text` / `hint_text`), optional `generation` / `score` and new `author_type` on aids, `aid_kind` gains `text`, `per_item` only with `with_each_item`; both demos set explicitly; config hashes changed; schema regenerated; follow-ups from the #37 review (placeholder comments on comprehension answers, `min_length=1` on question prompt and option text); phase B table and counts updated. Earlier: PR #36 (#23, B6) merged. Implemented #37 (B9) on `feat/comprehension`: `flow.comprehension_check.questions` in the config (frozen models, validation), server-side scoring in `engine/state.py` (payload `{"answers": {question_id: option_id}}`, `passed` rejected, each attempt recorded on the response as `comprehension`), public questions without answers and `comprehension_wrong_question_ids` after a failed attempt, demo configs with 2 placeholder questions each (`TODO(Billy): text`), schema regenerated (config hashes changed), tests, learning note in private notes.
-- Branches open: `feat/generic-aids`
-- Pull requests open: B10 (#38), awaiting Reviewer. PR #39 (#37) is merged.
+- Done (B11, #41, branch `feat/comprehension-feedback`): `flow.comprehension_check.show_wrong_questions` (default false; hidden: the public state has `comprehension_failed: true` and no wrong ids, shown: it lists them); validation warning (naming the field) when the switch is on and `max_attempts` >= the fewest options of any question; both demo configs now 4 options per question, `max_attempts: 2`, switch set to false with a comment; config hashes changed; schema regenerated; whitespace-only `aid_label`, comprehension `prompt` and option `text` rejected; `cli validate` no longer counts item-specific aids as aids for a task type under `random_within_task`; test rename and answer-key scan follow-ups from the #38 review. PR #40 (#38, B10) is merged.
+- Branches open: `feat/comprehension-feedback`
+- Pull requests open: B11 (#41), awaiting Reviewer.
 - Notes for #24: responses carry step kind, item id, block, task type, aided, chosen option, `correct` (scored items only; null for practice and attention), response time, flags and scratch text. The attention item's answer key is in `state.items`; #24 checks the attention response against it. Recording events (paste, copy, blur, visibility) and the honeypot is in issue #24 (first acceptance criterion); the state machine does not record them. `public_state` items carry `aid_text` / `aid_label` when `materials.aid_display` attaches aids to items (never practice, unaided or attention items). A response with `clock_skew: true` has `response_ms` null: do not count it as too fast. `ended_at` is set for complete and screened-out sessions.
 - Notes for #33: the `example` step is skipped in `build_steps` (TODO(#33)).
-- Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow.
+- Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow. The comprehension step's public state has `comprehension_failed` and (only if the switch is on) `comprehension_wrong_question_ids`.
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -35,8 +35,8 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 | #24 | B7: Quality flags (lenient demo / strict live profiles), exclusions, provenance | B6 |
 | #33 | B8: Worked examples (then set `flow.worked_example: true` in `strategy_demo.yaml`) | #19, #20, #23 |
 | #37 | B9: Server-side comprehension check, questions in config (merged, PR #39) | B6 |
-| #38 | B10: Generic aids: configurable `aid_display`, one `aid_text` + `aid_label`, optional `generation` / `score`, `author_type` | B9 |
-| #41 | B11: Comprehension feedback: `show_wrong_questions` switch (default hidden); demo configs with 4 options and 2 attempts | B9, B10 |
+| #38 | B10: Generic aids: configurable `aid_display`, one `aid_text` + `aid_label`, optional `generation` / `score`, `author_type` (merged, PR #40) | B9 |
+| #41 | B11: Comprehension feedback: `show_wrong_questions` switch (default hidden); demo configs with 4 options and 2 attempts (in review) | B9, B10 |
 
 **Live-mode safeguards are tested in:** #18 (explain mode forced off), #21 (fake materials refused), #22 (condition choice refused), #24 (strict bot-flag profile).
 
@@ -60,9 +60,9 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #38 pull request; Architect merges after APPROVE and green CI.
-2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #24, #33, #38, #41 close).
-3. Engineer continues in the order #38 -> #41 -> #24 -> #33 (the comprehension question wording is Billy's: replace the `TODO(Billy)` placeholders in both demo configs) (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #41 pull request; Architect merges after APPROVE and green CI.
+2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #24, #33 and #41 close).
+3. Engineer continues in the order #41 -> #24 -> #33 (the comprehension question wording is Billy's: replace the `TODO(Billy)` placeholders in both demo configs) (Architect orchestrates, merges on APPROVE + green CI).
 4. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
@@ -73,7 +73,7 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
-- Comprehension feedback (Billy, 2026-12-06): with as many attempts as options, a guesser passes by elimination when wrong question ids are shown. Fix is issue #41: a `show_wrong_questions` config switch defaulting to hidden, and demo configs with 4 options and 2 attempts. Not part of #38.
+- Comprehension feedback (Billy, 2026-12-06, option 3: decided): with as many attempts as options, a guesser passes by elimination when wrong question ids are shown. Fix (issue #41): a `show_wrong_questions` config switch defaulting to hidden, and demo configs with 4 options and 2 attempts.
 - strategy_demo practises one puzzle of each type, `practice_items: 3` (Billy, 2026-12-06).
 - Billy authorised the Architect session to run Engineer and Reviewer subagents and to merge phase A PRs for #2 to #6 after the Reviewer's APPROVE and green CI (2026-12-06); extended to all of phase B the same day.
 - Two audiences, two modes: researchers learn from the public site and docs; participants only see the study itself. The public site runs `mode: demo`; real studies run in `mode: live` on the researcher's own deployment (2026-12-06).
@@ -89,4 +89,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 8 / 12 | no | #18 to #23, #28 and #37 merged (checkpoint met); #38 in review; #41, #24, #33 planned |
+| B | 9 / 12 | no | #18 to #23, #28, #37 and #38 merged (checkpoint met); #41 in review; #24, #33 planned |

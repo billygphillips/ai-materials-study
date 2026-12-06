@@ -143,10 +143,23 @@ def _check_aids(
                 f"{name}: aid '{aid.aid_id}' has task_type '{aid.task_type}' but item "
                 f"'{aid.item_id}' has task_type '{by_id[aid.item_id].task_type}'"
             )
-    have_aids = {aid.task_type for aid in aids}
+    # Under random_within_task an aid with an item_id is never selected, so it does not
+    # count towards "this task type has aids".
+    selectable = [
+        aid for aid in aids if config.materials.aid_selection == "per_item" or aid.item_id is None
+    ]
+    have_aids = {aid.task_type for aid in selectable}
     for task_type in config.design.task_types:
         if task_type not in have_aids:
-            errors.append(f"{name}: no aids for task_type '{task_type}'")
+            errors.append(
+                f"{name}: no aids for task_type '{task_type}'"
+                + (
+                    " that can be selected (under random_within_task, aids with an "
+                    "item_id are never selected)"
+                    if any(aid.task_type == task_type for aid in aids)
+                    else ""
+                )
+            )
     if config.materials.aid_selection == "per_item":
         with_item_aid = {aid.item_id for aid in aids if aid.item_id is not None}
         for item in items:

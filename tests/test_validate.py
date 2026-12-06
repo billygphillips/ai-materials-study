@@ -229,3 +229,19 @@ def test_unsupported_design_is_a_validation_error(tmp_path: Path) -> None:
     )
     errors = validate_study(path, root=tmp_path).errors
     assert len(errors) == 1 and "starting_condition" in errors[0]
+
+
+def test_demo_configs_have_no_elimination_warning() -> None:
+    for demo in DEMOS:
+        assert validate_study(REPO / demo, root=REPO).warnings == ()
+
+
+def test_aids_with_item_id_do_not_count_under_random_within_task(tmp_path: Path) -> None:
+    # hints_demo aids all carry an item_id; with random_within_task none is ever selected
+    path = make_root(
+        tmp_path,
+        DEMOS[1],
+        edits={DEMOS[1]: ("aid_selection: per_item", "aid_selection: random_within_task")},
+    )
+    errors = validate_study(path, root=tmp_path).errors
+    assert any("no aids for task_type" in e and "item_id" in e for e in errors)
