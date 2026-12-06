@@ -68,7 +68,7 @@ Practice feedback appears in the public state of the step after the practice ite
 Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a `TODO(Billy): text` note telling participants not to type personal information in the scratch pad (it may be recorded: `flow.scratch_pad.record`).
 
 ## Docs track and start page (planned 2026-12-06)
-Issues #57 to #64.
+Issues #57 to #72.
 
 | Key | Phase | What | Writer |
 |---|---|---|---|
@@ -80,7 +80,15 @@ Issues #57 to #64.
 | DOC4 (#62) | D | Embedding in oTree, Qualtrics or another page (after embeddable mode) | Agent draft |
 | DOC5 (#63) | D | Testing the analysis on simulated data (after simulate and power) | Agent draft |
 | DOC6 (#64) | F | Self-hosting your own copy; Quick start by role; Limitations | Agent draft |
-| (Billy) | any | Overview; The demo study | Billy |
+| HOME (#65) | C | Docs home page and Overview (questions researchers ask) | Agent draft |
+| AGENT (#66) | C | Agent guide: skill file and docs page | Engineer |
+| INSTR (#67) | C | Participant instructions built from the config | Engineer |
+| DRAFT (#68) | C | Replace `TODO(Billy)` placeholders with drafted text | Engineer |
+| LLM (#70) | D | Language models as first-class participants | Engineer |
+| WALK (#71) | E | Walkthroughs: using the study dashboard; what participants see | Agent draft |
+| DOCKER (#72) | F | Production Docker setup for self-hosting | Engineer |
+
+Tracking: #69 "Text for Billy to edit" (every agent-written app or config string). START (#58) is now the list of studies.
 
 Main track, phase G: the README links to both the documentation and the demo app; the governance page and the generated dictionary of data fields go up on the site; the navbar shows `v0.1.0`.
 
@@ -94,18 +102,22 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 5. Billy writes the Overview and The demo study pages, the comprehension wording and `aid_label` in both demo configs.
 
 ## Blockers and open questions for Billy
-- Mockup variant (font and accent): decides the look of the app and of the documentation; blocks DOC1 and START and the round 2 mockups.
-- The comprehension questions in both demo configs are `TODO(Billy): text` placeholders (the answers are placeholders too): Billy writes the wording and sets the real answers.
-- The `aid_label` in both demo configs is a `TODO(Billy): text` placeholder (in the demos it means "Strategy" / "Hint").
+- Name (placeholder "AidBench"), and a licence for the repository (none yet).
+- Round 2 mockups (participant puzzle page, explain mode) to approve before the participant screens.
+- The `TODO(Billy)` placeholders in both demo configs (comprehension questions and answers, `aid_label`) get drafts in #68; Billy edits them later (#69).
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
+- Template for testing people or language models; LLM agents first-class (Billy, 2026-12-06).
+- Docs home page and Overview as researchers' questions; app start page is the list of studies; "study dashboard" and "demo" in user-facing text; look: Material-style, Roboto, self-hosted (Billy, 2026-12-06).
+- Agents draft all text; Billy edits later (Billy, 2026-12-06).
+- Agent guide with a skill file; participant instructions built from the config (2026-12-06).
 - Docs site instead of a landing page: Docusaurus in `docs-site/`, GitHub Pages, minimal app start page; docs run as a parallel, capped track (Billy, 2026-12-06).
 - Agents draft factual docs pages flagged `draft_by_agent: true`; Billy writes Overview and The demo study; docs PRs get no learning note (Billy, 2026-12-06).
 - Aid `source` field (ai, human, generic, none) replaces `author_type`; `mixed` dropped (Billy, 2026-12-06).
-- Mockups: none for the start page and docs; round 2 covers only the workspace, the puzzle page and explain mode (Billy, 2026-12-06).
+- Mockups: the start page and docs were mocked up after all (round 1b, approved); round 2 covers the puzzle page and explain mode (Billy, 2026-12-06).
 - Comprehension feedback (Billy, 2026-12-06, option 3: decided): with as many attempts as options, a guesser passes by elimination when wrong question ids are shown. Fix (issue #41): a `show_wrong_questions` config switch defaulting to hidden, and demo configs with 4 options and 2 attempts.
 - strategy_demo practises one puzzle of each type, `practice_items: 3` (Billy, 2026-12-06).
 - Billy authorised the Architect session to run Engineer and Reviewer subagents and to merge phase A PRs for #2 to #6 after the Reviewer's APPROVE and green CI (2026-12-06); extended to all of phase B the same day.
