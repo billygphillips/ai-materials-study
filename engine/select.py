@@ -21,10 +21,11 @@ Rules:
 * The attention item (if `checks.attention_item`) is one `is_attention` item. It is placed in
   a seeded block at a seeded position and is shown in addition to the block's scored items.
   It is never part of `item_ids`.
-* Strategies (`aid_selection: random_within_task`): one strategy per aided block, from aids
-  without `item_id` whose `task_type` matches.
-* Hints (`aid_selection: per_item`): in an aided block every selected item gets the hint whose
-  `item_id` is that item's id, listed in the same order as the block's `item_ids`.
+* General aids (`aid_selection: random_within_task`; the strategy demo): one aid per aided
+  block, from aids without `item_id` whose `task_type` matches.
+* Item-specific aids (`aid_selection: per_item`; the hints demo): in an aided block every
+  selected item gets the aid whose `item_id` is that item's id, listed in the same order as
+  the block's `item_ids`.
 """
 
 from __future__ import annotations
@@ -52,8 +53,8 @@ class BlockSelection(FrozenModel):
         description="Scored items in display order (the attention item is not among them)."
     )
     aid_ids: tuple[str, ...] = Field(
-        description="Empty if unaided. Strategies: one id for the whole block. Hints: one id "
-        "per item, in the same order as item_ids."
+        description="Empty if unaided. General aids: one id for the whole block. Item-specific "
+        "aids: one id per item, in the same order as item_ids."
     )
 
 
@@ -160,8 +161,9 @@ def select_aids(
 ) -> tuple[tuple[str, ...], ...]:
     """Aid ids per block, in cell order (an empty tuple for an unaided block).
 
-    `random_within_task`: one strategy per aided block.
-    `per_item`: one hint per selected item; needs `block_item_ids` (from `select_items`).
+    `random_within_task`: one general aid per aided block.
+    `per_item`: one item-specific aid per selected item; needs `block_item_ids` (from
+    `select_items`).
     """
     _check_cell(config, cell)
     by_id = sorted(aids, key=lambda aid: aid.aid_id)
@@ -178,18 +180,20 @@ def select_aids(
             assert block_item_ids is not None
             chosen: list[str] = []
             for item_id in block_item_ids[index]:
-                hints = [a for a in by_id if a.item_id == item_id and a.task_type == task_type]
-                if not hints:
+                candidates = [a for a in by_id if a.item_id == item_id and a.task_type == task_type]
+                if not candidates:
                     raise SelectionError(
-                        f"no hint for item '{item_id}' (task type '{task_type}') in the aid library"
+                        f"no aid for item '{item_id}' (task type '{task_type}') in the aid library"
                     )
-                chosen.append(rng.choice(hints).aid_id)
+                chosen.append(rng.choice(candidates).aid_id)
             result.append(tuple(chosen))
         else:
-            strategies = [a for a in by_id if a.item_id is None and a.task_type == task_type]
-            if not strategies:
-                raise SelectionError(f"task type '{task_type}' has no strategy in the aid library")
-            result.append((rng.choice(strategies).aid_id,))
+            general = [a for a in by_id if a.item_id is None and a.task_type == task_type]
+            if not general:
+                raise SelectionError(
+                    f"task type '{task_type}' has no general aid in the aid library"
+                )
+            result.append((rng.choice(general).aid_id,))
     return tuple(result)
 
 

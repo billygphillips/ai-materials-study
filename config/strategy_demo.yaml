@@ -25,6 +25,8 @@ materials:
   problems: materials/puzzles.yaml                # invented puzzles
   aid_library: strategies/demo_strategies_v1.jsonl  # invented strategies
   aid_kind: strategy_text
+  aid_display: both                    # an aid step before each aided block, and the text beside each puzzle
+  aid_label: "TODO(Billy): text"       # participant-facing; in this demo it means "Strategy"
   aid_selection: random_within_task
 
 flow:
@@ -32,7 +34,7 @@ flow:
   comprehension_check:
     must_pass: true
     max_attempts: 3
-    questions:
+    questions:  # TODO(Billy): the answer: values are placeholders; set the real answers with the wording
       - id: q1
         prompt: "TODO(Billy): comprehension question 1"
         options:

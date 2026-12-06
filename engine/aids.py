@@ -1,18 +1,21 @@
 """Aid model and loader.
 
-An "aid" is the help a participant may see before a puzzle: a strategy (a short written
-procedure) or a hint (a nudge for one puzzle). A library is a JSONL file: one JSON object
-per line, one aid per line. This module defines what one aid looks like and reads the file.
+An "aid" is any written help a participant may see with a puzzle: AI-generated or
+human-written, for example a strategy, a hint or a worked explanation. The demos use
+strategies and hints, but the engine treats all aids alike. A library is a JSONL file: one
+JSON object per line, one aid per line. This module defines what one aid looks like and
+reads the file.
 
-Strategies are general: they have no `item_id` and apply to every puzzle of their
-`task_type`. A hint is tied to one puzzle through `item_id`, the `item_id` of an item in the
-problems file. Later modules (selection, scoring) read libraries with `load_aids`.
+A general aid has no `item_id` and applies to every puzzle of its `task_type`. An item-specific
+aid is tied to one puzzle through `item_id`, the `item_id` of an item in the problems file.
+Later modules (selection, scoring) read libraries with `load_aids`.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, ValidationError
 
@@ -22,22 +25,31 @@ from engine.materials import MaterialsError
 
 class Aid(FrozenModel):
     aid_id: str = Field(min_length=1, description="Unique identifier of the aid in its file.")
-    text: str = Field(
-        min_length=1, description="The strategy or hint text shown to the participant."
-    )
+    text: str = Field(min_length=1, description="The aid text shown to the participant.")
     task_type: str = Field(
         min_length=1, description="Task type the aid is written for, for example truth_chain."
     )
     source: str = Field(
         min_length=1, description="Where the aid came from, for example demo_run_001."
     )
-    generation: int = Field(ge=0, description="Generation of the search run that produced the aid.")
-    score: float = Field(description="Score the aid earned in its source run (invented for demos).")
+    generation: int | None = Field(
+        default=None,
+        ge=0,
+        description="Generation of the search run that produced the aid, if it came from one.",
+    )
+    score: float | None = Field(
+        default=None,
+        description="Score the aid earned in its source run, if it has one (invented for demos).",
+    )
+    author_type: Literal["ai", "human", "mixed"] | None = Field(
+        default=None, description="Who wrote the aid: ai, human or mixed; null if not recorded."
+    )
     is_fake: bool = Field(description="True for invented demo content. Live mode refuses it.")
     item_id: str | None = Field(
         default=None,
         min_length=1,
-        description="For a hint: the item it belongs to. Empty for a general strategy.",
+        description="For an item-specific aid (such as a hint): the item it belongs to. "
+        "Empty for a general aid (such as a strategy).",
     )
 
 

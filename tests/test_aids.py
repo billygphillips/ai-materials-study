@@ -162,3 +162,23 @@ def test_every_anagram_has_a_near_miss_option() -> None:
             and sum((Counter(o.text.lower()) & scrambled).values()) == sum(scrambled.values()) - 1
         ]
         assert near, item.item_id
+
+
+def test_aids_without_generation_or_score_load(tmp_path: Path) -> None:
+    line = _good()
+    del line["generation"], line["score"]
+    (aid,) = load_aids(_write(tmp_path, [json.dumps(line)]))
+    assert aid.generation is None and aid.score is None and aid.author_type is None
+
+
+def test_author_type_is_validated(tmp_path: Path) -> None:
+    for kind in ("ai", "human", "mixed"):
+        (aid,) = load_aids(_write(tmp_path, [json.dumps(_good(author_type=kind))]))
+        assert aid.author_type == kind
+    with pytest.raises(MaterialsError, match="author_type"):
+        load_aids(_write(tmp_path, [json.dumps(_good(author_type="robot"))]))
+
+
+def test_demo_aids_are_marked_as_ai_written() -> None:
+    for path in (STRATEGIES, HINTS):
+        assert {a.author_type for a in load_aids(path)} == {"ai"}

@@ -27,6 +27,8 @@ materials:
   problems: materials/hints_puzzles.yaml
   aid_library: strategies/demo_hints_v1.jsonl
   aid_kind: hint_text
+  aid_display: with_each_item   # the hint appears with its puzzle; no aid step (required for per_item)
+  aid_label: "TODO(Billy): text"  # participant-facing; in this demo it means "Hint"
   aid_selection: per_item   # each puzzle shows the hint whose item_id matches it
 
 flow:
@@ -34,7 +36,7 @@ flow:
   comprehension_check:
     must_pass: true
     max_attempts: 3
-    questions:
+    questions:  # TODO(Billy): the answer: values are placeholders; set the real answers with the wording
       - id: q1
         prompt: "TODO(Billy): comprehension question 1"
         options:
