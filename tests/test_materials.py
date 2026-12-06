@@ -5,6 +5,7 @@ own tiny brute force. They do not call the generator's solver.
 """
 
 import itertools
+import math
 import re
 import time
 from collections import Counter
@@ -35,6 +36,8 @@ PUZZLES_FILE = ROOT / "materials" / "puzzles.yaml"
 
 def _check_truth_chain(item: Item) -> list[str]:
     lines = item.prompt.split("\n")
+    assert lines[0] == "Each person either always tells the truth or always lies."
+    lines = lines[1:]
     first = re.fullmatch(r"(\w+) always (tells the truth|lies)\.", lines[0])
     assert first
     people = [first.group(1)]
@@ -65,7 +68,7 @@ def _check_truth_chain(item: Item) -> list[str]:
 def _check_swap(item: Item) -> list[str]:
     lines = item.prompt.split("\n")
     held = dict(
-        re.fullmatch(r"(\w+) holds a (\w+)\.", ln).groups() for ln in lines if " holds a " in ln
+        re.fullmatch(r"(\w+) holds an? (\w+)\.", ln).groups() for ln in lines if " holds a" in ln
     )
     for ln in lines:
         m = re.fullmatch(r"\d+\. (\w+) and (\w+) swap\.", ln)
@@ -79,9 +82,11 @@ def _check_swap(item: Item) -> list[str]:
 def _check_order(item: Item) -> list[str]:
     lines = item.prompt.split("\n")
     things = [o.text for o in item.options]
+    listed = re.fullmatch(r"The objects are: (.*)\.", lines[1]).group(1)
+    assert sorted(re.split(r", | and ", listed.replace("the ", ""))) == sorted(things)
     pos = int(re.fullmatch(r"Which object is in position (\d+)\?", lines[-1]).group(1))
     clues = []
-    for ln in lines[1:-1]:
+    for ln in lines[2:-1]:
         for pattern, kind in [
             (r"- The (\w+) is in position (\d+)\.", "at"),
             (r"- The (\w+) is not in position (\d+)\.", "not_at"),
@@ -181,11 +186,48 @@ def test_sizes_stay_small() -> None:
             assert 4 <= len(spec.items) <= 5
 
 
-def test_ids_unique_and_answers_spread_over_options() -> None:
+def test_ids_and_prompts_unique() -> None:
     items = [p.item for p in generate_puzzles(1)]
     assert len({i.item_id for i in items}) == len(items)
     assert len({i.prompt for i in items}) == len(items)
-    assert len(Counter(i.answer for i in items if i.task_type == "swap_tracking")) >= 3
+
+
+def _assert_balanced(items: list[Item]) -> None:
+    for task_type in TASK_TYPES:
+        scored = [i for i in items if i.task_type == task_type and not i.is_practice]
+        letters = Counter(i.answer for i in scored)
+        for letter in "ABCDE":
+            expected = sum(
+                1 / len(i.options) for i in scored if letter in [o.id for o in i.options]
+            )
+            assert letters[letter] <= math.ceil(expected) + 1, (task_type, letter, letters)
+        if task_type == "truth_chain":
+            yes = sum(
+                1
+                for i in scored
+                if next(o for o in i.options if o.id == i.answer).text.startswith("Yes")
+            )
+            assert abs(yes - (len(scored) - yes)) <= 1
+            assert all(i.options[0].text.startswith("Yes") for i in scored)  # A is always Yes
+
+
+def test_correct_letters_are_balanced() -> None:
+    for seed in range(1, 9):
+        _assert_balanced([p.item for p in generate_puzzles(seed)])
+    _assert_balanced(list(load_items(PUZZLES_FILE)))
+
+
+def test_every_option_text_appears_in_order_prompts() -> None:
+    for seed in (1, 2, 3):
+        for item in (p.item for p in generate_puzzles(seed)):
+            if item.task_type == "order_deduction":
+                assert all(o.text in item.prompt for o in item.options), item.item_id
+
+
+def test_no_wrong_article_before_a_vowel() -> None:
+    for seed in (1, 2, 3):
+        for item in (p.item for p in generate_puzzles(seed)):
+            assert not re.search(r"\ba [aeiou]", item.prompt), item.item_id
 
 
 def test_generation_is_fast() -> None:

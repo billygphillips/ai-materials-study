@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import random
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -101,8 +102,9 @@ def _truth_chain_worlds(spec: TruthChainSpec) -> list[tuple[bool, ...]]:
 
 
 def _swap_worlds(spec: SwapSpec) -> list[tuple[str, ...]]:
-    """Worlds are tuples: what each person holds at the end. Keep every arrangement that the
-    swaps could have produced from the starting objects."""
+    """Worlds are tuples: what each person holds at the end. The swaps fully determine the
+    outcome, so this simulates them; the arrangements are listed only to share the
+    solver's shape with the other types (exactly one is kept)."""
     held = list(spec.objects)
     for a, b in spec.swaps:
         held[a], held[b] = held[b], held[a]
@@ -166,13 +168,20 @@ def solve(spec: Spec, option_values: Mapping[str, Any]) -> str:
 # ---------------------------------------------------------------- wording
 
 
+def _a(name: str) -> str:
+    return f"an {name}" if name[0] in "aeiou" else f"a {name}"
+
+
 def _the(name: str) -> str:
     return f"the {name}"
 
 
 def _truth_prompt(spec: TruthChainSpec) -> str:
     first = "always tells the truth" if spec.first_truthful else "always lies"
-    lines = [f"{spec.names[0]} {first}."]
+    lines = [
+        "Each person either always tells the truth or always lies.",
+        f"{spec.names[0]} {first}.",
+    ]
     for i in range(1, len(spec.names)):
         said = "tells the truth" if spec.claims[i - 1] else "lies"
         lines.append(f'{spec.names[i]} says: "{spec.names[i - 1]} {said}."')
@@ -181,7 +190,7 @@ def _truth_prompt(spec: TruthChainSpec) -> str:
 
 
 def _swap_prompt(spec: SwapSpec) -> str:
-    lines = [f"{n} holds a {o}." for n, o in zip(spec.names, spec.objects, strict=True)]
+    lines = [f"{n} holds {_a(o)}." for n, o in zip(spec.names, spec.objects, strict=True)]
     lines.append("Then they swap objects, one pair at a time, in this order:")
     for k, (a, b) in enumerate(spec.swaps, start=1):
         lines.append(f"{k}. {spec.names[a]} and {spec.names[b]} swap.")
@@ -209,6 +218,8 @@ def _order_prompt(spec: OrderSpec) -> str:
         f"{_NUMBER_WORDS[n]} objects are in a row, in positions 1 to {n} counting from the left. "
         "Use the clues to work out the order."
     ]
+    names = [_the(i) for i in spec.items]
+    lines.append(f"The objects are: {', '.join(names[:-1])} and {names[-1]}.")
     lines += [f"- {_clue_text(c)}" for c in spec.clues]
     lines.append(f"Which object is in position {spec.position}?")
     return "\n".join(lines)
@@ -239,7 +250,8 @@ def _ids(n: int) -> list[str]:
 
 def _finish(
     spec: Spec,
-    values: list[Any],
+    distractors: list[Any] | None,
+    letter_counts: Counter[str],
     *,
     item_id: str,
     task_type: str,
@@ -249,11 +261,26 @@ def _finish(
     is_practice: bool,
     rng: random.Random,
 ) -> Puzzle:
-    """Shuffle options, run the solver (the uniqueness guarantee), and build the item."""
-    rng.shuffle(values)
-    by_id = dict(zip(_ids(len(values)), values, strict=True))
-    if len(consistent_worlds(spec)) != 1:
+    """Place the options, run the solver (the uniqueness guarantee), and build the item.
+
+    The correct option goes at the letter used least so far for this task type (ties broken
+    by the item's own random stream), so correct letters are balanced over the file. With
+    distractors=None the options are fixed as Yes, No (truth_chain)."""
+    worlds = consistent_worlds(spec)
+    if len(worlds) != 1:
         raise PuzzleError("the facts do not determine a single world")
+    correct = answer_in(spec, worlds[0])
+    if distractors is None:
+        values = [True, False]
+    else:
+        n = len(distractors) + 1
+        fewest = min(letter_counts[letter] for letter in _ids(n))
+        slot = rng.choice(
+            [i for i, letter in enumerate(_ids(n)) if letter_counts[letter] == fewest]
+        )
+        shuffled = rng.sample(distractors, len(distractors))
+        values = [*shuffled[:slot], correct, *shuffled[slot:]]
+    by_id = dict(zip(_ids(len(values)), values, strict=True))
     answer = solve(spec, by_id)
     item = Item(
         item_id=item_id,
@@ -271,16 +298,23 @@ def _finish(
     return Puzzle(spec=spec, option_values=tuple(by_id.values()), item=item)
 
 
-def _make_truth_chain(rng: random.Random, size: int, **meta: Any) -> Puzzle:
+def _make_truth_chain(
+    rng: random.Random, size: int, want_yes: bool, counts: Counter[str], **meta: Any
+) -> Puzzle:
+    """The answer is chosen first (for balance); the last claim is then set to produce it."""
     names = tuple(rng.sample(NAMES, size))
-    spec = TruthChainSpec(
-        names=names,
-        first_truthful=rng.random() < 0.5,
-        claims=tuple(rng.random() < 0.5 for _ in range(size - 1)),
-    )
+    first = rng.random() < 0.5
+    claims = [rng.random() < 0.5 for _ in range(size - 2)]
+    status = first
+    for claim in claims:
+        status = claim == status
+    # The last person tells the truth exactly when their claim matches the previous status.
+    claims.append(status if want_yes else not status)
+    spec = TruthChainSpec(names, first, tuple(claims))
     return _finish(
         spec,
-        [True, False],
+        None,
+        counts,
         task_type="truth_chain",
         prompt=_truth_prompt(spec),
         difficulty=size,
@@ -289,7 +323,9 @@ def _make_truth_chain(rng: random.Random, size: int, **meta: Any) -> Puzzle:
     )
 
 
-def _make_swap(rng: random.Random, people: int, swaps: int, **meta: Any) -> Puzzle:
+def _make_swap(
+    rng: random.Random, people: int, swaps: int, counts: Counter[str], **meta: Any
+) -> Puzzle:
     for _ in range(200):
         names = tuple(rng.sample(NAMES, people))
         objects = tuple(rng.sample(OBJECTS, people))
@@ -304,12 +340,11 @@ def _make_swap(rng: random.Random, people: int, swaps: int, **meta: Any) -> Puzz
         (final,) = consistent_worlds(spec)
         if final[target] == objects[target]:
             continue  # the answer would be the object they started with: too easy
-        correct = final[target]
-        others = [o for o in objects if o != correct]
-        values = [correct, *rng.sample(others, min(3, len(others)))]
+        others = [o for o in objects if o != final[target]]
         return _finish(
             spec,
-            values,
+            rng.sample(others, min(3, len(others))),
+            counts,
             task_type="swap_tracking",
             prompt=_swap_prompt(spec),
             difficulty=swaps,
@@ -333,7 +368,7 @@ def _true_clues(order: tuple[str, ...]) -> list[Clue]:
     return pool
 
 
-def _make_order(rng: random.Random, size: int, **meta: Any) -> Puzzle:
+def _make_order(rng: random.Random, size: int, counts: Counter[str], **meta: Any) -> Puzzle:
     items = tuple(rng.sample(OBJECTS, size))
     hidden = tuple(rng.sample(items, size))
     pool = _true_clues(hidden)
@@ -351,9 +386,12 @@ def _make_order(rng: random.Random, size: int, **meta: Any) -> Puzzle:
     given = {c.position for c in clues if c.kind == "at"}
     open_positions = [p for p in range(1, size + 1) if p not in given] or list(range(1, size + 1))
     spec = OrderSpec(items, tuple(clues), rng.choice(open_positions))
+    (answer_world,) = _order_worlds(items, spec.clues)
+    items_answer = answer_world[spec.position - 1]
     return _finish(
         spec,
-        list(items),
+        [x for x in items if x != items_answer],
+        counts,
         task_type="order_deduction",
         prompt=_order_prompt(spec),
         difficulty=len(clues),
@@ -372,7 +410,7 @@ def _attention_item(seed: int) -> Puzzle:
             for i, t in zip("ABCD", ("Red", "Green", "Blue", "Gray"), strict=True)
         ),
         answer="C",
-        difficulty=1,
+        difficulty=1,  # placeholder: the attention item has no real difficulty
         seed=seed,
         generator_version=GENERATOR_VERSION,
         is_fake=True,
@@ -388,8 +426,12 @@ def generate_puzzles(seed: int) -> list[Puzzle]:
     random stream, Random(f"{seed}/{item_id}"), so it can be rebuilt alone."""
     puzzles: list[Puzzle] = []
     seen_prompts: set[str] = set()
+    # truth_chain answers are decided up front: half Yes, half No, in a seeded order.
+    yes_list = [i % 2 == 0 for i in range(SCORED_PER_TYPE)]
+    random.Random(f"{seed}/truth_chain").shuffle(yes_list)
     for task_type in TASK_TYPES:
         prefix = _PREFIX[task_type]
+        counts: Counter[str] = Counter()  # correct letters used so far, scored items only
         slots = [(f"{prefix}-p1", True, 0)]
         slots += [(f"{prefix}-{k + 1:02d}", False, k) for k in range(SCORED_PER_TYPE)]
         for item_id, is_practice, k in slots:
@@ -397,14 +439,22 @@ def generate_puzzles(seed: int) -> list[Puzzle]:
                 rng = random.Random(f"{seed}/{item_id}/{attempt}")
                 meta = {"item_id": item_id, "seed": seed, "is_practice": is_practice}
                 if task_type == "truth_chain":
-                    puzzle = _make_truth_chain(rng, 4 if is_practice else 4 + k % 3, **meta)
+                    puzzle = _make_truth_chain(
+                        rng,
+                        4 if is_practice else 4 + k % 3,
+                        is_practice or yes_list[k],
+                        counts,
+                        **meta,
+                    )
                 elif task_type == "swap_tracking":
                     people, swaps = (3, 3) if is_practice else (3 + k % 3, 3 + (k * 2 + k // 3) % 4)
-                    puzzle = _make_swap(rng, people, swaps, **meta)
+                    puzzle = _make_swap(rng, people, swaps, counts, **meta)
                 else:
-                    puzzle = _make_order(rng, 4 if is_practice else 4 + k % 2, **meta)
+                    puzzle = _make_order(rng, 4 if is_practice else 4 + k % 2, counts, **meta)
                 if puzzle.item.prompt not in seen_prompts:
                     seen_prompts.add(puzzle.item.prompt)
+                    if not is_practice:
+                        counts[puzzle.item.answer] += 1
                     puzzles.append(puzzle)
                     break
             else:

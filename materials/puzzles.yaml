@@ -4,16 +4,17 @@ items:
 - item_id: tc-p1
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Wren always lies.
     Nora says: "Wren lies."
     Fay says: "Nora tells the truth."
-    Kai says: "Fay lies."
+    Kai says: "Fay tells the truth."
     Does Kai tell the truth?
   options:
   - id: A
-    text: No, Kai lies.
-  - id: B
     text: Yes, Kai tells the truth.
+  - id: B
+    text: No, Kai lies.
   answer: A
   difficulty: 4
   seed: 1
@@ -24,6 +25,7 @@ items:
 - item_id: tc-01
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Fay always lies.
     Jun says: "Fay tells the truth."
     Ben says: "Jun lies."
@@ -44,18 +46,19 @@ items:
 - item_id: tc-02
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Lena always lies.
     Dev says: "Lena tells the truth."
     Fay says: "Dev tells the truth."
     Nora says: "Fay tells the truth."
-    Rosa says: "Nora lies."
+    Rosa says: "Nora tells the truth."
     Does Rosa tell the truth?
   options:
   - id: A
     text: Yes, Rosa tells the truth.
   - id: B
     text: No, Rosa lies.
-  answer: A
+  answer: B
   difficulty: 5
   seed: 1
   generator_version: 1.0.0
@@ -65,6 +68,7 @@ items:
 - item_id: tc-03
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Eli always lies.
     Ben says: "Eli tells the truth."
     Omar says: "Ben lies."
@@ -74,10 +78,10 @@ items:
     Does Hana tell the truth?
   options:
   - id: A
-    text: No, Hana lies.
-  - id: B
     text: Yes, Hana tells the truth.
-  answer: A
+  - id: B
+    text: No, Hana lies.
+  answer: B
   difficulty: 6
   seed: 1
   generator_version: 1.0.0
@@ -87,6 +91,7 @@ items:
 - item_id: tc-04
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Vik always lies.
     Yara says: "Vik tells the truth."
     Rosa says: "Yara lies."
@@ -107,6 +112,7 @@ items:
 - item_id: tc-05
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Dev always tells the truth.
     Ivo says: "Dev tells the truth."
     Cai says: "Ivo lies."
@@ -115,10 +121,10 @@ items:
     Does Lena tell the truth?
   options:
   - id: A
-    text: No, Lena lies.
-  - id: B
     text: Yes, Lena tells the truth.
-  answer: B
+  - id: B
+    text: No, Lena lies.
+  answer: A
   difficulty: 5
   seed: 1
   generator_version: 1.0.0
@@ -128,18 +134,19 @@ items:
 - item_id: tc-06
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Yara always tells the truth.
     Ana says: "Yara tells the truth."
     Milo says: "Ana lies."
     Hana says: "Milo lies."
     Ben says: "Hana tells the truth."
-    Lena says: "Ben lies."
+    Lena says: "Ben tells the truth."
     Does Lena tell the truth?
   options:
   - id: A
-    text: No, Lena lies.
-  - id: B
     text: Yes, Lena tells the truth.
+  - id: B
+    text: No, Lena lies.
   answer: A
   difficulty: 6
   seed: 1
@@ -150,17 +157,18 @@ items:
 - item_id: tc-07
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Omar always tells the truth.
     Ana says: "Omar lies."
     Quin says: "Ana lies."
-    Ivo says: "Quin lies."
+    Ivo says: "Quin tells the truth."
     Does Ivo tell the truth?
   options:
   - id: A
     text: Yes, Ivo tells the truth.
   - id: B
     text: No, Ivo lies.
-  answer: B
+  answer: A
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -170,6 +178,7 @@ items:
 - item_id: tc-08
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Omar always tells the truth.
     Cai says: "Omar lies."
     Lena says: "Cai lies."
@@ -191,6 +200,7 @@ items:
 - item_id: tc-09
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Quin always tells the truth.
     Jun says: "Quin lies."
     Rosa says: "Jun lies."
@@ -213,6 +223,7 @@ items:
 - item_id: tc-10
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Omar always lies.
     Milo says: "Omar lies."
     Wren says: "Milo tells the truth."
@@ -220,10 +231,10 @@ items:
     Does Cai tell the truth?
   options:
   - id: A
-    text: No, Cai lies.
-  - id: B
     text: Yes, Cai tells the truth.
-  answer: A
+  - id: B
+    text: No, Cai lies.
+  answer: B
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -233,6 +244,7 @@ items:
 - item_id: tc-11
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Tove always lies.
     Pia says: "Tove lies."
     Sol says: "Pia tells the truth."
@@ -254,6 +266,7 @@ items:
 - item_id: tc-12
   task_type: truth_chain
   prompt: |-
+    Each person either always tells the truth or always lies.
     Rosa always tells the truth.
     Kai says: "Rosa lies."
     Gus says: "Kai lies."
@@ -263,10 +276,10 @@ items:
     Does Sol tell the truth?
   options:
   - id: A
-    text: No, Sol lies.
-  - id: B
     text: Yes, Sol tells the truth.
-  answer: A
+  - id: B
+    text: No, Sol lies.
+  answer: B
   difficulty: 6
   seed: 1
   generator_version: 1.0.0
@@ -286,11 +299,11 @@ items:
     What does Gus hold at the end?
   options:
   - id: A
-    text: notebook
+    text: mug
   - id: B
     text: clock
   - id: C
-    text: mug
+    text: notebook
   answer: B
   difficulty: 3
   seed: 1
@@ -311,12 +324,12 @@ items:
     What does Sol hold at the end?
   options:
   - id: A
-    text: mug
-  - id: B
-    text: vase
-  - id: C
     text: scarf
-  answer: C
+  - id: B
+    text: mug
+  - id: C
+    text: vase
+  answer: A
   difficulty: 3
   seed: 1
   generator_version: 1.0.0
@@ -339,11 +352,11 @@ items:
     What does Dev hold at the end?
   options:
   - id: A
-    text: book
-  - id: B
-    text: vase
-  - id: C
     text: candle
+  - id: B
+    text: book
+  - id: C
+    text: vase
   - id: D
     text: basket
   answer: D
@@ -357,7 +370,7 @@ items:
   task_type: swap_tracking
   prompt: |-
     Gus holds a spoon.
-    Cai holds a umbrella.
+    Cai holds an umbrella.
     Eli holds a scarf.
     Sol holds a stapler.
     Yara holds a candle.
@@ -368,14 +381,14 @@ items:
     What does Yara hold at the end?
   options:
   - id: A
-    text: umbrella
-  - id: B
     text: spoon
-  - id: C
-    text: stapler
-  - id: D
+  - id: B
     text: scarf
-  answer: A
+  - id: C
+    text: umbrella
+  - id: D
+    text: stapler
+  answer: C
   difficulty: 3
   seed: 1
   generator_version: 1.0.0
@@ -398,12 +411,12 @@ items:
     What does Tove hold at the end?
   options:
   - id: A
-    text: clock
-  - id: B
-    text: lamp
-  - id: C
     text: book
-  answer: A
+  - id: B
+    text: clock
+  - id: C
+    text: lamp
+  answer: B
   difficulty: 6
   seed: 1
   generator_version: 1.0.0
@@ -427,12 +440,12 @@ items:
   - id: A
     text: mug
   - id: B
-    text: kettle
-  - id: C
     text: scarf
-  - id: D
+  - id: C
     text: candle
-  answer: B
+  - id: D
+    text: kettle
+  answer: D
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -457,13 +470,13 @@ items:
     What does Omar hold at the end?
   options:
   - id: A
-    text: candle
+    text: bottle
   - id: B
-    text: teapot
+    text: candle
   - id: C
     text: book
   - id: D
-    text: bottle
+    text: teapot
   answer: C
   difficulty: 6
   seed: 1
@@ -486,12 +499,12 @@ items:
     What does Ivo hold at the end?
   options:
   - id: A
-    text: basket
-  - id: B
-    text: teapot
-  - id: C
     text: clock
-  answer: C
+  - id: B
+    text: basket
+  - id: C
+    text: teapot
+  answer: A
   difficulty: 5
   seed: 1
   generator_version: 1.0.0
@@ -512,13 +525,13 @@ items:
     What does Lena hold at the end?
   options:
   - id: A
-    text: mug
+    text: bottle
   - id: B
     text: stapler
   - id: C
     text: teapot
   - id: D
-    text: bottle
+    text: mug
   answer: B
   difficulty: 3
   seed: 1
@@ -529,7 +542,7 @@ items:
 - item_id: sw-09
   task_type: swap_tracking
   prompt: |-
-    Ivo holds a umbrella.
+    Ivo holds an umbrella.
     Lena holds a candle.
     Quin holds a stapler.
     Ana holds a book.
@@ -547,9 +560,9 @@ items:
   - id: B
     text: umbrella
   - id: C
-    text: book
-  - id: D
     text: stapler
+  - id: D
+    text: book
   answer: B
   difficulty: 5
   seed: 1
@@ -571,12 +584,12 @@ items:
     What does Rosa hold at the end?
   options:
   - id: A
-    text: mug
-  - id: B
     text: basket
+  - id: B
+    text: mug
   - id: C
     text: book
-  answer: B
+  answer: A
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -604,10 +617,10 @@ items:
   - id: B
     text: scarf
   - id: C
-    text: teapot
-  - id: D
     text: clock
-  answer: C
+  - id: D
+    text: teapot
+  answer: D
   difficulty: 6
   seed: 1
   generator_version: 1.0.0
@@ -632,12 +645,12 @@ items:
   - id: A
     text: lamp
   - id: B
-    text: candle
-  - id: C
     text: book
-  - id: D
+  - id: C
     text: teapot
-  answer: D
+  - id: D
+    text: candle
+  answer: C
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -648,6 +661,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Four objects are in a row, in positions 1 to 4 counting from the left. Use the clues to work out the order.
+    The objects are: the candle, the teapot, the spoon and the vase.
     - The teapot is directly next to the candle.
     - The candle is not in position 4.
     - The teapot is somewhere to the left of the candle.
@@ -655,14 +669,14 @@ items:
     Which object is in position 4?
   options:
   - id: A
-    text: spoon
-  - id: B
     text: vase
-  - id: C
+  - id: B
     text: teapot
-  - id: D
+  - id: C
     text: candle
-  answer: B
+  - id: D
+    text: spoon
+  answer: A
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -673,6 +687,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Four objects are in a row, in positions 1 to 4 counting from the left. Use the clues to work out the order.
+    The objects are: the clock, the notebook, the teapot and the book.
     - The notebook is not in position 3.
     - The teapot is directly next to the notebook.
     - The clock is not in position 1.
@@ -682,12 +697,12 @@ items:
   - id: A
     text: teapot
   - id: B
-    text: clock
-  - id: C
-    text: book
-  - id: D
     text: notebook
-  answer: D
+  - id: C
+    text: clock
+  - id: D
+    text: book
+  answer: B
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -698,6 +713,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Five objects are in a row, in positions 1 to 5 counting from the left. Use the clues to work out the order.
+    The objects are: the vase, the candle, the spoon, the bottle and the notebook.
     - The bottle is somewhere to the left of the notebook.
     - The notebook is somewhere to the left of the spoon.
     - The bottle is not in position 2.
@@ -707,16 +723,16 @@ items:
     Which object is in position 5?
   options:
   - id: A
-    text: spoon
+    text: candle
   - id: B
-    text: bottle
-  - id: C
     text: vase
+  - id: C
+    text: spoon
   - id: D
     text: notebook
   - id: E
-    text: candle
-  answer: A
+    text: bottle
+  answer: C
   difficulty: 6
   seed: 1
   generator_version: 1.0.0
@@ -727,20 +743,21 @@ items:
   task_type: order_deduction
   prompt: |-
     Four objects are in a row, in positions 1 to 4 counting from the left. Use the clues to work out the order.
+    The objects are: the vase, the book, the kettle and the mug.
     - The vase is somewhere to the left of the kettle.
     - The vase is not in position 1.
     - The kettle is somewhere to the left of the mug.
     Which object is in position 1?
   options:
   - id: A
-    text: book
+    text: mug
   - id: B
     text: vase
   - id: C
-    text: mug
-  - id: D
     text: kettle
-  answer: A
+  - id: D
+    text: book
+  answer: D
   difficulty: 3
   seed: 1
   generator_version: 1.0.0
@@ -751,6 +768,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Five objects are in a row, in positions 1 to 5 counting from the left. Use the clues to work out the order.
+    The objects are: the lamp, the teapot, the clock, the bottle and the jacket.
     - The jacket is directly next to the clock.
     - The clock is directly next to the teapot.
     - The lamp is somewhere to the left of the bottle.
@@ -758,16 +776,16 @@ items:
     Which object is in position 1?
   options:
   - id: A
-    text: bottle
+    text: lamp
   - id: B
-    text: teapot
+    text: bottle
   - id: C
     text: clock
   - id: D
-    text: lamp
+    text: teapot
   - id: E
     text: jacket
-  answer: D
+  answer: A
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -778,6 +796,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Four objects are in a row, in positions 1 to 4 counting from the left. Use the clues to work out the order.
+    The objects are: the kettle, the scarf, the lamp and the teapot.
     - The lamp is not in position 2.
     - The teapot is in position 1.
     - The lamp is not in position 3.
@@ -785,14 +804,14 @@ items:
     Which object is in position 4?
   options:
   - id: A
-    text: lamp
-  - id: B
-    text: teapot
-  - id: C
     text: kettle
-  - id: D
+  - id: B
+    text: lamp
+  - id: C
     text: scarf
-  answer: A
+  - id: D
+    text: teapot
+  answer: B
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -803,6 +822,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Five objects are in a row, in positions 1 to 5 counting from the left. Use the clues to work out the order.
+    The objects are: the teapot, the scarf, the stapler, the umbrella and the lamp.
     - The scarf is in position 1.
     - The teapot is in position 2.
     - The stapler is not in position 3.
@@ -810,13 +830,13 @@ items:
     Which object is in position 5?
   options:
   - id: A
-    text: stapler
-  - id: B
-    text: teapot
-  - id: C
-    text: scarf
-  - id: D
     text: lamp
+  - id: B
+    text: scarf
+  - id: C
+    text: teapot
+  - id: D
+    text: stapler
   - id: E
     text: umbrella
   answer: E
@@ -830,6 +850,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Four objects are in a row, in positions 1 to 4 counting from the left. Use the clues to work out the order.
+    The objects are: the bottle, the lamp, the candle and the notebook.
     - The bottle is directly next to the candle.
     - The candle is not in position 2.
     - The bottle is not in position 2.
@@ -838,14 +859,14 @@ items:
     Which object is in position 4?
   options:
   - id: A
-    text: candle
+    text: bottle
   - id: B
     text: notebook
   - id: C
-    text: bottle
-  - id: D
     text: lamp
-  answer: A
+  - id: D
+    text: candle
+  answer: D
   difficulty: 5
   seed: 1
   generator_version: 1.0.0
@@ -856,6 +877,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Five objects are in a row, in positions 1 to 5 counting from the left. Use the clues to work out the order.
+    The objects are: the scarf, the teapot, the lamp, the mug and the jacket.
     - The teapot is directly next to the lamp.
     - The lamp is directly next to the mug.
     - The jacket is not in position 1.
@@ -864,16 +886,16 @@ items:
     Which object is in position 1?
   options:
   - id: A
-    text: lamp
-  - id: B
     text: teapot
-  - id: C
+  - id: B
     text: jacket
-  - id: D
-    text: mug
-  - id: E
+  - id: C
     text: scarf
-  answer: B
+  - id: D
+    text: lamp
+  - id: E
+    text: mug
+  answer: A
   difficulty: 5
   seed: 1
   generator_version: 1.0.0
@@ -884,20 +906,21 @@ items:
   task_type: order_deduction
   prompt: |-
     Four objects are in a row, in positions 1 to 4 counting from the left. Use the clues to work out the order.
+    The objects are: the clock, the bottle, the scarf and the teapot.
     - The clock is somewhere to the left of the scarf.
     - The bottle is somewhere to the left of the teapot.
     - The teapot is somewhere to the left of the clock.
     Which object is in position 2?
   options:
   - id: A
-    text: scarf
-  - id: B
-    text: teapot
-  - id: C
     text: bottle
-  - id: D
+  - id: B
     text: clock
-  answer: B
+  - id: C
+    text: teapot
+  - id: D
+    text: scarf
+  answer: C
   difficulty: 3
   seed: 1
   generator_version: 1.0.0
@@ -908,6 +931,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Five objects are in a row, in positions 1 to 5 counting from the left. Use the clues to work out the order.
+    The objects are: the clock, the bottle, the spoon, the vase and the stapler.
     - The stapler is somewhere to the left of the vase.
     - The bottle is not in position 3.
     - The bottle is somewhere to the left of the vase.
@@ -916,16 +940,16 @@ items:
     Which object is in position 3?
   options:
   - id: A
-    text: vase
-  - id: B
-    text: spoon
-  - id: C
-    text: stapler
-  - id: D
     text: clock
-  - id: E
+  - id: B
     text: bottle
-  answer: C
+  - id: C
+    text: spoon
+  - id: D
+    text: vase
+  - id: E
+    text: stapler
+  answer: E
   difficulty: 5
   seed: 1
   generator_version: 1.0.0
@@ -936,6 +960,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Four objects are in a row, in positions 1 to 4 counting from the left. Use the clues to work out the order.
+    The objects are: the kettle, the spoon, the notebook and the mug.
     - The spoon is not in position 4.
     - The kettle is not in position 4.
     - The kettle is directly next to the mug.
@@ -943,14 +968,14 @@ items:
     Which object is in position 2?
   options:
   - id: A
-    text: notebook
-  - id: B
     text: spoon
-  - id: C
-    text: mug
-  - id: D
+  - id: B
     text: kettle
-  answer: B
+  - id: C
+    text: notebook
+  - id: D
+    text: mug
+  answer: A
   difficulty: 4
   seed: 1
   generator_version: 1.0.0
@@ -961,6 +986,7 @@ items:
   task_type: order_deduction
   prompt: |-
     Five objects are in a row, in positions 1 to 5 counting from the left. Use the clues to work out the order.
+    The objects are: the notebook, the spoon, the lamp, the vase and the clock.
     - The vase is not in position 4.
     - The lamp is in position 2.
     - The spoon is not in position 3.
@@ -971,14 +997,14 @@ items:
   - id: A
     text: vase
   - id: B
-    text: lamp
-  - id: C
     text: spoon
+  - id: C
+    text: lamp
   - id: D
-    text: notebook
-  - id: E
     text: clock
-  answer: C
+  - id: E
+    text: notebook
+  answer: B
   difficulty: 5
   seed: 1
   generator_version: 1.0.0

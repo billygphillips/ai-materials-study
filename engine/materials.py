@@ -18,7 +18,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from engine.config import _UniqueKeyLoader  # same duplicate-key-safe YAML loader as configs
+from engine.yaml_io import load_yaml
 
 
 class MaterialsError(ValueError):
@@ -51,7 +51,10 @@ class Item(_Model):
         description="Size of the puzzle. Its scale depends on the task type: people for "
         "truth_chain, swaps for swap_tracking, clues for order_deduction.",
     )
-    seed: int = Field(description="Seed of the generator run that produced this item.")
+    seed: int = Field(
+        description="Seed of the generator run that produced this item (hand-written items "
+        "use a placeholder such as 0)."
+    )
     generator_version: str = Field(description="Version of the generator that produced the item.")
     is_fake: bool = Field(description="True for invented demo content. Live mode refuses it.")
     is_practice: bool = Field(description="Practice item: shown with feedback, never scored.")
@@ -76,11 +79,9 @@ def load_items(path: str | Path) -> tuple[Item, ...]:
     """Read a puzzle items file. Raises MaterialsError naming the file and field."""
     path = Path(path)
     try:
-        text = path.read_text(encoding="utf-8")
+        data: Any = load_yaml(path)
     except OSError as exc:
         raise MaterialsError(f"{path}: cannot read file: {exc.strerror}") from exc
-    try:
-        data: Any = yaml.load(text, Loader=_UniqueKeyLoader)  # SafeLoader subclass
     except yaml.YAMLError as exc:
         raise MaterialsError(f"{path}: invalid YAML: {exc}") from exc
     if not isinstance(data, dict) or set(data) != {"items"} or not isinstance(data["items"], list):
