@@ -40,3 +40,19 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run format:check
+
+  # The job id `docs` is to be added to the required status checks by hand.
+  docs:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs-site
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - run: npm ci
+      - run: npm run build

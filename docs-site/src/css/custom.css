@@ -1,0 +1,171 @@
+/* Theme for the docs site: colours and fonts only, set through variables.
+   Fonts are self-hosted from src/css/fonts (SIL Open Font License, see the
+   LICENSE files there); the site makes no requests to Google Fonts. */
+
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/roboto-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/roboto-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/roboto-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Roboto Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/roboto-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Roboto Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/roboto-mono-latin-500-normal.woff2') format('woff2');
+}
+
+:root {
+  --ifm-color-primary: #1565c0;
+  --ifm-color-primary-dark: #135bae;
+  --ifm-color-primary-darker: #1154a0;
+  --ifm-color-primary-darkest: #0e4380;
+  --ifm-color-primary-light: #176fd2;
+  --ifm-color-primary-lighter: #1976e0;
+  --ifm-color-primary-lightest: #3488e9;
+  --ifm-font-family-base: Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ifm-font-family-monospace: 'Roboto Mono', monospace;
+  --ifm-font-color-base: #111418;
+  --ifm-font-color-secondary: #4a4f55;
+  --ifm-color-content-secondary: #4a4f55;
+  --ifm-breadcrumb-color-active: #1565c0;
+  --ifm-code-font-size: 90%;
+  --ifm-navbar-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  --ifm-menu-color-background-active: #e3f2fd;
+  --ifm-menu-color-background-hover: #f2f2f2;
+  --docs-muted: #6b7280;
+  --docs-border: #e0e0e0;
+  --docs-tint: #e3f2fd;
+}
+
+.navbar__title {
+  font-weight: 700;
+}
+
+.navbar__link--active,
+.menu__link--active {
+  font-weight: 500;
+}
+
+/* Version label in the navbar (monospace, outlined). */
+.navbar__item.docs-version {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12px;
+  color: var(--docs-muted);
+  border: 1px solid var(--docs-border);
+  border-radius: 3px;
+  padding: 2px 6px;
+  margin-left: 0.5rem;
+}
+.navbar__item.docs-version:hover {
+  text-decoration: none;
+  color: var(--ifm-color-primary);
+}
+
+.menu__list-item-collapsible,
+.menu__link {
+  font-size: 15px;
+}
+
+/* Docs home page */
+.docs-home {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 64px 24px 48px;
+}
+.docs-home h1 {
+  font-size: 40px;
+  margin: 0 0 12px;
+}
+.docs-home__desc {
+  font-size: 18px;
+  color: var(--ifm-font-color-secondary);
+  max-width: 70ch;
+  margin: 0 0 32px;
+}
+.docs-home__cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.docs-home__card {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px;
+  border: 1px solid var(--docs-border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+}
+.docs-home__card:hover {
+  border-color: var(--ifm-color-primary);
+  background: #f7fafe;
+  text-decoration: none;
+  color: var(--ifm-font-color-base);
+}
+.docs-home__card strong {
+  color: var(--ifm-color-primary);
+  font-size: 17px;
+  font-weight: 500;
+}
+.docs-home__card span {
+  font-size: 14px;
+  color: var(--ifm-font-color-secondary);
+  line-height: 1.5;
+}
+.docs-home__card:last-child {
+  grid-column: 1 / -1;
+}
+.docs-home__more {
+  margin-top: 24px;
+  font-size: 15px;
+  color: var(--ifm-font-color-secondary);
+}
+.docs-home__more a + a::before {
+  content: ' · ';
+  color: var(--docs-muted);
+}
+
+@media (max-width: 700px) {
+  .docs-home {
+    padding: 32px 16px;
+  }
+  .docs-home h1 {
+    font-size: 32px;
+  }
+  .docs-home__cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.footer {
+  font-size: 13px;
+}
+
+.navbar__item.docs-version svg {
+  display: none;
+}
