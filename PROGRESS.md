@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 merged (PR #32); #22 in review (B5). Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 merged (PR #32); #22 merged (PR #34); #28 in review (B5b). Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,10 +13,10 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done: PR #32 (#21, B4) merged: **the phase B checkpoint is met** (`cli validate` passes for both demo configs, all tests pass). Implemented #22 (B5) on `feat/design-assign`: `engine/design.py` (`Cell`, `build_cells`, `balance_report`: Latin-square orders x aid patterns, 18 cells for `strategy_demo`; between designs give one cell per condition), `engine/assign.py` (`assign(cells, counter, *, config, chosen_condition=None)` returns an `Assignment(cell, demo_chosen)`; caps check; condition choice demo-only and between-only), `tests/test_design.py`. Unsupported design settings raise `DesignError`. Small review follow-ups done (comment in `test_launch_guard_with_only_aids_fake`, worked examples issue #33). Learning note added to private notes.
-- Branches open: `feat/design-assign`
-- Pull requests open: B5 (#22), awaiting Reviewer
-- Note for #28 and #23: a between `Cell` has `aided` = all task types for the condition named by `design.aided_condition` (`hint` in `hints_demo`) and `()` for the others. A within `Cell` has `task_order` and `aided` (task types shown with the aid). `assign` takes the count of sessions already allocated as `counter` (0 for the first).
+- Done: PR #34 (#22, B5) merged. Implemented #28 (B5b) on `feat/select`: `engine/select.py` with `select_items`, `select_aids` and `select(config, cell, items, aids, seed)` returning a frozen `Selection` of ids only (per block: task type, aided, scored item ids, aid ids; practice ids; attention item with block index and position). Separate labelled `random.Random` streams per call. `hints_demo.yaml` now has `items_per_block: 8` so all 8 anagrams are used. `tests/test_select.py`. Decision-log entry added; counterbalancing wording fixed (the run of 6 holds for the 3-task demo; in general a run of `len(pattern_sequence)` cells). Learning note added to private notes.
+- Branches open: `feat/select`
+- Pull requests open: B5b (#28), awaiting Reviewer
+- Note for #23: call `select(config, cell, items, aids, seed)` inside `make_state` and look items and aids up by id. The attention item is shown in addition to the block's scored items, at `position` among the displayed items of block `block_index`. For hints, `aid_ids` lines up with `item_ids`.
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -55,9 +55,9 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #22 pull request; Architect merges after APPROVE and green CI.
-2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #22, #28, #23, #24, #33 close).
-3. Engineer continues with #28, #23, #24, then #33 (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #28 pull request; Architect merges after APPROVE and green CI.
+2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #28, #23, #24, #33 close).
+3. Engineer continues with #23, #24, then #33 (Architect orchestrates, merges on APPROVE + green CI).
 4. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
@@ -81,4 +81,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 4 / 9 | no | #18 to #21 merged (checkpoint met); #22 in review; #23, #24, #28, #33 planned |
+| B | 5 / 9 | no | #18 to #22 merged (checkpoint met); #28 in review; #23, #24, #33 planned |

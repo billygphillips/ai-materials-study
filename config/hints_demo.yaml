@@ -18,7 +18,7 @@ design:
   conditions: [hint, no_hint]
   aided_condition: hint            # the condition that gets the aid
   blocks: one_per_task_type
-  items_per_block: 4
+  items_per_block: 8   # all 8 invented anagrams, in a random order per participant
   condition_assignment: balanced   # conditions balanced across participants
   task_order: fixed
   starting_condition: balanced
