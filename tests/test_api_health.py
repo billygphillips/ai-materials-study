@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from api.main import create_app
 from api.settings import Settings
@@ -47,6 +48,7 @@ def test_health_db_ok(client: TestClient) -> None:
 
 
 def test_health_db_unreachable_returns_503_without_url(tmp_path: Path) -> None:
+    # The Postgres-unreachable case was checked by hand in review.
     # SQLite cannot create a file inside a directory that does not exist.
     url = f"sqlite:///{tmp_path}/no_such_dir_xyz/secret.db"
     response = make_client(url).get("/health/db")
@@ -69,3 +71,9 @@ def test_no_cors_header_for_other_origin(client: TestClient) -> None:
 def test_cors_origins_are_comma_separated() -> None:
     settings = Settings(_env_file=None, cors_origins="http://a.test, http://b.test,")
     assert settings.cors_origin_list == ["http://a.test", "http://b.test"]
+
+
+def test_database_url_is_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(ValidationError, match="database_url"):
+        Settings(_env_file=None)

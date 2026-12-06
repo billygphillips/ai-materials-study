@@ -7,9 +7,9 @@ class Settings(BaseSettings):
     # Unknown variables in .env are ignored so the file can hold other tools' settings.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # Default is a throwaway local SQLite file so the app and `alembic` run with no setup.
-    # Real environments (Docker, Render) set DATABASE_URL to Postgres.
-    database_url: str = "sqlite:///./local.db"
+    # Required, with no default: if DATABASE_URL is missing the app fails at startup
+    # instead of quietly using a throwaway database.
+    database_url: str
     # Comma-separated origins. Kept as a plain string because pydantic-settings
     # would otherwise expect JSON for a list field; see cors_origin_list.
     cors_origins: str = ""
