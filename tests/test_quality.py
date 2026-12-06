@@ -2,7 +2,8 @@
 
 from session_builders import load, play
 
-from engine.quality import LENIENT, STRICT, assess, profile_for_mode
+from engine.config import BotFlagScoreAtLeast, FractionFastAbove
+from engine.quality import LENIENT, STRICT, apply_exclusions, assess, profile_for_mode
 
 
 def names(report) -> set[str]:
@@ -102,3 +103,65 @@ def test_incomplete_session_is_assessed_on_what_exists() -> None:
     report = assess(state)
     assert not report.complete
     assert report.scored_items == 3
+
+
+# ---------------------------------------------------------------- exclusions
+
+
+def with_exclusions(config, *rules):
+    return config.model_copy(update={"exclusions": rules})
+
+
+def test_clean_complete_session_is_not_excluded() -> None:
+    (result,) = apply_exclusions([make()])
+    assert result.excluded is False and result.reasons == ()
+
+
+def test_each_rule_excludes_with_its_reason() -> None:
+    cases = {
+        "failed_attention_item": make(attention_correct=False),
+        "incomplete_session": make(stop_after_items=2),
+        "fraction_fast_above": make(seconds=[1.0, 1.0, 1.0, 1.0, 30.0, 45.0, 20.0]),
+        "bot_flag_score_at_least": make(honeypot="x"),
+    }
+    for rule, state in cases.items():
+        (result,) = apply_exclusions([state])
+        assert result.excluded, rule
+        assert any(r.startswith(rule) for r in result.reasons), (rule, result.reasons)
+
+
+def test_changing_the_config_changes_the_result() -> None:
+    config, _ = load()
+    state = make(honeypot="x")  # score 2, nothing else wrong
+    assert apply_exclusions([state], with_exclusions(config))[0].excluded is False
+    only_attention = with_exclusions(config, "failed_attention_item")
+    assert apply_exclusions([state], only_attention)[0].excluded is False
+    score = with_exclusions(config, BotFlagScoreAtLeast(bot_flag_score_at_least=2))
+    assert apply_exclusions([state], score)[0].excluded is True
+    lenient = with_exclusions(config, BotFlagScoreAtLeast(bot_flag_score_at_least=3))
+    assert apply_exclusions([state], lenient)[0].excluded is False
+
+
+def test_thresholds_in_rules_are_used_exactly() -> None:
+    config, _ = load()
+    state = make(seconds=[1.0, 1.0, 30.0, 45.0, 20.0, 38.0, 25.0])  # 2 of 6 fast
+    below = with_exclusions(config, FractionFastAbove(fraction_fast_above=0.3))
+    above = with_exclusions(config, FractionFastAbove(fraction_fast_above=0.4))
+    assert apply_exclusions([state], below)[0].excluded is True
+    assert apply_exclusions([state], above)[0].excluded is False
+
+
+def test_without_a_config_the_sessions_own_frozen_rules_apply_and_order_is_kept() -> None:
+    sessions = [make(), make(attention_correct=False), make(stop_after_items=1)]
+    results = apply_exclusions(sessions)
+    assert [r.excluded for r in results] == [False, True, True]
+
+
+def test_session_without_attention_item_is_not_excluded_by_the_attention_rule() -> None:
+    config, cells = load()
+    off = config.model_copy(
+        update={"checks": {**config.checks.model_dump(), "attention_item": False}}
+    )
+    state = play(off, cells[0])
+    assert apply_exclusions([state])[0].quality.attention_failed is False
+    assert apply_exclusions([state])[0].excluded is False

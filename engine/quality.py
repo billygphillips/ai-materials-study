@@ -20,11 +20,13 @@ The bot flag score is the sum of the weights of the flags that fired.
 from __future__ import annotations
 
 import statistics
+from collections.abc import Sequence
 from typing import Literal
 
 from pydantic import Field
 
 from engine.base import FrozenModel
+from engine.config import BotFlagScoreAtLeast, FractionFastAbove, StudyConfig
 from engine.state import Response, SessionState
 
 FlagName = Literal[
@@ -236,3 +238,59 @@ def assess(state: SessionState, profile: QualityProfile | None = None) -> Qualit
         timed_items=len(ms),
         fraction_fast=fraction_fast,
     )
+
+
+# ---------------------------------------------------------------- exclusions
+
+
+class ExclusionResult(FrozenModel):
+    excluded: bool = Field(description="True if any rule matched.")
+    reasons: tuple[str, ...] = Field(description="One short reason per matching rule.")
+    quality: QualityReport = Field(description="The quality report the rules were applied to.")
+
+
+def apply_exclusions(
+    sessions: Sequence[SessionState], config: StudyConfig | None = None
+) -> tuple[ExclusionResult, ...]:
+    """Apply the exclusion rules, one result per session, in the same order.
+
+    The rules are exactly those in `config.exclusions`, and nothing else. If `config` is
+    omitted, each session's own frozen config supplies the rules (a session started under
+    one config is judged by what that config promised). The quality report of each session
+    always uses the session's own frozen mode and `checks`, never the passed config's, so
+    a session is never judged by thresholds it was not run under.
+
+    Rules: `failed_attention_item` (wrong answer on the attention item; a session without one
+    is not excluded by it), `incomplete_session` (status is not complete, screened-out
+    included), `fraction_fast_above` (fraction of too-fast scored items is above the value),
+    `bot_flag_score_at_least` (score reaches the value).
+    """
+    results: list[ExclusionResult] = []
+    for state in sessions:
+        rules = (config or state.config).exclusions
+        report = assess(state)
+        reasons: list[str] = []
+        for rule in rules:
+            if rule == "failed_attention_item" and report.attention_failed:
+                reasons.append("failed_attention_item: the attention item was answered wrongly")
+            elif rule == "incomplete_session" and not report.complete:
+                reasons.append(f"incomplete_session: the session is {state.status}")
+            elif isinstance(rule, FractionFastAbove):
+                fraction = report.fraction_fast
+                if fraction is not None and fraction > rule.fraction_fast_above:
+                    reasons.append(
+                        f"fraction_fast_above: {fraction:.2f} of scored items were too fast "
+                        f"(rule: above {rule.fraction_fast_above:g})"
+                    )
+            elif (
+                isinstance(rule, BotFlagScoreAtLeast)
+                and report.bot_flag_score >= rule.bot_flag_score_at_least
+            ):
+                reasons.append(
+                    f"bot_flag_score_at_least: score {report.bot_flag_score} "
+                    f"(rule: at least {rule.bot_flag_score_at_least})"
+                )
+        results.append(
+            ExclusionResult(excluded=bool(reasons), reasons=tuple(reasons), quality=report)
+        )
+    return tuple(results)
