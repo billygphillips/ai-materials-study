@@ -38,7 +38,7 @@ If an Engineer session fails the same thing twice, stop and hand the issue to Op
 ### Merge
 Only when all three hold: the Reviewer's APPROVE, green CI, and Billy's go-ahead to merge. Until the CI workflow exists (issue #3, A2), the Reviewer's local checks stand in for green CI.
 
-For phase A issues #2 to #6, Billy has given a standing go-ahead (see `docs/architecture.md`, "Subagent orchestration in phase A").
+For phase A issues #2 to #6 and all of phase B, Billy has given a standing go-ahead (see `docs/architecture.md`, "Subagent orchestration (phases A and B)").
 
 Then the agent Billy asks to merge (usually the Architect or the Engineer who opened the pull request, never in the same session as the review):
 
@@ -78,7 +78,7 @@ Commits made by Claude Code end with the attribution lines the tool adds.
 - Squash-merge, so `main` has one commit per pull request with a clean message.
 
 ## UI changes
-After any change to `web/` that affects what is shown, the Engineer runs the Playwright screenshot script (from phase C), checks the screenshots against `docs/STYLE.md` and the approved mockups, and fixes differences before showing Billy.
+After any change to `web/` that affects what is shown, the Engineer runs the Playwright screenshot script (from phase C), takes screenshots at 1440px and 390px width, checks them against `docs/STYLE.md` and the approved mockups, fixes differences, and attaches them to the pull request before showing Billy.
 
 Participant-facing and walkthrough text (consent, instructions, walkthrough, explain mode, debrief) is written by Billy. Agents use clearly marked `TODO(Billy): text` placeholders and never generate this copy. Invented study materials (puzzles, strategies, hints) are synthetic demo content and are drafted by agents.
 

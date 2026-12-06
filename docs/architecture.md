@@ -27,6 +27,7 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 ### 2026-12-06: Style guide and mockups before React screens
 - **Decision:** phase C starts with `docs/STYLE.md` and static HTML mockups (landing page, a walkthrough step, simulation and results, a participant puzzle page with the strategy box, explain mode). Billy approves them before React screens are built.
 - **Why:** settles the look (a calm research tool, not a marketing page) once, so screens are built to a fixed target.
+- **Revised (2026-12-06):** mockups come in two rounds. First, four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); Billy picks one. Then the remaining screens in the chosen style: a researcher workspace view, a participant puzzle page with the strategy box, and explain mode.
 
 ### 2026-12-06: Puzzle generator with a uniqueness guarantee
 - **Decision:** `materials/generate.py` generates the invented puzzles from a seed and uses a brute-force solver to keep only puzzles with exactly one correct answer.
@@ -45,10 +46,16 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Decision:** Billy writes participant-facing and walkthrough text (consent, instructions, walkthrough, explain mode, debrief); agents use `TODO(Billy): text` placeholders. Agents draft the invented demo materials (puzzles, strategies, hints), which are synthetic and flagged `is_fake`.
 - **Why:** the copy carries the app's voice and must be Billy's; the demo materials are synthetic and only demonstrate the pipeline.
 
+### 2026-12-06: Two audiences, demo and live modes
+- **Decision:** a study config has `mode: demo | live`, `explain_mode` (forced off in live mode) and `practice_items` (unscored practice before the comprehension check). Demo mode allows the demo banner, explain mode, visitor-chosen conditions and fake materials, and its data is sandboxed (planned: deleted after 24 hours). Live mode has no banner, no explain mode and balanced assignment only; it applies strict bot checks; the launch guard refuses fake materials; and data is kept as described in the data governance doc. The public site is a demo; real studies run on the researcher's own deployment. Participants never see the landing page, docs or tour: everything they need is taught inside the study.
+- **Why:** separates showing the tool from running a real study, so demo conveniences can never leak into real data collection.
+- **Alternatives:** a single `demo: true/false` flag (the previous plan), which mixed several behaviours into one switch.
+
 ### 2026-12-06: Model allocation and Git responsibilities for agents
 - **Decision:** see `docs/agents/WORKFLOW.md` sections "Models" and "Git responsibilities".
 - **Why:** match model strength to the risk of the work; make every merge go through review, green CI and Billy's go-ahead.
 
-### 2026-12-06: Subagent orchestration in phase A
+### 2026-12-06: Subagent orchestration (phases A and B)
 - **Decision:** Billy authorised the Architect session to run Engineer and Reviewer subagents (Engineer on Sonnet 5.5, a fresh Reviewer on Opus 5.5 per pull request) and to merge pull requests for #2 to #6 after the Reviewer's APPROVE and green CI. Billy still acts at #7 (Render) and #8 (ruleset).
 - **Why:** speed, while keeping the review and CI gates.
+- **Extended (2026-12-06):** Billy extended the same merge permission to all of phase B.
