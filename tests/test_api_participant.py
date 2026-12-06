@@ -1,0 +1,602 @@
+"""Participant API over HTTP (TestClient + SQLite built by the real migrations)."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from api import repository as repo
+from api import routes_participant
+from api.db import make_engine
+from api.main import create_app
+from api.models import ResponseRow, StudySession
+from api.ratelimit import SlidingWindowLimiter
+from api.settings import Settings
+from api.studies import StudyLoadError
+from engine.assign import assign
+from engine.config import Caps
+from engine.provenance import provenance
+from engine.state import advance, make_state
+from tests.session_builders import ROOT, T0, load
+
+DEMOS = ["strategy_demo", "hints_demo"]
+CONFIGS = "config/strategy_demo.yaml,config/hints_demo.yaml"
+START = {"participant_id": "p1", "experiment_id": "e1"}
+
+
+class Api:
+    """The app, its settings and a database URL, for tests that need more than a client."""
+
+    def __init__(self, url: str, **overrides: Any) -> None:
+        self.url = url
+        self.settings = Settings(
+            _env_file=None,
+            database_url=url,
+            study_configs=CONFIGS,
+            study_root=str(ROOT),
+            **overrides,
+        )
+        self.app = create_app(self.settings)
+        self.client = TestClient(self.app)
+
+    def db(self) -> Session:
+        return Session(self.app.state.engine)
+
+    def start(self, study: str = "strategy_demo", **body: Any) -> Any:
+        return self.client.post(f"/api/studies/{study}/sessions", json={**START, **body})
+
+
+def build_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **overrides: Any) -> Api:
+    url = f"sqlite:///{tmp_path / 'api.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    return Api(url, **overrides)
+
+
+@pytest.fixture
+def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Api:
+    return build_api(tmp_path, monkeypatch, GIT_COMMIT="abc123")
+
+
+def auth(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+# Answer keys ----------------------------------------------------------------------------
+
+# Keys that must never appear in any response. `correct_option` is allowed in exactly two
+# places: practice feedback (feedback is the point of practice) and the worked example.
+FORBIDDEN_KEYS = {"answer", "answers", "answer_key", "correct_answer", "is_correct", "correct"}
+ALLOWED_PARENTS_OF_CORRECT_OPTION = {"practice_feedback", "worked_example"}
+
+
+def check_no_answer_keys(node: Any, parent: str = "") -> None:
+    if isinstance(node, dict):
+        for key, value in node.items():
+            assert key not in FORBIDDEN_KEYS, f"answer key {key!r} in a response"
+            if key == "correct_option":
+                assert parent in ALLOWED_PARENTS_OF_CORRECT_OPTION
+            check_no_answer_keys(value, key)
+    elif isinstance(node, list):
+        for value in node:
+            check_no_answer_keys(value, parent)
+
+
+def check_response(response: Any, token: str | None = None) -> None:
+    """Every body: no answer keys; errors are only {"detail": ...}; no state; no token echo."""
+    body = response.json()
+    check_no_answer_keys(body)
+    if response.status_code >= 400:
+        assert set(body) == {"detail"}
+    text = response.text
+    assert '"steps"' not in text and '"responses"' not in text
+    if token is not None and "token" not in body:
+        assert token not in text
+
+
+# Walking a session ---------------------------------------------------------------------
+
+
+def payload_for(public: dict, config) -> dict:
+    kind = public["kind"]
+    if kind in ("practice", "item"):
+        return {"option": public["item"]["options"][0]["id"]}
+    if kind == "consent":
+        return {"consent": True}
+    if kind == "comprehension":
+        return {"answers": {q.id: q.answer for q in config.flow.comprehension_check.questions}}
+    if kind in ("recall", "final"):
+        return {"text": "some words"}
+    return {}
+
+
+def walk(
+    api: Api, study: str, token: str, state: dict, revision: int, *, resume_after: int = 12
+) -> tuple[int, list[str]]:
+    """Advance to the end over HTTP, resuming once in the middle. Returns steps and kinds."""
+    config = api.app.state.studies[study].config
+    kinds = [state["kind"]]
+    steps = 0
+    while state["status"] == "in_progress":
+        response = api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": revision, "payload": payload_for(state, config)},
+        )
+        assert response.status_code == 200, response.text
+        check_response(response, token)
+        state, revision = response.json()["state"], response.json()["revision"]
+        kinds.append(state["kind"])
+        steps += 1
+        if steps == resume_after:  # a "page reload": resume must show the same state
+            resumed = api.client.get("/api/session", headers=auth(token))
+            assert resumed.status_code == 200
+            check_response(resumed, token)
+            assert resumed.json() == {"revision": revision, "state": state}
+    return steps, kinds
+
+
+@pytest.mark.parametrize("study", DEMOS)
+def test_full_walk_to_complete_with_resume(api: Api, study: str) -> None:
+    started = api.start(study)
+    assert started.status_code == 201
+    check_response(started)
+    body = started.json()
+    assert body["revision"] == 0 and body["state"]["revision"] == 0
+    assert body["state"]["mode"] == "demo" and body["state"]["is_demo"] is True
+    assert started.headers["cache-control"] == "no-store"
+    steps, kinds = walk(api, study, body["token"], body["state"], body["revision"])
+    assert kinds[-1] == "complete" and "item" in kinds and "practice" in kinds
+
+    with api.db() as db:
+        row = db.scalars(select(StudySession)).one()
+        assert row.status == "complete" and row.ended_at is not None
+        assert row.participant_type == "human_demo"
+        assert row.revision == steps
+        assert db.scalars(select(ResponseRow)).all()  # responses stored
+        # the token itself is never stored
+        assert body["token"] not in json.dumps([row.token_hash, row.state])
+        assert row.git_commit == "abc123"
+        state = repo.session_state(row)
+        assert provenance(state, row.git_commit).git_commit == "abc123"
+
+
+def test_item_steps_expose_only_prompt_and_options(api: Api) -> None:
+    body = api.start().json()
+    state, revision, token = body["state"], body["revision"], body["token"]
+    config = api.app.state.studies["strategy_demo"].config
+    seen = False
+    while state["status"] == "in_progress":
+        if state["kind"] == "item":
+            seen = True
+            assert set(state["item"]) == {"prompt", "options", "aid_text", "aid_label"}
+            assert all(set(o) == {"id", "text"} for o in state["item"]["options"])
+        r = api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": revision, "payload": payload_for(state, config)},
+        )
+        state, revision = r.json()["state"], r.json()["revision"]
+    assert seen
+
+
+# Start ---------------------------------------------------------------------------------
+
+
+def test_duplicate_participant_is_refused_after_trimming(api: Api) -> None:
+    assert api.start().status_code == 201
+    again = api.start(participant_id="  p1 ")
+    assert again.status_code == 409
+    check_response(again)
+    assert "already has a session" in again.json()["detail"]
+    with api.db() as db:
+        assert len(db.scalars(select(StudySession)).all()) == 1
+    # the failed start rolled its counter back, so the next session is fine
+    assert api.start(participant_id="p2").status_code == 201
+
+
+@pytest.mark.parametrize("bad", ["", "   ", "x" * 201, "a\nb", "tab\there", "bell\x07"], ids=repr)
+def test_participant_id_is_validated(api: Api, bad: str) -> None:
+    response = api.start(participant_id=bad)
+    assert response.status_code == 422
+    assert not api.db().scalars(select(StudySession)).all()
+
+
+def test_participant_id_is_trimmed_before_storing(api: Api) -> None:
+    assert api.start(participant_id="  abc  ", experiment_id=" ex ").status_code == 201
+    with api.db() as db:
+        row = db.scalars(select(StudySession)).one()
+        assert (row.participant_id, row.experiment_id) == ("abc", "ex")
+
+
+def test_unknown_study_and_unknown_fields(api: Api) -> None:
+    assert api.start("nope").status_code == 404
+    assert api.start(surprise=1).status_code == 422
+
+
+def test_cells_rotate_with_the_counter(api: Api) -> None:
+    for i in range(3):
+        assert api.start(participant_id=f"q{i}").status_code == 201
+    with api.db() as db:
+        rows = db.scalars(select(StudySession).order_by(StudySession.created_at)).all()
+        cells = [r.cell_id for r in rows]
+    study = api.app.state.studies["strategy_demo"]
+    assert cells == [c.id for c in study.cells[:3]]
+
+
+def test_demo_condition_choice_works_in_demo_and_marks_session(api: Api) -> None:
+    response = api.start("hints_demo", chosen_condition="no_hint")
+    assert response.status_code == 201
+    with api.db() as db:
+        row = db.scalars(select(StudySession)).one()
+        assert row.demo_chosen is True
+        cells = api.app.state.studies["hints_demo"].cells
+        assert next(c for c in cells if c.id == row.cell_id).condition == "no_hint"
+
+
+def test_unknown_condition_is_422(api: Api) -> None:
+    assert api.start("hints_demo", chosen_condition="nope").status_code == 422
+
+
+def test_live_mode_refuses_a_chosen_condition(api: Api) -> None:
+    study = api.app.state.studies["hints_demo"]
+    api.app.state.studies["hints_demo"] = type(study)(
+        study.config.model_copy(update={"mode": "live"}), study.cells, study.study_pk
+    )
+    response = api.start("hints_demo", chosen_condition="hint")
+    assert response.status_code == 403
+    check_response(response)
+    assert not api.db().scalars(select(StudySession)).all()
+
+
+def test_start_refused_by_launch_guard_when_live_with_fake_materials(api: Api) -> None:
+    study = api.app.state.studies["strategy_demo"]
+    api.app.state.studies["strategy_demo"] = type(study)(
+        study.config.model_copy(update={"mode": "live"}), study.cells, study.study_pk
+    )
+    response = api.start()
+    assert response.status_code == 409
+    assert "launch guard" in response.json()["detail"]
+    check_response(response)
+    with api.db() as db:
+        assert not db.scalars(select(StudySession)).all()
+
+
+@pytest.mark.parametrize(
+    ("configs", "message"),
+    [
+        ("config/does_not_exist.yaml", "does_not_exist"),
+        ("config/hints_demo.yaml,config/hints_demo.yaml", "more than once"),
+    ],
+)
+def test_app_refuses_to_start_on_invalid_study(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, configs: str, message: str
+) -> None:
+    url = f"sqlite:///{tmp_path / 'x.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    settings = Settings(
+        _env_file=None, database_url=url, study_configs=configs, study_root=str(ROOT)
+    )
+    with pytest.raises(StudyLoadError, match=message):
+        create_app(settings)
+
+
+def test_app_refuses_to_start_on_live_config_with_fake_materials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"sqlite:///{tmp_path / 'x.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    text = (ROOT / "config/strategy_demo.yaml").read_text()
+    live = tmp_path / "live.yaml"
+    live.write_text(
+        text.replace("mode: demo ", "mode: live ", 1).replace(
+            "explain_mode: true", "explain_mode: false"
+        )
+    )
+    with pytest.raises(StudyLoadError, match="launch guard"):
+        create_app(
+            Settings(
+                _env_file=None, database_url=url, study_configs=str(live), study_root=str(ROOT)
+            )
+        )
+
+
+# Caps and rate limits ----------------------------------------------------------------
+
+
+def set_caps(api: Api, study: str, **caps: int) -> None:
+    loaded = api.app.state.studies[study]
+    values = {"max_sessions": 300, "starts_per_ip_per_hour": 100} | caps
+    api.app.state.studies[study] = type(loaded)(
+        loaded.config.model_copy(update={"caps": Caps(**values)}), loaded.cells, loaded.study_pk
+    )
+
+
+def test_cap_counts_sessions_across_config_versions(api: Api) -> None:
+    # An older version of the same study (different config hash) already has one session.
+    config, cells = load("strategy_demo")
+    older = config.model_copy(update={"caps": Caps(max_sessions=299, starts_per_ip_per_hour=20)})
+    with api.db() as db, db.begin():
+        study = repo.create_study(db, older, root=ROOT, now=T0)
+        state = make_state(older, assign(cells, 0, config=older).cell, 1, root=ROOT, now=T0)
+        repo.create_session(
+            db,
+            study,
+            state,
+            participant_id="old",
+            experiment_id="e",
+            participant_type="human_demo",
+            now=T0,
+        )
+    set_caps(api, "strategy_demo", max_sessions=2)
+    assert api.start(participant_id="a").status_code == 201
+    full = api.start(participant_id="b")
+    assert full.status_code == 409 and "full" in full.json()["detail"]
+    check_response(full)
+    with api.db() as db:
+        assert repo.count_sessions(db, "strategy_demo") == 2
+
+
+def test_start_rate_limit_per_ip_and_study(api: Api) -> None:
+    set_caps(api, "strategy_demo", starts_per_ip_per_hour=2)
+    assert api.start(participant_id="a").status_code == 201
+    assert api.start(participant_id="b").status_code == 201
+    limited = api.start(participant_id="c")
+    assert limited.status_code == 429
+    check_response(limited)
+    assert api.start("hints_demo", participant_id="a").status_code == 201  # own window
+    # Reading and advancing are not rate limited by this rule.
+    assert api.client.get("/api/session", headers=auth("x")).status_code == 401
+
+
+def test_sliding_window_limiter() -> None:
+    limiter = SlidingWindowLimiter(window_seconds=10)
+    assert limiter.allow("k", 2, now=0)
+    assert limiter.allow("k", 2, now=1)
+    assert not limiter.allow("k", 2, now=2)
+    assert limiter.allow("other", 2, now=2)
+    assert limiter.allow("k", 2, now=10.5)  # the first hit has left the window
+    assert not limiter.allow("k", 2, now=10.6)
+
+
+# Advance: revisions, retries, payloads, closed sessions ------------------------------
+
+
+def started(api: Api) -> tuple[str, dict, int]:
+    body = api.start().json()
+    return body["token"], body["state"], body["revision"]
+
+
+def post_advance(api: Api, token: str, revision: Any, payload: Any) -> Any:
+    return api.client.post(
+        "/api/session/advance", headers=auth(token), json={"revision": revision, "payload": payload}
+    )
+
+
+def test_stale_revision_is_409(api: Api) -> None:
+    token, state, revision = started(api)
+    assert post_advance(api, token, revision, {"consent": True}).status_code == 200
+    stale = post_advance(api, token, revision + 7, {})
+    assert stale.status_code == 409
+    check_response(stale, token)
+
+
+def test_retried_identical_submit_returns_same_state_and_saves_nothing(api: Api) -> None:
+    token, state, revision = started(api)
+    first = post_advance(api, token, revision, {"consent": True})
+    again = post_advance(api, token, revision, {"consent": True})
+    assert first.status_code == again.status_code == 200
+    assert first.json() == again.json()
+    with api.db() as db:
+        row = db.scalars(select(StudySession)).one()
+        assert row.revision == 1
+        assert len(db.scalars(select(ResponseRow)).all()) == 1
+    # a different payload at the old revision is stale, not a retry
+    assert post_advance(api, token, revision, {"consent": False}).status_code in (409, 422)
+
+
+def test_bad_payload_is_422_with_message_and_changes_nothing(api: Api) -> None:
+    token, state, revision = started(api)
+    for payload in [{"consent": "maybe"}, "text", None, {"consent": True, "extra": 1}]:
+        response = post_advance(api, token, revision, payload)
+        assert response.status_code == 422, payload
+        check_response(response, token)
+    with api.db() as db:
+        assert db.scalars(select(StudySession)).one().revision == 0
+    assert (
+        "invalid payload"
+        in post_advance(api, token, revision, {"consent": "maybe"}).json()["detail"]
+    )
+
+
+@pytest.mark.parametrize("revision", ["0", 0.5, True, None])
+def test_revision_must_be_an_integer(api: Api, revision: Any) -> None:
+    token, _, _ = started(api)
+    assert post_advance(api, token, revision, {"consent": True}).status_code == 422
+
+
+def test_closed_session_is_409(api: Api) -> None:
+    body = api.start().json()
+    walk(api, "strategy_demo", body["token"], body["state"], body["revision"])
+    final = api.client.get("/api/session", headers=auth(body["token"])).json()
+    assert final["state"]["status"] == "complete"
+    closed = post_advance(api, body["token"], final["revision"], {})
+    assert closed.status_code == 409
+    check_response(closed, body["token"])
+
+
+def test_concurrent_save_of_the_same_submit_counts_as_a_retry(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token, _, revision = started(api)
+    real = repo.save_advanced_session
+    calls = []
+
+    def racing_save(db, session_id, state, *, expected_revision):
+        # Another request applies the very same submit first, then ours loses the race.
+        if not calls:
+            calls.append(1)
+            with api.db() as other, other.begin():
+                real(other, session_id, state, expected_revision=expected_revision)
+        return real(db, session_id, state, expected_revision=expected_revision)
+
+    monkeypatch.setattr(routes_participant.repo, "save_advanced_session", racing_save)
+    response = post_advance(api, token, revision, {"consent": True})
+    assert response.status_code == 200 and response.json()["revision"] == 1
+    with api.db() as db:
+        assert db.scalars(select(StudySession)).one().revision == 1
+
+
+def test_concurrent_save_of_a_different_submit_is_409(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token, state, revision = started(api)
+    config = api.app.state.studies["strategy_demo"].config
+    while state["kind"] != "practice":  # get to a step where two answers are possible
+        r = post_advance(api, token, revision, payload_for(state, config))
+        state, revision = r.json()["state"], r.json()["revision"]
+    first, second = (o["id"] for o in state["item"]["options"][:2])
+    real = repo.save_advanced_session
+    calls = []
+
+    def racing_save(db, session_id, new_state, *, expected_revision):
+        if not calls:  # another request saves a different answer first
+            calls.append(1)
+            with api.db() as other, other.begin():
+                loaded = repo.session_state(other.get(StudySession, session_id))
+                other_new = advance(loaded, {"option": second}, revision=revision, now=T0)
+                real(other, session_id, other_new, expected_revision=expected_revision)
+        return real(db, session_id, new_state, expected_revision=expected_revision)
+
+    monkeypatch.setattr(routes_participant.repo, "save_advanced_session", racing_save)
+    response = post_advance(api, token, revision, {"option": first})
+    assert response.status_code == 409
+    check_response(response, token)
+
+
+# Tokens and size limit ---------------------------------------------------------------
+
+
+def test_missing_or_wrong_token_is_401_on_get(api: Api) -> None:
+    path = "/api/session"
+    started(api)
+    for headers in [
+        {},
+        auth("wrong"),
+        auth(""),
+        {"Authorization": "Basic abc"},
+        {"Authorization": "Bearer"},
+        auth("x" * 5000),
+    ]:
+        response = api.client.get(path, headers=headers)
+        assert response.status_code == 401, headers
+        assert response.headers["www-authenticate"] == "Bearer"
+        check_response(response)
+
+
+def test_missing_or_wrong_token_is_401_on_advance(api: Api) -> None:
+    started(api)
+    for headers in [{}, auth("wrong")]:
+        response = api.client.post(
+            "/api/session/advance", headers=headers, json={"revision": 0, "payload": {}}
+        )
+        assert response.status_code == 401
+        check_response(response)
+
+
+def test_token_of_one_session_does_not_open_another(api: Api) -> None:
+    a = api.start(participant_id="a").json()
+    b = api.start(participant_id="b").json()
+    assert a["token"] != b["token"]
+    got = api.client.get("/api/session", headers=auth(b["token"])).json()
+    assert got["state"] == b["state"]
+
+
+def test_oversized_body_is_413(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    api = build_api(tmp_path, monkeypatch, max_body_bytes=500)
+    big = {"participant_id": "p" * 100, "experiment_id": "e", "chosen_condition": "x" * 600}
+    response = api.client.post("/api/studies/strategy_demo/sessions", json=big)
+    assert response.status_code == 413
+    assert response.json() == {"detail": "request body is larger than 500 bytes"}
+    # A chunked body has no Content-Length: the byte count is what catches it.
+    chunks = (b"x" * 100 for _ in range(10))
+    chunked = api.client.post(
+        "/api/studies/strategy_demo/sessions",
+        content=chunks,
+        headers={"Content-Type": "application/json"},
+    )
+    assert chunked.status_code == 413
+    assert api.start().status_code == 201  # normal requests still work
+    token = api.client.get("/health")  # other routes are unaffected
+    assert token.status_code == 200
+
+
+def test_oversized_advance_body_is_413_and_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = build_api(tmp_path, monkeypatch, max_body_bytes=1000)
+    token, _, revision = started(api)
+    response = post_advance(api, token, revision, {"text": "x" * 5000})
+    assert response.status_code == 413
+    assert post_advance(api, token, revision, {"consent": True}).status_code == 200
+
+
+def test_default_body_limit_is_64kb() -> None:
+    assert Settings(_env_file=None, database_url="sqlite://").max_body_bytes == 65536
+
+
+# OpenAPI and migration -----------------------------------------------------------------
+
+
+def test_openapi_documents_the_routes(api: Api) -> None:
+    spec = api.client.get("/openapi.json").json()
+    start = spec["paths"]["/api/studies/{study_id}/sessions"]["post"]
+    assert start["summary"] and start["description"]
+    assert {"201", "403", "404", "409", "413", "422", "429"} <= set(start["responses"])
+    assert "/api/session" in spec["paths"] and "/api/session/advance" in spec["paths"]
+    schemas = spec["components"]["schemas"]
+    assert {
+        "StartRequest",
+        "StartResponse",
+        "SessionResponse",
+        "AdvanceRequest",
+        "PublicState",
+    } <= set(schemas)
+    assert "token" in schemas["StartResponse"]["properties"]
+    assert "participant_id" in schemas["StartRequest"]["properties"]
+
+
+def test_migration_0003_adds_git_commit_and_reverses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"sqlite:///{tmp_path / 'm.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    cfg = Config(str(ROOT / "alembic.ini"))
+    command.upgrade(cfg, "head")
+    from sqlalchemy import inspect
+
+    def columns() -> set[str]:
+        return {c["name"] for c in inspect(make_engine(url)).get_columns("sessions")}
+
+    assert "git_commit" in columns()
+    command.downgrade(cfg, "0002")
+    assert "git_commit" not in columns()
+    command.upgrade(cfg, "head")
+    assert "git_commit" in columns()
+
+
+def test_git_commit_unknown_is_stored_as_null(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("GIT_COMMIT", raising=False)
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    api = build_api(tmp_path, monkeypatch)
+    api.start()
+    with api.db() as db:
+        assert db.scalars(select(StudySession)).one().git_commit is None

@@ -1,0 +1,309 @@
+"""Participant routes: start a session, resume it, advance it one step.
+
+A participant starts a session with an id and gets back a secret token, shown once. After
+that every request carries the token in the `Authorization: Bearer <token>` header; the token
+is how we know which session the request is about. All scoring and rules live in the engine;
+these routes load the stored state, call the engine, save, and return the engine's *public*
+state (which never contains answer keys).
+
+Error bodies are always `{"detail": "<message>"}` and never contain session state or answer
+keys; the messages come from our own checks and the engine's error messages.
+"""
+
+from __future__ import annotations
+
+import secrets
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from sqlalchemy.orm import Session
+
+from api import repository as repo
+from api.models import Study, StudySession
+from api.studies import LoadedStudy
+from engine.assign import AssignmentError, assign
+from engine.state import (
+    PayloadError,
+    PublicState,
+    SessionClosedError,
+    SessionState,
+    StaleRevisionError,
+    StartError,
+    StateError,
+    advance,
+    make_state,
+    public_state,
+)
+
+router = APIRouter(prefix="/api", tags=["participant"])
+bearer = HTTPBearer(auto_error=False, description="The session token returned by the start route.")
+
+MAX_ID_CHARS = 200  # the width of the database columns
+MAX_TOKEN_CHARS = 200  # real tokens are 43 characters; longer is junk, refused early
+
+
+# Request and response shapes ---------------------------------------------------------
+
+
+def _clean_id(value: str) -> str:
+    """Trim, then require 1 to 200 printable characters (no control characters or newlines)."""
+    value = value.strip()
+    if not value:
+        raise ValueError("must not be empty")
+    if len(value) > MAX_ID_CHARS:
+        raise ValueError(f"must be at most {MAX_ID_CHARS} characters")
+    if not value.isprintable():
+        raise ValueError("must contain only printable characters")
+    return value
+
+
+class StartRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    participant_id: str = Field(description="The participant's id, from the study link.")
+    experiment_id: str = Field(description="The experiment id, from the study link.")
+    study_key: str | None = Field(
+        default=None, description="Optional key from the study link (accepted, not stored yet)."
+    )
+    chosen_condition: str | None = Field(
+        default=None,
+        description="Demo mode only (between designs): the condition the visitor picked. "
+        "Refused in live mode.",
+    )
+
+    @field_validator("participant_id", "experiment_id")
+    @classmethod
+    def _ids(cls, value: str) -> str:
+        return _clean_id(value)
+
+    @field_validator("study_key")
+    @classmethod
+    def _key(cls, value: str | None) -> str | None:
+        return None if value is None else _clean_id(value)
+
+
+class AdvanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    revision: StrictInt = Field(description="The revision of the state the client is answering.")
+    payload: Any = Field(
+        description="The answer for the current step (an empty object {} for steps without "
+        "input). Its shape depends on the step kind."
+    )
+
+
+class SessionResponse(BaseModel):
+    revision: int = Field(description="Send this back with the next advance request.")
+    state: PublicState = Field(description="What the client shows now. No answer keys.")
+
+
+class StartResponse(SessionResponse):
+    token: str = Field(
+        description="The session token. Shown only once: keep it to resume the session."
+    )
+
+
+class ErrorBody(BaseModel):
+    detail: str
+
+
+_ERRORS = {
+    401: {"model": ErrorBody, "description": "Missing or unknown session token."},
+    409: {"model": ErrorBody, "description": "Conflict: see the message."},
+    413: {"model": ErrorBody, "description": "Request body too large."},
+    422: {"model": ErrorBody, "description": "The request or the payload is not valid."},
+}
+
+
+# Dependencies ------------------------------------------------------------------------
+
+
+def get_db(request: Request) -> Iterator[Session]:
+    """One database session per request. Handlers commit; any error rolls everything back."""
+    with Session(request.app.state.engine) as db:
+        try:
+            yield db
+        except BaseException:
+            db.rollback()
+            raise
+
+
+DbSession = Annotated[Session, Depends(get_db)]
+
+
+def get_session_row(
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> StudySession:
+    """The session for the bearer token, or 401. (Never logs or echoes the token.)"""
+    token = credentials.credentials if credentials else ""
+    row = repo.load_session_by_token(db, token) if 0 < len(token) <= MAX_TOKEN_CHARS else None
+    if row is None:
+        raise HTTPException(
+            status_code=401,
+            detail="missing or invalid session token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return row
+
+
+SessionRow = Annotated[StudySession, Depends(get_session_row)]
+
+
+# Routes ------------------------------------------------------------------------------
+
+
+@router.post(
+    "/studies/{study_id}/sessions",
+    response_model=StartResponse,
+    status_code=201,
+    responses={
+        403: {
+            "model": ErrorBody,
+            "description": "Choosing a condition is not allowed in live mode.",
+        },
+        404: {"model": ErrorBody, "description": "Unknown study."},
+        429: {"model": ErrorBody, "description": "Too many starts from this address."},
+        **_ERRORS,
+    },
+    summary="Start a session",
+    description="Checks the caps and the per-IP start rate limit, assigns a counterbalancing "
+    "cell, stores the session and returns the token (once) with the first public state. A "
+    "second start with the same participant_id is refused (409).",
+)
+def start_session(
+    study_id: str, body: StartRequest, request: Request, response: Response, db: DbSession
+) -> StartResponse:
+    app = request.app
+    loaded: LoadedStudy | None = app.state.studies.get(study_id)
+    if loaded is None:
+        raise HTTPException(status_code=404, detail="unknown study")
+    config = loaded.config
+
+    # Defence in depth beside `assign`, which also refuses it.
+    if body.chosen_condition is not None and config.mode != "demo":
+        raise HTTPException(
+            status_code=403, detail="choosing a condition is only allowed in demo mode"
+        )
+
+    ip = request.client.host if request.client else "unknown"
+    if not app.state.start_limiter.allow(f"{study_id}|{ip}", config.caps.starts_per_ip_per_hour):
+        raise HTTPException(
+            status_code=429, detail="too many session starts from this address; try again later"
+        )
+
+    now = datetime.now(UTC)
+    study = db.get(Study, loaded.study_pk)
+    assert study is not None  # registered at startup
+    # Short transaction: allocate (takes the counter row lock, held until commit), check the
+    # cap, build and store the session, commit.
+    counter = repo.allocate_counter(db, study)
+    if (
+        repo.count_sessions(db, study_id) >= config.caps.max_sessions
+        or counter >= config.caps.max_sessions
+    ):
+        raise HTTPException(status_code=409, detail="the study is full: no more sessions allowed")
+    try:
+        assignment = assign(
+            loaded.cells, counter, config=config, chosen_condition=body.chosen_condition
+        )
+    except AssignmentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if assignment.demo_chosen and config.mode != "demo":
+        raise HTTPException(
+            status_code=403, detail="a chosen condition is not allowed in live mode"
+        )
+    try:
+        state = make_state(
+            config,
+            assignment.cell,
+            secrets.randbits(62),
+            root=app.state.settings.study_root,
+            now=now,
+            demo_chosen=assignment.demo_chosen,
+        )
+    except StartError as exc:  # the launch guard, among others
+        raise HTTPException(status_code=409, detail=f"cannot start this study: {exc}") from exc
+    commit = app.state.settings.git_commit
+    try:
+        _row, token = repo.create_session(
+            db,
+            study,
+            state,
+            participant_id=body.participant_id,
+            experiment_id=body.experiment_id,
+            participant_type="human_demo" if config.mode == "demo" else "human",
+            now=now,
+            git_commit=None if commit == "unknown" else commit,
+        )
+    except repo.DuplicateParticipantError as exc:
+        raise HTTPException(
+            status_code=409, detail="this participant id already has a session in this study"
+        ) from exc
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return StartResponse(token=token, revision=state.revision, state=public_state(state))
+
+
+@router.get(
+    "/session",
+    response_model=SessionResponse,
+    responses=_ERRORS,
+    summary="Resume a session",
+    description="Returns the current public state for the bearer token (use after a reload).",
+)
+def get_session(row: SessionRow, response: Response) -> SessionResponse:
+    response.headers["Cache-Control"] = "no-store"
+    state = repo.session_state(row)
+    return SessionResponse(revision=state.revision, state=public_state(state))
+
+
+@router.post(
+    "/session/advance",
+    response_model=SessionResponse,
+    responses=_ERRORS,
+    summary="Submit the current step",
+    description="Applies the answer for the current step and returns the next public state. "
+    "A stale revision, or a closed session, is 409; a payload that does not fit the step is "
+    "422. Repeating the submit that was just applied (same revision and payload) returns "
+    "the same state again with 200.",
+)
+def advance_session(
+    body: AdvanceRequest, row: SessionRow, response: Response, db: DbSession
+) -> SessionResponse:
+    response.headers["Cache-Control"] = "no-store"
+    old = repo.session_state(row)
+    new = _advance_or_http_error(old, body)
+    if new is not old:  # a retried submit returns the old state unchanged: nothing to save
+        try:
+            repo.save_advanced_session(db, row.id, new, expected_revision=old.revision)
+            db.commit()
+        except repo.StaleRevisionSaveError:
+            # Someone saved between our load and our save (a double click, two tabs).
+            db.rollback()
+            fresh = repo.session_state(_reload(db, row.id))
+            if _advance_or_http_error(fresh, body) is not fresh:
+                raise HTTPException(
+                    status_code=409, detail="the session changed; reload and try again"
+                ) from None
+            new = fresh  # the other request applied this very submit: this is a retry
+    return SessionResponse(revision=new.revision, state=public_state(new))
+
+
+def _reload(db: Session, session_id: str) -> StudySession:
+    row = db.get(StudySession, session_id, populate_existing=True)
+    assert row is not None
+    return row
+
+
+def _advance_or_http_error(state: SessionState, body: AdvanceRequest) -> SessionState:
+    try:
+        return advance(state, body.payload, revision=body.revision, now=datetime.now(UTC))
+    except (StaleRevisionError, SessionClosedError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (PayloadError, StateError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -1,4 +1,4 @@
-"""The FastAPI app: health endpoints only for now."""
+"""The FastAPI app: health endpoints and the participant routes."""
 
 import logging
 
@@ -9,7 +9,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.db import make_engine
+from api.middleware import BodySizeLimitMiddleware
+from api.ratelimit import SlidingWindowLimiter
+from api.routes_participant import router as participant_router
 from api.settings import Settings
+from api.studies import load_studies
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +23,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     app = FastAPI(title="AI materials study API", version=settings.app_version)
     engine = make_engine(settings.database_url)
+    # Shared with the routes through app.state. load_studies raises (so the app does not
+    # start) if a configured study is invalid. The start rate limiter is per process.
+    app.state.settings = settings
+    app.state.engine = engine
+    app.state.studies = load_studies(settings, engine)
+    app.state.start_limiter = SlidingWindowLimiter(window_seconds=3600)
+
+    # Added before CORS so CORS is the outer layer and a 413 still gets CORS headers.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
 
     # Only the listed origins get CORS headers; with an empty list, none do.
     app.add_middleware(
@@ -48,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse(status_code=503, content={"db": "unavailable"})
         return {"db": "ok"}
 
+    app.include_router(participant_router)
     return app
 
 
