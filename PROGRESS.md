@@ -3,13 +3,19 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-A. Setup (see `private/design.md` section 14). #2 (A1), #3 (A2), #4 (A3), #5 (A4) and #6 (A5) are merged (PRs #10 to #14); #8 (A7) is done (the "protect main" ruleset requires `python` and `web`). #7 (A6, Render deploy) is in review as a pull request; it closes only after the live checks pass.
+**Phase A is complete** (2026-12-06). All seven issues are closed. Next: plan phase B (engine) as the Architect.
+
+### Live deployment (Render, Frankfurt)
+- Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
+- API: https://ams-api-9zqg.onrender.com (`/health` returns the deployed commit; `/health/db` returns ok against managed Postgres 16)
+- Services: `ams-api` (`0.5c-512mb`), `ams-db` (`0.1c-256mb`, 1 GB), `ams-web` (static, free); about $13.30/month. Auto-deploys from `main` after the `python` and `web` checks pass.
+- `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
-- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5)
-- Done: PR #14 (#6, A5) is merged. Prepared #7 (A6) on `chore/render-deploy`: `render.yaml` (API web service on Docker, Postgres, static site with SPA rewrite, auto-deploy after checks pass), `docs/deploy.md` (steps for Billy), `api/settings.py` accepts `GIT_COMMIT` or `RENDER_GIT_COMMIT` (tests), test that `postgresql://` URLs use psycopg 3. Plan IDs in `render.yaml` use Render's current names (`0.5c-512mb`, `0.1c-256mb`). Learning note added to `private/LEARNING_NOTES.md`.
-- Branches open: `chore/render-deploy`
-- Pull requests open: A6 Render deploy (part of #7, does not close it)
+- Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5) with Billy, orchestrating Engineer (Sonnet 5.5) and Reviewer (Opus 5.5) subagents
+- Done: PR #15 (repo side of #7) merged; Billy created the Render account and applied the Blueprint; live checks passed (API `/health` shows commit `0d8ac63`, `/health/db` ok, CORS allows only the web origin, web page shows "API: ok"). This pull request records the URLs and closes #7. Phase A explainer written to `private/explainers/phase-A.md`.
+- Branches open: `docs/phase-a-complete`
+- Pull requests open: this one
 
 ## Phase A plan
 Every issue is labelled `phase-A`. Work them in order; dependencies are in the table.
@@ -38,21 +44,19 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at desktop and phone widths; Engineers check screenshots against STYLE.md and the mockups after UI changes.
 
 ## Next steps (in order)
-1. Reviewer reviews the A6 pull request; merge after APPROVE and green CI (`python` and `web`).
-2. Billy follows `docs/deploy.md` (account, card, GitHub, apply Blueprint, paste the two URLs) and runs the live checks.
-3. A follow-up pull request records the live URLs here and closes #7; then the Architect writes `private/explainers/phase-A.md`.
+1. Billy reads `private/explainers/phase-A.md`.
+2. Architect plans phase B (engine, puzzle generator, demo materials, strategy library) as issues, using `private/design.md` section 14 and the phase B items below. Needs Billy's go-ahead on whether the standing merge permission extends to phase B.
+3. Billy adds the strategy examples to `~/Projects/private-notes/` before the strategy-library issue starts.
 
 ## Blockers and open questions for Billy
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy to add the strategy style brief, example questions and example strategies to `~/Projects/private-notes/` before phase B strategy work. They are private background only: the generator writes original puzzles, synthetic strategies copy form not content, and the Reviewer's local overlap check runs against everything in that folder.
-- Billy sets up Render payment at issue #7 (A6), after #2 to #6 are merged.
 - Billy to add reference screenshots and notes to `~/Projects/private-notes/ui-references/` before phase C mockups.
-- The ruleset has `require_extra_approval_for_unattributed_changes` enabled. If the first `gh pr merge` is blocked, check this setting.
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
 - Billy authorised the Architect session to run Engineer and Reviewer subagents and to merge phase A PRs for #2 to #6 after the Reviewer's APPROVE and green CI (2026-12-06).
-- Hosting: Render (Starter API, Basic Postgres, free static site, Frankfurt), about $13/month.
+- Hosting: Render (API `0.5c-512mb`, Postgres 16 `0.1c-256mb` with 1 GB, free static site, Frankfurt), about $13.30/month. Deployed 2026-12-06.
 - Frontend in plain JavaScript; fonts self-hosted; Playwright as a dev dependency.
 - STYLE.md and mockups gate phase C screens.
 - Approved implied dependencies: uvicorn, httpx (dev), psycopg[binary], pydantic-settings.
@@ -62,4 +66,4 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 ## Phase status
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
-| A | 6 / 7 | no | #7 in review (deploy by Billy after merge) |
+| A | 7 / 7 | yes | Complete 2026-12-06; live on Render |
