@@ -27,10 +27,10 @@ You review a pull request. Use a fresh session that did not write the code. You 
 - [ ] Inputs validated; rate limits and caps where the design asks.
 - [ ] No real study materials, no institutional branding.
 - [ ] Nothing from `private/` or Billy's private notes copied into tracked files, issues or the pull request.
-- [ ] Participant-facing and walkthrough text is `TODO(Billy): ...` placeholders, not generated copy.
+- [ ] Participant-facing, landing-page and guided-tour text is `TODO(Billy): ...` placeholders, not generated copy.
 
 ## Checklist: maintainability
 - [ ] Readable names, small functions, comments explain why.
 - [ ] Docs updated (README, data dictionary, CHANGELOG if user-facing).
-- [ ] UI changes: screenshots checked against `docs/STYLE.md` and the mockups.
+- [ ] UI changes: screenshots checked against `private/STYLE.md` and the mockups in `private/mockups/`.
 - [ ] Could Billy explain this change in an interview? If not, ask for simplification.

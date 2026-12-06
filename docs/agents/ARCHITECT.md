@@ -16,7 +16,7 @@ At the start of each phase in `private/design.md` section 14, or when a design q
 3. Order the issues and note dependencies.
 4. If something in the design is unclear, wrong or impossible, write the question and a recommended answer for Billy. Do not decide silently. Record agreed changes in `private/design.md` and the reason in `docs/architecture.md` under "Decisions" (date, decision, why, alternatives).
 5. Update `PROGRESS.md` with the plan.
-6. **At the end of each phase**, write the private phase explainer `private/explainers/phase-<X>.md` (git-ignored, never committed): what was built and why, what each new library does, why each piece of infrastructure exists, how the pieces fit together, and the code and technology choices with the alternatives considered. Write it for Billy to read and be able to explain in an interview. See `WORKFLOW.md` "Learning material".
+6. **At the end of each phase**, write the private phase explainer `private/explainers/phase-<X>.md` (git-ignored, never committed): what was built and why, what each new library does, why each piece of infrastructure exists, how the pieces fit together, and the code and technology choices with the alternatives considered. Write it for a total beginner (define every term, plain analogies, a tiny example from our code for each concept, a glossary, self-test questions with hidden answers) so Billy can read it and explain it in an interview. See `WORKFLOW.md` "Learning material".
 
 Merging a pull request follows the "Merge" rules in `WORKFLOW.md` "Git responsibilities".
 

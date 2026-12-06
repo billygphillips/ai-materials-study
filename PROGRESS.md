@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**Phase A is complete** (2026-12-06). All seven issues are closed. Next: plan phase B (engine) as the Architect.
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24; not started. Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,46 +13,47 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5) with Billy
-- Done: PR #16 merged (phase A complete, #7 closed). Private design doc updated to v0.5 with section 11a "Two audiences, two modes" (`mode: demo | live`, `explain_mode`, `practice_items`). Billy's private notes are now in `~/Projects/private-notes/` (style guide draft, strategy and question examples, UI reference screenshots); reviewed by the Architect.
-- Branches open: `docs/two-modes`
+- Done: PR #17 merged (demo and live modes). Private design doc v0.6 (task types, researcher workspace with guided tour, `practice` phase, mode rules across sections 7, 8, 12, 13, "Self-hosting for a real study" in the README plan). Billy's style draft ported to git-ignored `private/STYLE.md`; mockups will live in git-ignored `private/mockups/`. Phase B issues #18 to #24 and phase C mode issues #25, #26 created. Phase A explainer being rewritten for a total beginner.
+- Branches open: `docs/phase-b-plan`
 - Pull requests open: this one
 
-## Phase A plan
-Every issue is labelled `phase-A`. Work them in order; dependencies are in the table.
+## Phase B plan
+Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
 
-| # | Issue | Depends on | Who |
-|---|---|---|---|
-| #2 | A1: Python project skeleton (uv, ruff, pytest, engine purity test) | none | Engineer |
-| #3 | A2: CI for Python, job `python` | A1 | Engineer |
-| #4 | A3: FastAPI hello world, `/health`, `/health/db`, Alembic baseline | A1, A2 | Engineer |
-| #5 | A4: React (Vite, JavaScript) hello world, CI job `web` | A2, A3 | Engineer |
-| #6 | A5: Docker Compose (api, web, Postgres) | A3, A4 | Engineer |
-| #7 | A6: Hello-world deploy to Render via `render.yaml` | A5 | Engineer + Billy (account, Blueprint, payment) |
-| #8 | A7: Add `python` and `web` to the "protect main" ruleset as required status checks | A2, A4 | **Billy** |
+| # | Issue | Depends on |
+|---|---|---|
+| #18 | B1: Study config model, mode rules (`mode`, `explain_mode`, `practice_items`), hash, JSON Schema | phase A |
+| #19 | B2: Seeded puzzle generator with uniqueness solver (`truth_chain`, `swap_tracking`, `order_deduction`) | B1 |
+| #20 | B3: Invented strategy library and hints demo materials | B2 |
+| #21 | B4: Demo configs, `cli validate` / `cli schema`, launch guard (**checkpoint**) | B1, B2, B3 |
+| #22 | B5: Counterbalancing cells, balance report, assignment (condition choice refused in live) | B1, B4 |
+| #23 | B6: Session state machine with `practice` phase, and scoring (answer keys never public) | B2, B4, B5 |
+| #24 | B7: Quality flags (lenient demo / strict live profiles), exclusions, provenance | B6 |
 
-**Phase A checkpoint:** CI green on `main`; deployed hello world reachable online (API `/health`, `/health/db`, frontend showing "API: ok"); required status checks configured. Then the Architect writes `private/explainers/phase-A.md`.
+**Live-mode safeguards are tested in:** #18 (explain mode forced off), #21 (fake materials refused), #22 (condition choice refused), #24 (strict bot-flag profile).
 
-## Planned for phase B (issues created when phase B is planned)
-- **Puzzle generator:** `materials/generate.py`, seeded, with a brute-force solver that keeps only puzzles with exactly one solution, for the invented task types of the within-subjects demo. Tests: same seed gives identical output; every puzzle has exactly one solution (checked independently); fixtures with 0 and 2+ solutions are rejected; stored answer equals the solver's solution; runs in a few seconds in CI.
-- **Hints demo materials:** a small invented set of word puzzles and hints for the between-subjects demo, written by an agent.
-- **Invented strategy library:** `strategies/demo_strategies_v1.jsonl`, drafted by an agent from Billy's private style brief (local background only; nothing from it is copied, quoted or summarised in the repo, issues or pull requests). The Reviewer checks locally, without committing anything, that no 6-word sequence is shared between the brief and the library.
+**Phase B checkpoint:** `uv run python -m cli validate` passes for both demo configs; all tests pass. Then the Architect writes `private/explainers/phase-B.md` for a total beginner.
 
-## Planned for the start of phase C (before any React screens)
-1. `docs/STYLE.md`: one page; one font pairing (self-hosted), one accent colour plus greys, spacing scale, card, button and table styles, chart colours and a matching Plotly template, accessibility basics (contrast, readable sizes, keyboard use). Calm research tool or data-journalism look: no gradients, glassy cards, big shadows, emoji, centred marketing heroes or filler text.
-2. Static HTML mockups in `docs/mockups/`, in two rounds: first four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); **Billy picks one**; then the remaining screens in the chosen style: a researcher workspace view, a participant puzzle page with the strategy box, and explain mode. Based on Billy's private reference screenshots and style draft (never committed). All copy is `TODO(Billy): text`.
+## Phase A (complete)
+Issues #2 to #8, all closed. See `private/explainers/phase-A.md`.
+
+## Planned for phase C
+Issues created so far (label `phase-C`): #25 (API and UI respect demo and live mode), #26 (participant practice screen). The rest are created when phase C is planned.
+
+Start of phase C, before any React screens:
+1. UI style guide: ported from Billy's draft to git-ignored `private/STYLE.md` (done 2026-12-06); updated with Billy's choice after the mockups.
+2. Static HTML mockups in git-ignored `private/mockups/`, in two rounds: four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); **Billy picks one**; then a researcher workspace view, a participant puzzle page with the strategy box, and explain mode in the chosen style. Based on Billy's private reference screenshots (never committed). All copy is `TODO(Billy): text`.
 3. **Billy approves the mockups** before React work starts; record the approval here.
-4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at 1440px and 390px widths; Engineers check screenshots against STYLE.md and the mockups after UI changes and attach them to the pull request.
+4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at 1440px and 390px; Engineers check screenshots against `private/STYLE.md` and the mockups after UI changes and attach them to the pull request.
 
 ## Next steps (in order)
-1. Billy reads `private/explainers/phase-A.md`.
-2. Billy answers the open questions below (task families for the demo; how `docs/STYLE.md` relates to his private style draft).
-3. Architect plans phase B (engine, puzzle generator, demo materials, strategy library) as issues, using `private/design.md` sections 6, 7, 11a and 14 and the phase B items above. The engine's config includes `mode`, `explain_mode` and `practice_items`, and the launch guard refuses `mode: live` with fake materials.
+1. Merge this pull request after review.
+2. Engineer starts #18 (B1); then #19 to #24 in order (Architect orchestrates, merges on APPROVE + green CI).
+3. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
-- Billy's private notes are in `~/Projects/private-notes/`: `STYLE.md` (style guide draft), `strategy_and_question_examples.md`, `ui-references/` (`main/` and `clickthrough/` screenshots). They are private background only: nothing from them is copied, quoted or closely paraphrased into the repo, issues or pull requests; the generator writes original puzzles; synthetic strategies copy form, not content; the Reviewer's local overlap check runs against everything in that folder.
-- **Open:** which task families the demo uses (the private examples cover six; the design's within-subjects demo uses three).
-- **Open:** whether `docs/STYLE.md` may be built from Billy's private style draft (it reads as intended for the repo), or must be written independently.
+- Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
@@ -60,12 +61,14 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 - Two audiences, two modes: researchers learn from the public site and docs; participants only see the study itself. The public site runs `mode: demo`; real studies run in `mode: live` on the researcher's own deployment (2026-12-06).
 - Hosting: Render (API `0.5c-512mb`, Postgres 16 `0.1c-256mb` with 1 GB, free static site, Frankfurt), about $13.30/month. Deployed 2026-12-06.
 - Frontend in plain JavaScript; fonts self-hosted; Playwright as a dev dependency.
-- STYLE.md and mockups gate phase C screens.
+- The style guide and mockups gate phase C screens; both are private build aids (`private/STYLE.md`, `private/mockups/`).
 - Approved implied dependencies: uvicorn, httpx (dev), psycopg[binary], pydantic-settings.
 - Per-pull-request explain-back replaced by a private explainer per phase (`private/explainers/`); all learning material is private.
-- Agents draft invented demo materials; Billy writes participant-facing and walkthrough text.
+- Agents draft invented demo materials (plausible fake questions and strategies); Billy writes participant-facing, landing-page and guided-tour text.
+- Demo task types: `truth_chain`, `swap_tracking`, `order_deduction`. Researcher walkthrough becomes a tabbed workspace with a guided tour. PyYAML approved. Explainers are written for a total beginner (2026-12-06).
 
 ## Phase status
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
-| A | 7 / 7 | yes | Complete 2026-12-06; live on Render |
+| A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
+| B | 0 / 7 | no | Planned: #18 to #24 |
