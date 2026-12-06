@@ -1,0 +1,50 @@
+# Architecture
+
+An overview of the app's architecture will be added as it is built (phase G). This file starts with the decisions log.
+
+## Decisions
+
+### 2026-12-06: Host on Render
+- **Decision:** Render for API (Starter web service, Docker), managed Postgres (`basic-256mb`) and the React frontend (static site), all in the Frankfurt region, configured with a `render.yaml` Blueprint.
+- **Why:** a fixed, predictable cost (about $13/month); paid services do not sleep; the frontend is a native, free static site with a CDN rather than a container; managed Postgres includes point-in-time recovery; one readable config file in the repo.
+- **Alternatives:** Railway (Hobby, $5/month plus usage). Also always-on and pleasant to use, but billing is usage-based and a static frontend has to be served from a container (for example Caddy). Render's free tier was rejected because free web services sleep after 15 minutes and free Postgres expires after 30 days.
+
+### 2026-12-06: Frontend in plain JavaScript
+- **Decision:** `web/` uses React with Vite in plain JavaScript (JSX), not TypeScript.
+- **Why:** less toolchain; the API surface the frontend uses is small.
+- **Alternatives:** TypeScript (stronger checks on API shapes, more setup).
+
+### 2026-12-06: Self-hosted fonts
+- **Decision:** fonts chosen in `docs/STYLE.md` are self-hosted (OFL-licensed woff2 files in the repo), not loaded from Google Fonts.
+- **Why:** no third-party requests from participants' browsers (cleaner for data protection) and no new dependency.
+- **Alternatives:** Google Fonts CDN; a system font stack.
+
+### 2026-12-06: Playwright as a dev dependency
+- **Decision:** `@playwright/test` is a dev dependency in `web/` (from phase C), used locally to screenshot pages at desktop and phone widths so UI changes are checked against `docs/STYLE.md` and the mockups.
+- **Why:** catches visual regressions and style drift before Billy reviews.
+- **Alternatives:** manual checking only. A Playwright smoke test in CI remains a stretch goal.
+
+### 2026-12-06: Style guide and mockups before React screens
+- **Decision:** phase C starts with `docs/STYLE.md` and static HTML mockups (landing page, a walkthrough step, simulation and results, a participant puzzle page with the strategy box, explain mode). Billy approves them before React screens are built.
+- **Why:** settles the look (a calm research tool, not a marketing page) once, so screens are built to a fixed target.
+
+### 2026-12-06: Puzzle generator with a uniqueness guarantee
+- **Decision:** `materials/generate.py` generates the invented puzzles from a seed and uses a brute-force solver to keep only puzzles with exactly one correct answer.
+- **Why:** server-side scoring needs one unambiguous answer key per item; seeding makes the materials reproducible.
+
+### 2026-12-06: Implied dependencies for phase A approved
+- **Decision:** `uvicorn` (ASGI server), `httpx` (dev, for FastAPI's TestClient), `psycopg[binary]` (Postgres driver) and `pydantic-settings` (settings from environment variables) may be added without asking again.
+- **Why:** each is required to run or test the approved stack (FastAPI, SQLAlchemy, Postgres).
+
+### 2026-12-06: Learning material is private
+- **Decision:** no explain-back per pull request. At the end of each phase the Architect writes an explainer in git-ignored `private/explainers/`; per-module notes live in git-ignored `private/LEARNING_NOTES.md`.
+- **Why:** Billy wants learning material kept private; one explainer per phase is easier to read than scattered questions.
+- **Alternatives:** explain-back questions per pull request committed to `docs/` (the previous plan).
+
+### 2026-12-06: Who writes which text
+- **Decision:** Billy writes participant-facing and walkthrough text (consent, instructions, walkthrough, explain mode, debrief); agents use `TODO(Billy): text` placeholders. Agents draft the invented demo materials (puzzles, strategies, hints), which are synthetic and flagged `is_fake`.
+- **Why:** the copy carries the app's voice and must be Billy's; the demo materials are synthetic and only demonstrate the pipeline.
+
+### 2026-12-06: Model allocation and Git responsibilities for agents
+- **Decision:** see `docs/agents/WORKFLOW.md` sections "Models" and "Git responsibilities".
+- **Why:** match model strength to the risk of the work; make every merge go through review, green CI and Billy's go-ahead.

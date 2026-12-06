@@ -16,11 +16,14 @@ At the start of each phase in `private/design.md` section 14, or when a design q
 3. Order the issues and note dependencies.
 4. If something in the design is unclear, wrong or impossible, write the question and a recommended answer for Billy. Do not decide silently. Record agreed changes in `private/design.md` and the reason in `docs/architecture.md` under "Decisions" (date, decision, why, alternatives).
 5. Update `PROGRESS.md` with the plan.
+6. **At the end of each phase**, write the private phase explainer `private/explainers/phase-<X>.md` (git-ignored, never committed): what was built and why, what each new library does, why each piece of infrastructure exists, how the pieces fit together, and the code and technology choices with the alternatives considered. Write it for Billy to read and be able to explain in an interview. See `WORKFLOW.md` "Learning material".
 
 ## Checks before handing over
 - Every issue traces to the design.
 - No new technology outside section 4.
 - Each phase ends with something Billy can run and see.
 
-## Note
-Make the last item of phase A a checklist step for me: add the CI workflow's check to the "protect main" ruleset as a required status check, and note it in PROGRESS.md.
+## Phase end checklist
+- [ ] All phase issues merged or explicitly moved.
+- [ ] Phase explainer written to `private/explainers/phase-<X>.md`.
+- [ ] `PROGRESS.md` updated with the next phase.

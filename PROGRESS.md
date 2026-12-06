@@ -3,27 +3,61 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-A. Setup (see `private/design.md` section 14)
+A. Setup (see `private/design.md` section 14). Planned; no issue started yet.
 
 ## Last session
-- Date / role / who:
-- Done:
-- Branches open:
-- Pull requests open:
+- Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5) with Billy
+- Done: planned phase A as issues #2 to #8; chose Render for hosting; added phase B and C items below; added "Models", "Git responsibilities", "UI changes" and "Learning material" sections to `docs/agents/WORKFLOW.md`; started the decisions log in `docs/architecture.md`; updated the private design doc.
+- Branches open: `docs/phase-a-plan`
+- Pull requests open: this docs pull request (phase A plan)
+
+## Phase A plan
+Every issue is labelled `phase-A`. Work them in order; dependencies are in the table.
+
+| # | Issue | Depends on | Who |
+|---|---|---|---|
+| #2 | A1: Python project skeleton (uv, ruff, pytest, engine purity test) | none | Engineer |
+| #3 | A2: CI for Python, job `python` | A1 | Engineer |
+| #4 | A3: FastAPI hello world, `/health`, `/health/db`, Alembic baseline | A1, A2 | Engineer |
+| #5 | A4: React (Vite, JavaScript) hello world, CI job `web` | A2, A3 | Engineer |
+| #6 | A5: Docker Compose (api, web, Postgres) | A3, A4 | Engineer |
+| #7 | A6: Hello-world deploy to Render via `render.yaml` | A5 | Engineer + Billy (account, Blueprint, payment) |
+| #8 | A7: Add `python` and `web` to the "protect main" ruleset as required status checks | A2, A4 | **Billy** |
+
+**Phase A checkpoint:** CI green on `main`; deployed hello world reachable online (API `/health`, `/health/db`, frontend showing "API: ok"); required status checks configured. Then the Architect writes `private/explainers/phase-A.md`.
+
+## Planned for phase B (issues created when phase B is planned)
+- **Puzzle generator:** `materials/generate.py`, seeded, with a brute-force solver that keeps only puzzles with exactly one solution, for the invented task types of the within-subjects demo. Tests: same seed gives identical output; every puzzle has exactly one solution (checked independently); fixtures with 0 and 2+ solutions are rejected; stored answer equals the solver's solution; runs in a few seconds in CI.
+- **Hints demo materials:** a small invented set of word puzzles and hints for the between-subjects demo, written by an agent.
+- **Invented strategy library:** `strategies/demo_strategies_v1.jsonl`, drafted by an agent from Billy's private style brief (local background only; nothing from it is copied, quoted or summarised in the repo, issues or pull requests). The Reviewer checks locally, without committing anything, that no 6-word sequence is shared between the brief and the library.
+
+## Planned for the start of phase C (before any React screens)
+1. `docs/STYLE.md`: one page; one font pairing (self-hosted), one accent colour plus greys, spacing scale, card, button and table styles, chart colours and a matching Plotly template, accessibility basics (contrast, readable sizes, keyboard use). Calm research tool or data-journalism look: no gradients, glassy cards, big shadows, emoji, centred marketing heroes or filler text.
+2. Static HTML mockups in `docs/mockups/`: landing page, one researcher walkthrough step, simulation and results, participant puzzle page with the strategy box, explain mode. Based on Billy's private reference screenshots and notes (never committed). All copy is `TODO(Billy): text`.
+3. **Billy reviews and approves the mockups** before React work starts; record the approval here.
+4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at desktop and phone widths; Engineers check screenshots against STYLE.md and the mockups after UI changes.
 
 ## Next steps (in order)
-1. 
-2. 
-3. 
+1. Merge this docs pull request once the Reviewer approves (Billy has given the go-ahead).
+2. Engineer (Sonnet 5.5) starts #2 (A1).
+3. Continue #3 to #7 in order; Billy does the Render steps in #7 and the ruleset step in #8.
 
 ## Blockers and open questions for Billy
-- 
+- Billy to add the strategy style brief, example questions and example strategies to `~/Projects/private-notes/` before phase B strategy work. They are private background only: the generator writes original puzzles, synthetic strategies copy form not content, and the Reviewer's local overlap check runs against everything in that folder.
+- Billy sets up Render payment at issue #7 (A6), after #2 to #6 are merged.
+- Billy to add reference screenshots and notes to `~/Projects/private-notes/ui-references/` before phase C mockups.
+- The ruleset has `require_extra_approval_for_unattributed_changes` enabled. If the first `gh pr merge` is blocked, check this setting.
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
-- 
+- Hosting: Render (Starter API, Basic Postgres, free static site, Frankfurt), about $13/month.
+- Frontend in plain JavaScript; fonts self-hosted; Playwright as a dev dependency.
+- STYLE.md and mockups gate phase C screens.
+- Approved implied dependencies: uvicorn, httpx (dev), psycopg[binary], pydantic-settings.
+- Per-pull-request explain-back replaced by a private explainer per phase (`private/explainers/`); all learning material is private.
+- Agents draft invented demo materials; Billy writes participant-facing and walkthrough text.
 
-## Explain-back status
-| Phase | Questions asked | Billy confident? | Notes |
+## Phase status
+| Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
-| A | | | |
+| A | 0 / 7 | no | |

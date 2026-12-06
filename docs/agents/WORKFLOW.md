@@ -3,13 +3,55 @@
 ## The cycle for each phase
 1. **Plan** (Architect): issues with acceptance criteria.
 2. **Build** (Engineer): one issue per branch, tests included, pull request.
-3. **Review** (Reviewer, fresh session): checklists, verdict, explain-back questions.
-4. **Explain-back** (Billy): answer the questions; anything unclear gets simplified or documented.
-5. **Merge** when CI is green and the review approves.
-6. **Record**: update `PROGRESS.md`; tick the issue; update `CHANGELOG.md` for user-facing changes.
+3. **Review** (Reviewer, fresh session): checklists, verdict posted on the pull request.
+4. **Merge** after the Reviewer's APPROVE, green CI and Billy's go-ahead (see "Git responsibilities").
+5. **Record**: update `PROGRESS.md`; check the issue closed; update `CHANGELOG.md` for user-facing changes.
+6. **End of phase** (Architect): write the private phase explainer `private/explainers/phase-<X>.md` (see "Learning material").
+
+## Models
+Switch with `/model` at the start of each session, before any work.
+
+| Work | Model |
+|---|---|
+| Engineer | Sonnet 5.5 by default |
+| Architect and Reviewer | Opus 5.5 |
+| Statistics and analysis modules (`analysis/`, power, bootstrap, regression) | Written, or at least reviewed, with Opus 5.5 |
+| Tutor sessions | Opus 5.5 (Sonnet 5.5 if limits are tight) |
+| Mechanical chores (renames, formatting, regenerating files) | Haiku 5.5 only for these |
+
+If an Engineer session fails the same thing twice, stop and hand the issue to Opus 5.5: note what was tried in `PROGRESS.md` and on the issue.
+
+## Git responsibilities
+
+### Engineer
+1. Sync main: `git switch main && git pull`.
+2. Create the branch (naming below).
+3. Commit with Conventional Commits.
+4. Push the branch.
+5. Open the pull request with `gh pr create`, filling in `.github/pull_request_template.md`, and link the issue (`Closes #<n>`).
+
+### Reviewer
+1. Check out the pull request with `gh pr checkout <n>`.
+2. Run the checks (ruff, pytest, frontend build) and the "How to check it" steps.
+3. Post the review as a PR comment (`gh pr review <n> --comment -F review.md` or `gh pr comment <n> -F review.md`). The last line is exactly **APPROVE** or **REQUEST CHANGES**.
+
+### Merge
+Only when all three hold: the Reviewer's APPROVE, green CI, and Billy's go-ahead to merge. Until the CI workflow exists (issue #3, A2), the Reviewer's local checks stand in for green CI. Then the agent Billy asks to merge (usually the Architect or the Engineer who opened the pull request, never in the same session as the review):
+1. `gh pr merge <n> --squash --delete-branch`
+2. `git switch main && git pull`
+3. Closes the issue (`Closes #<n>` usually does this; check it and close it by hand if not).
+4. Records the merge in `PROGRESS.md` in the next pull request.
+
+### Never, without Billy's explicit OK
+- Push to `main`.
+- Force-push.
+- Rewrite history (rebase of pushed commits, amend of pushed commits, reset of shared branches).
+
+### Before ending any session
+Commit and push work in progress on its branch (`wip:` commits are fine), and update `PROGRESS.md`.
 
 ## Branches
-- `main` is always deployable. No direct commits to `main` (enable branch protection on GitHub: require pull request and passing CI).
+- `main` is always deployable. No direct commits to `main`: the "protect main" ruleset requires a pull request. Passing CI becomes a required status check once issue #8 (A7) is done.
 - Branch names: `feat/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `chore/<short-name>`, `test/<short-name>`.
 - Branch from an up-to-date `main`; keep branches short-lived (merge within a day).
 
@@ -29,6 +71,18 @@ Commits made by Claude Code end with the attribution lines the tool adds.
 - Link the issue (`Closes #12`).
 - Small: ideally under about 400 changed lines excluding generated files.
 - Squash-merge, so `main` has one commit per pull request with a clean message.
+
+## UI changes
+After any change to `web/` that affects what is shown, the Engineer runs the Playwright screenshot script (from phase C), checks the screenshots against `docs/STYLE.md` and the approved mockups, and fixes differences before showing Billy.
+
+Participant-facing and walkthrough text (consent, instructions, walkthrough, explain mode, debrief) is written by Billy. Agents use clearly marked `TODO(Billy): text` placeholders and never generate this copy. Invented study materials (puzzles, strategies, hints) are synthetic demo content and are drafted by agents.
+
+## Learning material (private)
+All learning material for Billy is private and lives only in git-ignored `private/`:
+- `private/LEARNING_NOTES.md`: short notes per module (what it does, why it is built that way, one thing that could go wrong). Engineers add to it; it is never committed.
+- `private/explainers/phase-<X>.md`: at the end of each phase, the Architect writes a readable explainer of what was built and why: each library and what it does, the infrastructure and why it exists, how the pieces fit, and the code and technology choices with their alternatives.
+
+Never put learning material in tracked files, issues or pull requests.
 
 ## Releases
 - Semantic versioning. First release `v0.1.0`.

@@ -4,10 +4,9 @@ You review a pull request. Use a fresh session that did not write the code. You 
 
 ## Steps
 1. Read the issue, the pull request description, and the referenced design sections.
-2. Check out the branch; run ruff, pytest and the frontend build. Run the "How to check it" steps.
+2. Check out the pull request with `gh pr checkout <n>`; run ruff, pytest and the frontend build. Run the "How to check it" steps.
 3. Go through the checklists below. Leave specific comments: file, line, problem, why it matters, suggested fix.
-4. Verdict: **approve**, or **request changes** with a numbered list.
-5. Write three explain-back questions for Billy about this change, with model answers, into `docs/LEARNING_NOTES.md`. Ask Billy them before merging.
+4. Post the review as a PR comment (`gh pr review <n> --comment -F review.md` or `gh pr comment <n> -F review.md`). Requested changes are a numbered list. The last line is exactly **APPROVE** or **REQUEST CHANGES**.
 
 ## Checklist: correctness and design
 - [ ] Meets every acceptance criterion in the issue.
@@ -27,8 +26,11 @@ You review a pull request. Use a fresh session that did not write the code. You 
 - [ ] No personal data collected; demo data flagged.
 - [ ] Inputs validated; rate limits and caps where the design asks.
 - [ ] No real study materials, no institutional branding.
+- [ ] Nothing from `private/` or Billy's private notes copied into tracked files, issues or the pull request.
+- [ ] Participant-facing and walkthrough text is `TODO(Billy): ...` placeholders, not generated copy.
 
 ## Checklist: maintainability
 - [ ] Readable names, small functions, comments explain why.
-- [ ] Docs updated (README, data dictionary, LEARNING_NOTES, CHANGELOG if user-facing).
+- [ ] Docs updated (README, data dictionary, CHANGELOG if user-facing).
+- [ ] UI changes: screenshots checked against `docs/STYLE.md` and the mockups.
 - [ ] Could Billy explain this change in an interview? If not, ask for simplification.
