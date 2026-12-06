@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; this pull request), #47, #48, #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
+**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; in review), #48, #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -12,11 +12,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
-- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C0, #49)
-- Done (branch `chore/phase-c-housekeeping`): PROGRESS and `docs/architecture.md` brought up to date; `materials.aid_library` is now required in the model (a missing or null value is a config error; `SessionState` and `Provenance` hash fields were already plain strings); the top-level `strategies/` folder is renamed `aids/` (`git mv`; configs, tests, AGENTS.md and the schema updated; config hashes changed: `strategy_demo` 380a997ee8aa to 6baf6bc6cb44, `hints_demo` 4e905e3f2255 to 2f2219cf47ed); `generate_example_puzzles` takes `study_seed` (default 1); the attention item's response has `task_type: null`; `max_attempts` description says it has no effect when `must_pass` is false; `engine/assign.py` docstring fixed; `CHANGELOG.md` added.
-- Branches open: `chore/phase-c-housekeeping`
-- Pull requests open: the C0 pull request (closes #49).
-- Notes for the API (phase C): `make_state` takes `demo_chosen` and the API must pass `Assignment.demo_chosen` from `assign` (it is stored in the state and provenance). The Reviewer's note: `make_state` accepts `demo_chosen=True` in live mode; the API should refuse it (defence in depth). The API needs a request body size limit (the engine parses the whole `events` list before capping it). Pass `GIT_COMMIT` / `RENDER_GIT_COMMIT` to `provenance(state, git_commit)`; the client sends `events` (`[{kind, at}]` with timezone, ISO strings accepted) with practice and item submits and `honeypot` (a hidden field) with item submits. The honeypot and events are not in the retry-hash exemption: a retry must repeat them exactly. The `example` step is submitted with an empty payload `{}` like `aid`; the UI for it is phase C.
+- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C1, #47)
+- Done (branch `feat/db-models`): `api/models.py` (tables `studies`, `assignment_counters`, `sessions`, `responses`; JSON columns are JSONB on Postgres; timestamps timezone-aware), migration `0002` (checked up and down on SQLite and on Postgres 16), `api/repository.py` (plain functions, the caller owns the transaction: `create_study`, `allocate_counter`, `create_session`, `load_session_by_token`, `session_state`, `save_advanced_session`), tests in `tests/test_repository.py`. Also: dead `or ""` removed in `tests/test_state.py`; `CHANGELOG.md` notes the attention response has no task type. C0 (#49, PR #50) was merged before this session.
+- Branches open: `feat/db-models`
+- Pull requests open: the C1 pull request (closes #47).
+- Notes for the API (C2): the repository never commits; open `with Session(engine) as db, db.begin():` and do allocate, `make_state`, `create_session` in one transaction. Catch `DuplicateParticipantError` (409-style message) and `StaleRevisionSaveError` (roll back, then 409; reload and treat as the retry case if the state now matches). To advance: load by token, `session_state(row)`, `advance(...)`; if the returned state is the same object (a retry) do not save, otherwise `save_advanced_session(db, row.id, new_state, expected_revision=old.revision)`. The one-session-per-participant rule is a partial unique index on (study_id, participant_id) for `human` and `human_demo` only, so bots and agents may repeat ids. `allocate_counter` returns 0 for the first session (the value `assign` expects). Participant ids are matched exactly (no trimming or case folding): the API should normalise them. SQLite foreign keys are not enforced (no PRAGMA); Postgres enforces them.
+- Earlier notes for the API: `make_state` takes `demo_chosen` and the API must pass `Assignment.demo_chosen` from `assign` (it is stored in the state and provenance). The Reviewer's note: `make_state` accepts `demo_chosen=True` in live mode; the API should refuse it (defence in depth). The API needs a request body size limit (the engine parses the whole `events` list before capping it). Pass `GIT_COMMIT` / `RENDER_GIT_COMMIT` to `provenance(state, git_commit)`; the client sends `events` (`[{kind, at}]` with timezone, ISO strings accepted) with practice and item submits and `honeypot` (a hidden field) with item submits. The honeypot and events are not in the retry-hash exemption: a retry must repeat them exactly. The `example` step is submitted with an empty payload `{}` like `aid`; the UI for it is phase C.
 - Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow. Quality thresholds are unvalidated guesses: revisit after a pilot.
 
 ## Phase B plan
@@ -62,8 +63,8 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #49 pull request; Architect merges after APPROVE and green CI.
-2. #47 (C1, database models), then #48 (C2, participant API), then #25 and #26 once the mockups are approved.
+1. Reviewer reviews the #47 pull request; Architect merges after APPROVE and green CI.
+2. #48 (C2, participant API), then #25 and #26 once the mockups are approved.
 3. The Architect writes `private/explainers/phase-B.md` and finishes planning phase C.
 4. Billy replaces the `TODO(Billy)` comprehension wording and `aid_label` in both demo configs.
 5. Billy reads the rewritten `private/explainers/phase-A.md`.
@@ -93,3 +94,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
 | B | 13 / 13 | no | Complete 2026-12-06 (checkpoint met, PR #32; last issue #45, PR #46) |
+| C | 1 / 5 so far (#49, PR #50) | no | In progress: #47 in review; #48, #25, #26 to do |

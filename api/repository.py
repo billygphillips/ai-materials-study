@@ -1,0 +1,286 @@
+"""Database access for studies, sessions and responses: plain functions, no web code.
+
+Every function takes a SQLAlchemy `Session` and never commits: the caller owns the
+transaction (`with Session(engine) as db, db.begin(): ...`). That way "allocate a counter
+value, build the session and save it" can be one transaction, and a failure rolls back all
+of it. Row locks (below) are held until the caller commits or rolls back.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+from datetime import datetime
+from pathlib import Path
+
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from api.models import (
+    PARTICIPANT_TYPES,
+    AssignmentCounter,
+    ResponseRow,
+    Study,
+    StudySession,
+)
+from engine.config import StudyConfig, config_hash
+from engine.state import Response, SessionState
+
+
+class RepositoryError(Exception):
+    """Base class for errors the API can turn into a clear message."""
+
+
+class DuplicateParticipantError(RepositoryError):
+    """This participant id already has a session in this study."""
+
+
+class StaleRevisionSaveError(RepositoryError):
+    """The stored session changed since it was loaded (or was never stored)."""
+
+
+# Tokens and ids ------------------------------------------------------------------------
+
+
+def new_token() -> str:
+    """A random URL-safe token (256 bits). Shown to the participant once, never stored."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_token(token: str) -> str:
+    """SHA-256 hex of a token: all that is stored. The token is random, so a fast hash is fine."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def new_session_id() -> str:
+    """A random 128-bit session id, not sequential and not guessable."""
+    return secrets.token_hex(16)
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# Studies and the assignment counter ----------------------------------------------------
+
+
+def create_study(db: Session, config: StudyConfig, *, root: str | Path, now: datetime) -> Study:
+    """Return the study row for this validated config, creating it (and its counter) if new.
+
+    One row per (study_id, config hash): the same config again returns the existing row. The
+    material files are read from `root` to store their hashes. Validate the config first
+    (`engine.validate.validate_study`); this function does not.
+    """
+    digest = config_hash(config)
+    existing = _find_study(db, config.study_id, digest)
+    if existing is not None:
+        return existing
+    root = Path(root)
+    materials = config.materials
+    study = Study(
+        study_id=config.study_id,
+        config_hash=digest,
+        config=config.model_dump(mode="json"),
+        problems_sha256=_sha256_file(root / materials.problems),
+        aid_library_sha256=_sha256_file(root / materials.aid_library),
+        worked_examples_sha256=(
+            _sha256_file(root / materials.worked_examples) if materials.worked_examples else None
+        ),
+        mode=config.mode,
+        created_at=now,
+    )
+    try:
+        # A savepoint, so losing a race with another process (unique violation) does not
+        # poison the caller's transaction.
+        with db.begin_nested():
+            db.add(study)
+            db.flush()
+            db.add(AssignmentCounter(study_pk=study.id, allocated=0))
+            db.flush()
+    except IntegrityError:
+        existing = _find_study(db, config.study_id, digest)
+        if existing is None:
+            raise
+        return existing
+    return study
+
+
+def _find_study(db: Session, study_id: str, digest: str) -> Study | None:
+    return db.scalar(select(Study).where(Study.study_id == study_id, Study.config_hash == digest))
+
+
+def allocate_counter(db: Session, study: Study) -> int:
+    """Return the next counter value (0 for the first session) and record it as taken.
+
+    Everything happens in the caller's transaction. The increment is written first, as an
+    UPDATE: that takes the write lock (a row lock on Postgres, the database write lock on
+    SQLite), so two concurrent starts queue up and never read the same value. The value is
+    then read back with SELECT ... FOR UPDATE (a no-op on SQLite, which has no row locks).
+    Doing the write first, instead of read then write, is what keeps SQLite safe too: its
+    transactions only start at the first write, so a read-first version could let two
+    threads read the same number. SQLite still serialises all writers, so it is only for
+    tests and a single process; Postgres is the real deployment.
+    """
+    locked = db.execute(
+        update(AssignmentCounter)
+        .where(AssignmentCounter.study_pk == study.id)
+        .values(allocated=AssignmentCounter.allocated + 1)
+    )
+    if locked.rowcount != 1:  # type: ignore[attr-defined]
+        raise RepositoryError(f"study {study.study_id!r} has no assignment counter")
+    counter = db.scalar(
+        select(AssignmentCounter)
+        .where(AssignmentCounter.study_pk == study.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    assert counter is not None
+    return counter.allocated - 1
+
+
+# Sessions ------------------------------------------------------------------------------
+
+
+def create_session(
+    db: Session,
+    study: Study,
+    state: SessionState,
+    *,
+    participant_id: str,
+    experiment_id: str,
+    participant_type: str,
+    now: datetime,
+) -> tuple[StudySession, str]:
+    """Store a new session and return the row and its token (the only time it is available).
+
+    Raises `DuplicateParticipantError` if a human participant id already has a session in this
+    study. Bots and LLM agents may repeat an id. Responses already in `state` (normally none
+    at the start) are stored too.
+    """
+    if participant_type not in PARTICIPANT_TYPES:
+        raise ValueError(f"participant_type must be one of {PARTICIPANT_TYPES}")
+    token = new_token()
+    row = StudySession(
+        id=new_session_id(),
+        study_pk=study.id,
+        study_id=study.study_id,
+        token_hash=hash_token(token),
+        participant_id=participant_id,
+        experiment_id=experiment_id,
+        participant_type=participant_type,
+        cell_id=state.cell.id,
+        seed=state.seed,
+        demo_chosen=state.demo_chosen,
+        revision=state.revision,
+        status=state.status,
+        state=state.model_dump(mode="json"),
+        created_at=now,
+        ended_at=state.ended_at,
+    )
+    try:
+        with db.begin_nested():  # savepoint: a duplicate leaves the outer transaction usable
+            db.add(row)
+            db.flush()
+    except IntegrityError as error:
+        taken = db.scalar(
+            select(StudySession.id).where(
+                StudySession.study_id == study.study_id,
+                StudySession.participant_id == participant_id,
+            )
+        )
+        if taken is not None and participant_type in ("human", "human_demo"):
+            raise DuplicateParticipantError(
+                f"participant {participant_id!r} already has a session in this study"
+            ) from error
+        raise
+    _insert_new_responses(db, row.id, state.responses)
+    return row, token
+
+
+def load_session_by_token(db: Session, token: str) -> StudySession | None:
+    """The session for this token, or None for an unknown or malformed token."""
+    wanted = hash_token(token)
+    row = db.scalar(select(StudySession).where(StudySession.token_hash == wanted))
+    # The lookup is an index equality on a hash; the explicit constant-time comparison is
+    # belt and braces, so the check never depends on how the database compares strings.
+    if row is None or not hmac.compare_digest(row.token_hash, wanted):
+        return None
+    return row
+
+
+def session_state(row: StudySession) -> SessionState:
+    """Rebuild the engine's frozen state from the stored JSON."""
+    return SessionState.model_validate(row.state)
+
+
+def save_advanced_session(
+    db: Session, session_id: str, state: SessionState, *, expected_revision: int
+) -> None:
+    """Store the state returned by `advance`, plus its new responses, in the caller's transaction.
+
+    `expected_revision` is the revision of the state that was loaded and advanced. The update
+    only applies `WHERE id = ? AND revision = ?` (optimistic concurrency): if someone else
+    saved in between, no row matches and `StaleRevisionSaveError` is raised, nothing is
+    written, and the caller should roll back. Only responses not yet stored (by step index)
+    are inserted.
+    """
+    if state.revision <= expected_revision:
+        raise ValueError("nothing to save: the state's revision did not advance")
+    result = db.execute(
+        update(StudySession)
+        .where(StudySession.id == session_id, StudySession.revision == expected_revision)
+        .values(
+            state=state.model_dump(mode="json"),
+            revision=state.revision,
+            status=state.status,
+            ended_at=state.ended_at,
+        )
+    )
+    if result.rowcount != 1:  # type: ignore[attr-defined]
+        raise StaleRevisionSaveError(
+            f"session changed since revision {expected_revision} was loaded"
+        )
+    stored = set(
+        db.scalars(select(ResponseRow.step_index).where(ResponseRow.session_id == session_id))
+    )
+    _insert_new_responses(db, session_id, state.responses, skip=stored)
+    # The bulk UPDATE bypasses the identity map: drop loaded copies so the next read is fresh.
+    db.expire_all()
+
+
+def _insert_new_responses(
+    db: Session, session_id: str, responses: tuple[Response, ...], skip: set[int] | None = None
+) -> None:
+    skip = skip or set()
+    for r in responses:
+        if r.step_index in skip:
+            continue
+        db.add(
+            ResponseRow(
+                session_id=session_id,
+                step_index=r.step_index,
+                kind=r.step_kind,
+                item_id=r.item_id,
+                block_index=r.block_index,
+                task_type=r.task_type,
+                aided=r.aided,
+                chosen_option=r.chosen_option,
+                correct=r.correct,
+                value=r.value,
+                comprehension=(
+                    r.comprehension.model_dump(mode="json") if r.comprehension else None
+                ),
+                response_ms=r.response_ms,
+                clock_skew=r.clock_skew,
+                is_practice=r.is_practice,
+                is_attention=r.is_attention,
+                scratch_text=r.scratch_text,
+                events=[e.model_dump(mode="json") for e in r.events],
+                events_dropped=r.events_dropped,
+                honeypot=r.honeypot,
+                recorded_at=r.timestamp,
+            )
+        )
+    db.flush()

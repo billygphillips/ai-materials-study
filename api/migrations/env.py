@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 
 from api.db import make_engine
+from api.models import Base
 from api.settings import Settings
 
 # this is the Alembic Config object, which provides
@@ -14,11 +15,8 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
-target_metadata = None
+# The tables, for `alembic revision --autogenerate` (and the schema-matches-models test).
+target_metadata = Base.metadata
 
 # The database URL comes from the same settings as the app, not from alembic.ini.
 database_url = Settings().database_url
