@@ -19,7 +19,6 @@ examples:
       text: No, Gus lies.
     answer: B
   solution: |-
-    Strategy: start from the person whose type is stated, then follow the chain one person at a time.
     1. Rosa always tells the truth.
     2. Ben says Rosa lies. That is false, so Ben lies.
     3. Quin says Ben tells the truth. Ben lies, so that is false and Quin lies.
@@ -48,7 +47,6 @@ examples:
       text: jacket
     answer: B
   solution: |-
-    Strategy: write down who holds what, and update the list after every single swap.
     Start: Pia jacket, Quin vase, Omar clock.
     1. Pia and Omar swap: Pia clock, Quin vase, Omar jacket.
     2. Pia and Quin swap: Pia vase, Quin clock, Omar jacket.
@@ -78,7 +76,6 @@ examples:
       text: notebook
     answer: A
   solution: |-
-    Strategy: use the clues that rule positions out first, then place the rest.
     1. The basket is right of the spoon, and the spoon is not in position 1, so the basket is not in 1 either.
     2. The notebook is not in position 3. It cannot be in 1 either: the basket would then be in 2, and the spoon would need position 1.
     3. So position 1 is the mug, and the notebook is in 2 or 4.

@@ -183,3 +183,41 @@ def test_provenance_includes_the_examples_hash() -> None:
         provenance(make_state(hints, hint_cells[0], 1, root=ROOT, now=T0)).worked_examples_sha256
         is None
     )
+
+
+# ---------------------------------------------------------------- clean-ups (B12)
+
+
+@pytest.mark.parametrize("bad", ["Answer: BA (x)", "Answer: Banana", "Answer: B1"])
+def test_answer_line_must_match_the_option_id_exactly(bad: str) -> None:
+    text = EXAMPLES.read_text(encoding="utf-8").replace("Answer: B (No, Gus lies.)", bad)
+    with pytest.raises(MaterialsError, match="Answer: B"):
+        parse_worked_examples(text, "x.yaml")
+
+
+def test_answer_line_accepts_the_id_alone_or_followed_by_text() -> None:
+    text = EXAMPLES.read_text(encoding="utf-8")
+    parse_worked_examples(text.replace("Answer: B (No, Gus lies.)", "Answer: B"), "x.yaml")
+
+
+def test_solutions_name_no_strategy() -> None:
+    for example in load_worked_examples(EXAMPLES):
+        assert "strategy" not in example.solution.lower(), example.example_id
+
+
+def test_example_puzzles_are_not_flagged_as_practice_or_attention() -> None:
+    for puzzle in generate_example_puzzles():
+        assert not puzzle.item.is_practice and not puzzle.item.is_attention
+
+
+def test_warning_when_examples_file_is_set_but_the_flag_is_off(tmp_path: Path) -> None:
+    path = copy_root(tmp_path, config_edit=("worked_example: true", "worked_example: false"))
+    report = validate_study(path, root=tmp_path)
+    assert report.ok
+    assert any(
+        "worked_examples is set but flow.worked_example is false" in w for w in report.warnings
+    )
+
+
+def test_no_warning_when_the_flag_is_on() -> None:
+    assert validate_study(ROOT / "config/strategy_demo.yaml", root=ROOT).warnings == ()
