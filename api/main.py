@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     # Taking settings as an argument lets tests build an app with their own database.
     settings = settings or Settings()
-    app = FastAPI(title="AI materials study API", version=settings.app_version)
+    app = FastAPI(title="StudyRig API", version=settings.app_version)
     engine = make_engine(settings.database_url)
     # Shared with the routes through app.state. load_studies raises (so the app does not
     # start) if a configured study is invalid. The start rate limiter is per process.
