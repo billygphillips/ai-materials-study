@@ -3,13 +3,13 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2) and #4 (A3) are merged (PRs #10, #11, #12); #5 (A4) is open as a pull request; #6 to #8 not started.
+A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2), #4 (A3) and #5 (A4) are merged (PRs #10, #11, #12, #13); #6 (A5) is open as a pull request; #7 not started. Billy configured #8 (A7): the "protect main" ruleset now requires `python` and `web` (verified via the API; #8 closed).
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5)
-- Done: PR #12 (#4, A3) is merged. Implemented #5 (A4) on `feat/web-hello`: `web/` Vite React app in plain JavaScript (`src/App.jsx` fetches `/health` from `VITE_API_URL` and shows "API: ok (commit abc1234)" or an error), prettier config and scripts, `web/.env.example`, CI job `web` in `.github/workflows/ci.yml`. Removed the template's oxlint and `@types/*` packages. Vite, React and prettier note added to `private/LEARNING_NOTES.md`.
-- Branches open: `feat/web-hello`
-- Pull requests open: A4 React hello world (closes #5)
+- Done: PR #13 (#5, A4) is merged. Implemented #6 (A5) on `chore/docker-compose`: `api/Dockerfile` (python:3.12-slim, uv 0.10.7, `uv sync --locked --no-dev`, non-root, runs `alembic upgrade head` then uvicorn on `$PORT`, default 8000), root `.dockerignore`, `docker-compose.yml` (db, api, web), `.env.example`, `README.md` stub with Quickstart. Verified with real `docker compose up --build`. Docker/Compose note added to `private/LEARNING_NOTES.md`.
+- Branches open: `chore/docker-compose`
+- Pull requests open: A5 Docker Compose (closes #6)
 
 ## Phase A plan
 Every issue is labelled `phase-A`. Work them in order; dependencies are in the table.
@@ -38,9 +38,9 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at desktop and phone widths; Engineers check screenshots against STYLE.md and the mockups after UI changes.
 
 ## Next steps (in order)
-1. Reviewer reviews the A4 pull request; merge after APPROVE and green CI (`python` and `web`).
-2. Engineer (Sonnet 5.5) starts #6 (A5, Docker Compose).
-3. Continue #7; Billy does the Render steps in #7 and the ruleset step in #8 (add `python` and `web`).
+1. Reviewer reviews the A5 pull request; merge after APPROVE and green CI (`python` and `web`).
+2. Engineer starts #7 (A6, Render deploy); the `api/Dockerfile` is meant to be reused (listens on `$PORT`, reads `GIT_COMMIT`).
+3. Billy does the Render steps in #7 and the ruleset step in #8 (add `python` and `web`; both have run, and #8 is done).
 
 ## Blockers and open questions for Billy
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
@@ -62,4 +62,4 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 ## Phase status
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
-| A | 3 / 7 | no | #5 in review |
+| A | 5 / 7 | no | #6 in review; #7 next |

@@ -1,0 +1,20 @@
+# Root-only entries
+.git
+.github
+.venv
+web/
+private/
+
+# Patterns with **/ also match in subfolders
+**/.env
+**/.env.*
+!**/.env.example
+**/__pycache__
+**/*.py[cod]
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/node_modules
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
