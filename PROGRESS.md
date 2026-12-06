@@ -5,7 +5,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ## Current phase
 **C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; in review), #48, #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
-**Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app gets a minimal start page (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
+**Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -15,8 +15,8 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5)
-- Done (branch `docs/docs-site-plan`): planned the switch from a landing page to a docs site with Billy; decisions recorded in `docs/architecture.md` (docs site, who writes the docs, aid source field); the plan below; issues #57 to #64 created for the aid source field, the start page and the docs track; explainer scope clarified in the workflow docs (layman level, includes experiment design). The private design doc and style guide are updated to match.
-- Open: PR #52 (C2) in review; this planning pull request.
+- Done: docs-site plan (PR #56, merged); with Billy, the internal-tool look and page structure (round 1b mockups, two agent reviews applied); positioning as a template for testing people or language models; decisions and plan in PR #73 (branch `docs/positioning-and-pages`); issues #57 to #72.
+- Open: PR #52 (C2) in review; PR #73 in review.
 
 ### Earlier session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C1, #47)
@@ -65,7 +65,7 @@ Start of phase C, before any React screens:
 
 Practice feedback appears in the public state of the step after the practice item (`practice_feedback` in the public state; the engine fills it from the submit that answered the practice item); the UI for #26 must show it there.
 
-Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a `TODO(Billy): text` note telling participants not to type personal information in the scratch pad (it may be recorded: `flow.scratch_pad.record`).
+Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a drafted note telling participants not to type personal information in the scratch pad (listed in #69) (it may be recorded: `flow.scratch_pad.record`).
 
 ## Docs track and start page (planned 2026-12-06)
 Issues #57 to #72.
@@ -73,7 +73,7 @@ Issues #57 to #72.
 | Key | Phase | What | Writer |
 |---|---|---|---|
 | SRC (#57) | C | Aid `source` field (ai, human, generic, none); run id renamed `source_run` | Engineer |
-| START (#58) | C | Minimal app start page (after the mockup variant is chosen) | Engineer; text `TODO(Billy)` |
+| START (#58) | C | App start page: the list of studies | Engineer |
 | DOC1 (#59) | C | Docusaurus scaffold, theme, navbar, full sidebar of stubs, `docs` CI job, GitHub Pages deploy, README links | Engineer |
 | DOC2 (#60) | C | Config reference generated from the config models, checked in CI | Engineer |
 | DOC3 (#61) | C | Setting up a study from a config file; Designs and counterbalancing | Agent draft |
@@ -96,10 +96,10 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 
 ## Next steps (in order)
 1. PR #52 (C2, participant API): Reviewer re-review; Architect merges after APPROVE and green CI.
-2. Billy names the mockup variant; then round 2 mockups (workspace, puzzle page, explain mode) for Billy's approval.
-3. App track: SRC, #25, #53, #54, #55; React work once the mockups are approved (START among it).
-4. Docs track, only alongside the app track: DOC1, DOC2, DOC3; later DOC4 to DOC6 as their features land.
-5. Billy writes the Overview and The demo study pages, the comprehension wording and `aid_label` in both demo configs.
+2. Round 2 mockups (participant puzzle page, explain mode), reviewed by two agents, then Billy's approval.
+3. App track: #57, #67, #68, #25, #53, #54, #55; React work once the mockups are approved (#58 among it).
+4. Docs track, only alongside the app track: #59, #60, #61, #65, #66; later #62, #63, #64, #71 as their features land.
+5. Billy chooses a name and a licence, and edits drafted text listed in #69.
 
 ## Blockers and open questions for Billy
 - Name (placeholder "AidBench"), and a licence for the repository (none yet).
@@ -110,7 +110,7 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
-- Template for testing people or language models; LLM agents first-class (Billy, 2026-12-06).
+- The project is a reusable template; language models can take part as participants in their own right (Billy, 2026-12-06).
 - Docs home page and Overview as researchers' questions; app start page is the list of studies; "study dashboard" and "demo" in user-facing text; look: Material-style, Roboto, self-hosted (Billy, 2026-12-06).
 - Agents draft all text; Billy edits later (Billy, 2026-12-06).
 - Agent guide with a skill file; participant instructions built from the config (2026-12-06).

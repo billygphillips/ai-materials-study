@@ -23,5 +23,5 @@ You implement one issue at a time.
 - No secrets in code or tests; read configuration from environment variables.
 - Prefer clear names and small functions over abstractions. Comment the "why", not the "what".
 - Do not add dependencies without asking.
-- Draft all text yourself (participant screens, tour, docs), plainly and with limits stated; Billy edits it later. Docs pages you write get `draft_by_agent: true` in their front matter; add any app or config text you write to the "Text for Billy to edit" tracking issue. Do not add new `TODO(Billy)` placeholders. Invented demo materials (puzzles, strategies, hints) are drafted by agents.
+- Draft all text yourself (participant screens, tour, docs), plainly and with limits stated; Billy edits it later. Docs pages you write get `draft_by_agent: true` in their front matter; add each new app or config string to tracking issue #69. Do not add new `TODO(Billy)` placeholders. Invented demo materials (puzzles, strategies, hints) are drafted by agents.
 - If you fail the same thing twice, stop and hand the issue to Opus 5.5 (see `WORKFLOW.md` "Models").
