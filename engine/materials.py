@@ -19,7 +19,7 @@ import yaml
 from pydantic import Field, ValidationError, model_validator
 
 from engine.base import FrozenModel
-from engine.yaml_io import load_yaml
+from engine.yaml_io import parse_yaml
 
 
 class MaterialsError(ValueError):
@@ -74,9 +74,16 @@ def load_items(path: str | Path) -> tuple[Item, ...]:
     """Read a puzzle items file. Raises MaterialsError naming the file and field."""
     path = Path(path)
     try:
-        data: Any = load_yaml(path)
+        text = path.read_text(encoding="utf-8")
     except OSError as exc:
         raise MaterialsError(f"{path}: cannot read file: {exc.strerror}") from exc
+    return parse_items(text, path)
+
+
+def parse_items(text: str, path: str | Path) -> tuple[Item, ...]:
+    """Parse the text of a puzzle items file (`path` only labels messages)."""
+    try:
+        data: Any = parse_yaml(text)
     except yaml.YAMLError as exc:
         raise MaterialsError(f"{path}: invalid YAML: {exc}") from exc
     if not isinstance(data, dict) or set(data) != {"items"} or not isinstance(data["items"], list):

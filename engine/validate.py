@@ -42,12 +42,26 @@ def validate_study(config_path: str | Path, root: str | Path | None = None) -> V
         config, warnings = load_config(config_path)
     except ConfigError as exc:
         return ValidationReport(None, None, tuple(str(exc).splitlines()), ())
+    return validate_loaded_study(config, tuple(warnings), root_dir, str(config_path))
 
+
+def validate_loaded_study(
+    config: StudyConfig,
+    warnings: tuple[str, ...],
+    root_dir: Path,
+    source: str,
+) -> ValidationReport:
+    """The checks of `validate_study` for a config that is already loaded.
+
+    The session state machine calls this at session start, so a study that does not
+    validate (including a live study with fake materials) can never begin a session.
+    `source` only labels messages.
+    """
     errors: list[str] = []
     try:
         build_cells(config)
     except DesignError as exc:
-        errors.append(f"{config_path}: design: {exc}")
+        errors.append(f"{source}: design: {exc}")
     items = _load_or_report(load_items, root_dir / config.materials.problems, errors)
     aids: tuple[Aid, ...] | None = None
     aid_path = None
@@ -56,14 +70,14 @@ def validate_study(config_path: str | Path, root: str | Path | None = None) -> V
         aids = _load_or_report(load_aids, aid_path, errors)
     else:
         # Every design compares an aided condition with an unaided one, so aids are required.
-        errors.append(f"{config_path}: no aid_library, but the design needs aids to compare")
+        errors.append(f"{source}: no aid_library, but the design needs aids to compare")
 
     if items is not None:
         errors += _check_items(config, items, config.materials.problems)
     if items is not None and aids is not None:
         errors += _check_aids(config, items, aids, config.materials.aid_library or "")
     errors += _launch_guard(config, items, aids)
-    return ValidationReport(config.study_id, config_hash(config), tuple(errors), tuple(warnings))
+    return ValidationReport(config.study_id, config_hash(config), tuple(errors), warnings)
 
 
 def _load_or_report(loader, path: Path, errors: list[str]):

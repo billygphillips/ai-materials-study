@@ -157,7 +157,7 @@ def test_items_per_block_shortfall(tmp_path: Path) -> None:
 
 
 def test_practice_items_shortfall(tmp_path: Path) -> None:
-    path = make_root(tmp_path, edits={DEMOS[0]: ("practice_items: 1", "practice_items: 9")})
+    path = make_root(tmp_path, edits={DEMOS[0]: ("practice_items: 3", "practice_items: 9")})
     errors = validate_study(path, root=tmp_path).errors
     assert any("practice_items is 9" in e for e in errors)
 

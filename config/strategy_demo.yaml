@@ -10,7 +10,7 @@ public_description: "TODO(Billy): text"
 
 mode: demo          # demo allows fake materials; live refuses them (the launch guard)
 explain_mode: true  # show explanations of the design (always off in live mode)
-practice_items: 1   # unscored practice puzzles before the comprehension check
+practice_items: 3   # unscored practice before the comprehension check: one puzzle of each task type (the file has exactly one practice item per type)
 
 design:
   type: within

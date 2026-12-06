@@ -45,9 +45,15 @@ def load_aids(path: str | Path) -> tuple[Aid, ...]:
     """Read a JSONL aid library. Raises MaterialsError naming the file, line and field."""
     path = Path(path)
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        text = path.read_text(encoding="utf-8")
     except OSError as exc:
         raise MaterialsError(f"{path}: cannot read file: {exc.strerror}") from exc
+    return parse_aids(text, path)
+
+
+def parse_aids(text: str, path: str | Path) -> tuple[Aid, ...]:
+    """Parse the text of a JSONL aid library (`path` only labels messages)."""
+    lines = text.splitlines()
     aids: list[Aid] = []
     problems: list[str] = []
     seen: set[str] = set()
