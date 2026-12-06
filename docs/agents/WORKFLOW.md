@@ -38,7 +38,7 @@ If an Engineer session fails the same thing twice, stop and hand the issue to Op
 ### Merge
 Only when all three hold: the Reviewer's APPROVE, green CI, and Billy's go-ahead to merge. Until the CI workflow exists (issue #3, A2), the Reviewer's local checks stand in for green CI.
 
-For phase A issues #2 to #6, Billy has given a standing go-ahead (see `docs/architecture.md`, "Subagent orchestration in phase A").
+For phase A issues #2 to #6 and all of phase B, Billy has given a standing go-ahead (see `docs/architecture.md`, "Subagent orchestration in phase A").
 
 Then the agent Billy asks to merge (usually the Architect or the Engineer who opened the pull request, never in the same session as the review):
 

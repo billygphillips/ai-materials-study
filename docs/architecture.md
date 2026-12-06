@@ -45,6 +45,11 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Decision:** Billy writes participant-facing and walkthrough text (consent, instructions, walkthrough, explain mode, debrief); agents use `TODO(Billy): text` placeholders. Agents draft the invented demo materials (puzzles, strategies, hints), which are synthetic and flagged `is_fake`.
 - **Why:** the copy carries the app's voice and must be Billy's; the demo materials are synthetic and only demonstrate the pipeline.
 
+### 2026-12-06: Two audiences, demo and live modes
+- **Decision:** a study config has `mode: demo | live`, `explain_mode` (forced off in live mode) and `practice_items` (unscored practice before the comprehension check). Demo mode allows the demo banner, explain mode, visitor-chosen conditions, fake materials and sandboxed data deleted after 24 hours. Live mode turns these off, uses balanced assignment only, applies strict bot checks, and the launch guard refuses fake materials. The public site is a demo; real studies run on the researcher's own deployment. Participants never see the landing page, docs or tour: everything they need is taught inside the study.
+- **Why:** separates showing the tool from running a real study, so demo conveniences can never leak into real data collection.
+- **Alternatives:** a single `demo: true/false` flag (the previous plan), which mixed several behaviours into one switch.
+
 ### 2026-12-06: Model allocation and Git responsibilities for agents
 - **Decision:** see `docs/agents/WORKFLOW.md` sections "Models" and "Git responsibilities".
 - **Why:** match model strength to the risk of the work; make every merge go through review, green CI and Billy's go-ahead.
@@ -52,3 +57,4 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 ### 2026-12-06: Subagent orchestration in phase A
 - **Decision:** Billy authorised the Architect session to run Engineer and Reviewer subagents (Engineer on Sonnet 5.5, a fresh Reviewer on Opus 5.5 per pull request) and to merge pull requests for #2 to #6 after the Reviewer's APPROVE and green CI. Billy still acts at #7 (Render) and #8 (ruleset).
 - **Why:** speed, while keeping the review and CI gates.
+- **Extended (2026-12-06):** Billy extended the same merge permission to all of phase B.
