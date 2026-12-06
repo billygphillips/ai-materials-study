@@ -16,7 +16,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - Done: PR #32 (#21, B4) merged: **the phase B checkpoint is met** (`cli validate` passes for both demo configs, all tests pass). Implemented #22 (B5) on `feat/design-assign`: `engine/design.py` (`Cell`, `build_cells`, `balance_report`: Latin-square orders x aid patterns, 18 cells for `strategy_demo`; between designs give one cell per condition), `engine/assign.py` (`assign(cells, counter, *, config, chosen_condition=None)` returns an `Assignment(cell, demo_chosen)`; caps check; condition choice demo-only and between-only), `tests/test_design.py`. Unsupported design settings raise `DesignError`. Small review follow-ups done (comment in `test_launch_guard_with_only_aids_fake`, worked examples issue #33). Learning note added to private notes.
 - Branches open: `feat/design-assign`
 - Pull requests open: B5 (#22), awaiting Reviewer
-- Note for #28 and #23: a between `Cell` has `aided=()`; the condition name (`hint` / `no_hint`) says what the participant gets. A within `Cell` has `task_order` and `aided` (task types shown with the aid). `assign` takes the count of sessions already allocated as `counter` (0 for the first).
+- Note for #28 and #23: a between `Cell` has `aided` = all task types for the condition named by `design.aided_condition` (`hint` in `hints_demo`) and `()` for the others. A within `Cell` has `task_order` and `aided` (task types shown with the aid). `assign` takes the count of sessions already allocated as `counter` (0 for the first).
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).

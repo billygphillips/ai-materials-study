@@ -9,6 +9,9 @@ Demo condition override (the rule, kept deliberately simple):
   with that condition. In a within design everyone gets both conditions, so there is nothing
   to choose and the request is refused with a clear error.
 * The result is marked `demo_chosen: true` (excluded from analysis by default, later).
+  The caller still counts such a session as allocated (it passes the same counter).
+
+`cells` must come from `build_cells(config)` for the same `config`; they are not re-checked.
 """
 
 from __future__ import annotations

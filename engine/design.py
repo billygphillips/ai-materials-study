@@ -18,8 +18,21 @@ Within design (everyone sees aided and unaided tasks):
       in again.
     3 task types: 3 orders x 6 patterns = 18 cells.
 
-Between design: one cell per condition name (for example hint, no_hint). A between cell has
-no `aided` list: the condition name says what the participant gets.
+Cell order (why the ids are not simply "all patterns for order 1, then order 2"): studies stop
+early and participants drop out, so a partial cycle must stay balanced too. The cells are
+therefore interleaved. The pattern sequence puts each pattern next to its complement (the
+tasks it leaves out): [A], [B,C], [B], [A,C], [C], [A,B]. Each adjacent pair aids every task
+once. Walk the sequence with the orders rotated one step per run: in run r, position k gets
+order (k + r) mod n_orders. Every run of 6 consecutive cells (c01-c06, c07-c12, ...) has all
+6 patterns once, each order twice, each task aided 3 times and the first block aided 3
+times; over all 3 runs each (order, pattern) pair appears exactly once. For other task
+counts the rule is the same: take the patterns smallest first, emit each one followed by its
+complement, skipping any already emitted.
+
+Between design: one cell per condition name (for example hint, no_hint). The cell of
+`design.aided_condition` has every task type in `aided`; the others have none.
+
+Cells must always come from `build_cells(config)` for the config in use.
 
 Config combinations that are not supported raise `DesignError` instead of being ignored.
 """
@@ -42,7 +55,8 @@ class Cell(FrozenModel):
     id: str = Field(description="Stable cell id such as c07; the order of cells never changes.")
     task_order: tuple[str, ...] = Field(description="Task types in the order the blocks appear.")
     aided: tuple[str, ...] = Field(
-        description="Task types shown with the aid (within designs). Empty for between designs."
+        description="Task types shown with the aid. Between designs: all task types for the "
+        "aided condition, none for the others."
     )
     condition: str | None = Field(
         default=None, description="Condition name (between designs only); null for within."
@@ -84,6 +98,19 @@ def aid_patterns(task_types: tuple[str, ...]) -> list[tuple[str, ...]]:
     """Every non-empty, non-full subset of the task types, smallest first, in config order."""
     n = len(task_types)
     return [subset for size in range(1, n) for subset in combinations(task_types, size)]
+
+
+def pattern_sequence(task_types: tuple[str, ...]) -> list[tuple[str, ...]]:
+    """Aid patterns with each one followed by its complement (see the module docstring)."""
+    sequence: list[tuple[str, ...]] = []
+    for pattern in aid_patterns(task_types):
+        if pattern in sequence:
+            continue
+        sequence.append(pattern)
+        complement = tuple(t for t in task_types if t not in pattern)
+        if complement not in sequence:
+            sequence.append(complement)
+    return sequence
 
 
 def _check_supported(design: Design) -> None:
@@ -130,17 +157,19 @@ def build_cells(config: StudyConfig) -> tuple[Cell, ...]:
     if design.type == "between":
         assert design.conditions is not None  # guaranteed by the Design model
         for i, condition in enumerate(design.conditions):
+            aided = task_types if condition == design.aided_condition else ()
             cells.append(
-                Cell(id=f"c{i + 1:02d}", task_order=task_types, aided=(), condition=condition)
+                Cell(id=f"c{i + 1:02d}", task_order=task_types, aided=aided, condition=condition)
             )
         return tuple(cells)
 
     orders = (
         latin_square_orders(task_types) if design.task_order == "latin_square" else [task_types]
     )
-    # Orders vary fastest, so even a partial cycle of participants sees different orders.
-    for pattern in aid_patterns(task_types):
-        for order in orders:
+    sequence = pattern_sequence(task_types)
+    for run in range(len(orders)):
+        for k, pattern in enumerate(sequence):
+            order = orders[(k + run) % len(orders)]
             cells.append(Cell(id=f"c{len(cells) + 1:02d}", task_order=order, aided=pattern))
     return tuple(cells)
 

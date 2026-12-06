@@ -1,12 +1,20 @@
 """Tests for engine/design.py and engine/assign.py."""
 
+from collections import Counter
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from engine.assign import AssignmentError, assign
 from engine.config import StudyConfig, load_config
-from engine.design import DesignError, balance_report, build_cells, latin_square_orders
+from engine.design import (
+    DesignError,
+    balance_report,
+    build_cells,
+    latin_square_orders,
+    pattern_sequence,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -36,6 +44,31 @@ def test_strategy_demo_has_18_cells_with_aided_and_unaided() -> None:
     assert len({(c.task_order, c.aided) for c in cells}) == 18
     for cell in cells:
         assert 1 <= len(cell.aided) < len(config.design.task_types)
+
+
+def test_every_run_of_six_cells_is_balanced() -> None:
+    config = demo("strategy_demo")
+    cells = build_cells(config)
+    tasks = config.design.task_types
+    for start in (0, 6, 12):
+        run = cells[start : start + 6]
+        assert len({c.aided for c in run}) == 6
+        assert sorted(Counter(c.task_order for c in run).values()) == [2, 2, 2]
+        for task in tasks:
+            assert sum(task in c.aided for c in run) == 3
+        assert sum(c.first_block_aided for c in run) == 3
+
+
+def test_pattern_sequence_pairs_each_pattern_with_its_complement() -> None:
+    assert pattern_sequence(("a", "b", "c")) == [
+        ("a",),
+        ("b", "c"),
+        ("b",),
+        ("a", "c"),
+        ("c",),
+        ("a", "b"),
+    ]
+    assert pattern_sequence(("a", "b")) == [("a",), ("b",)]
 
 
 def test_strategy_demo_is_balanced() -> None:
@@ -79,21 +112,47 @@ def test_fixed_task_order_keeps_one_order() -> None:
     "updates",
     [
         {"starting_condition": "aided"},
+        {"starting_condition": "unaided"},
         {"condition_assignment": "balanced"},
+        {"task_types": ("truth_chain",)},
     ],
 )
-def test_unsupported_within_settings_raise(updates: dict[str, str]) -> None:
+def test_unsupported_within_settings_raise(updates: dict[str, object]) -> None:
     with pytest.raises(DesignError):
         build_cells(demo("strategy_demo", **updates))
 
 
-def test_unsupported_between_settings_raise() -> None:
-    for updates in (
+@pytest.mark.parametrize(
+    "updates",
+    [
         {"starting_condition": "unaided"},
         {"condition_assignment": "balanced_per_task"},
-    ):
-        with pytest.raises(DesignError):
-            build_cells(demo("hints_demo", **updates))
+        {"task_order": "latin_square", "task_types": ("anagram", "other")},
+    ],
+)
+def test_unsupported_between_settings_raise(updates: dict[str, object]) -> None:
+    with pytest.raises(DesignError):
+        build_cells(demo("hints_demo", **updates))
+
+
+def test_between_cells_say_which_condition_is_aided() -> None:
+    hint, no_hint = build_cells(demo("hints_demo"))
+    assert (hint.condition, hint.aided) == ("hint", ("anagram",))
+    assert (no_hint.condition, no_hint.aided) == ("no_hint", ())
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [{"aided_condition": None}, {"aided_condition": "nope"}],
+)
+def test_between_design_needs_a_valid_aided_condition(updates: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        demo("hints_demo", **updates)
+
+
+def test_within_design_rejects_aided_condition() -> None:
+    with pytest.raises(ValidationError):
+        demo("strategy_demo", aided_condition="hint")
 
 
 def test_caps_are_enforced() -> None:

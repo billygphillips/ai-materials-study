@@ -16,6 +16,7 @@ design:
   type: between
   task_types: [anagram]
   conditions: [hint, no_hint]
+  aided_condition: hint            # the condition that gets the aid
   blocks: one_per_task_type
   items_per_block: 4
   condition_assignment: balanced   # conditions balanced across participants

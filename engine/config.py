@@ -67,6 +67,12 @@ class Design(FrozenModel):
         description="Condition names for between designs, for example [hint, no_hint].",
     )
 
+    aided_condition: str | None = Field(
+        default=None,
+        description="Between designs: which of the conditions gets the aid, for example hint. "
+        "Required for between designs; not allowed for within designs.",
+    )
+
     @field_validator("task_types")
     @classmethod
     def _task_types_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
@@ -81,8 +87,18 @@ class Design(FrozenModel):
                 raise ValueError("a between design needs conditions with at least 2 names")
             if len(set(self.conditions)) != len(self.conditions):
                 raise ValueError("conditions must be unique")
-        elif self.conditions is not None:
-            raise ValueError("a within design must not set conditions")
+            if self.aided_condition is None:
+                raise ValueError("a between design needs aided_condition (the condition with aids)")
+            if self.aided_condition not in self.conditions:
+                raise ValueError(
+                    f"aided_condition {self.aided_condition!r} is not one of the conditions "
+                    f"{list(self.conditions)}"
+                )
+        else:
+            if self.conditions is not None:
+                raise ValueError("a within design must not set conditions")
+            if self.aided_condition is not None:
+                raise ValueError("a within design must not set aided_condition")
         return self
 
 
