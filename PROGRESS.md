@@ -5,7 +5,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ## Current phase
 **C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; in review), #48, #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
-**Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app gets a minimal start page (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs are capped at the minimum page list; checkpoint Monday evening (if the app is behind, the docs freeze at whatever exists).
+**Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app gets a minimal start page (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -82,7 +82,7 @@ Issues #57 to #64.
 | DOC6 (#64) | F | Self-hosting your own copy; Quick start by role; Limitations | Agent draft |
 | (Billy) | any | Overview; The demo study | Billy |
 
-Main track, phase G: README points to the docs site and the demo; data governance page and generated data dictionary published on the site; version badge `v0.1.0`.
+Main track, phase G: the README links to both the documentation and the demo app; the governance page and the generated dictionary of data fields go up on the site; the navbar shows `v0.1.0`.
 
 Billy: after DOC1's pull request has run the `docs` check once, add `docs` to the required checks of the "protect main" ruleset. GitHub Pages is enabled (source: GitHub Actions).
 
@@ -94,7 +94,7 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 5. Billy writes the Overview and The demo study pages, the comprehension wording and `aid_label` in both demo configs.
 
 ## Blockers and open questions for Billy
-- Mockup variant (font and accent): sets both the app and the docs theme; blocks DOC1 and START and the round 2 mockups.
+- Mockup variant (font and accent): decides the look of the app and of the documentation; blocks DOC1 and START and the round 2 mockups.
 - The comprehension questions in both demo configs are `TODO(Billy): text` placeholders (the answers are placeholders too): Billy writes the wording and sets the real answers.
 - The `aid_label` in both demo configs is a `TODO(Billy): text` placeholder (in the demos it means "Strategy" / "Hint").
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
