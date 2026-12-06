@@ -1,0 +1,193 @@
+# Invented demo puzzles for the between-subjects hints demo. Written by hand.
+# Every item is fake (is_fake: true); seed and generator_version are placeholders.
+items:
+- item_id: an-p1
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: SEUMO'
+  options:
+  - id: A
+    text: table
+  - id: B
+    text: mouse
+  - id: C
+    text: glove
+  - id: D
+    text: stone
+  answer: B
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: true
+  is_attention: false
+- item_id: an-01
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: TEAPL'
+  options:
+  - id: A
+    text: plate
+  - id: B
+    text: chair
+  - id: C
+    text: spoon
+  - id: D
+    text: lemon
+  answer: A
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: false
+- item_id: an-02
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: HCAIR'
+  options:
+  - id: A
+    text: bread
+  - id: B
+    text: river
+  - id: C
+    text: grape
+  - id: D
+    text: chair
+  answer: D
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: false
+- item_id: an-03
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: DREAB'
+  options:
+  - id: A
+    text: table
+  - id: B
+    text: plate
+  - id: C
+    text: bread
+  - id: D
+    text: lemon
+  answer: C
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: false
+- item_id: an-04
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: ELBAT'
+  options:
+  - id: A
+    text: spoon
+  - id: B
+    text: table
+  - id: C
+    text: grape
+  - id: D
+    text: chair
+  answer: B
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: false
+- item_id: an-05
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: NOOPS'
+  options:
+  - id: A
+    text: spoon
+  - id: B
+    text: river
+  - id: C
+    text: bread
+  - id: D
+    text: lemon
+  answer: A
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: false
+- item_id: an-06
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: MNOLE'
+  options:
+  - id: A
+    text: plate
+  - id: B
+    text: table
+  - id: C
+    text: spoon
+  - id: D
+    text: lemon
+  answer: D
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: false
+- item_id: an-07
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: VRIER'
+  options:
+  - id: A
+    text: grape
+  - id: B
+    text: chair
+  - id: C
+    text: river
+  - id: D
+    text: bread
+  answer: C
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: false
+- item_id: an-08
+  task_type: anagram
+  prompt: 'Unscramble these letters to make an everyday word: PEGAR'
+  options:
+  - id: A
+    text: lemon
+  - id: B
+    text: grape
+  - id: C
+    text: river
+  - id: D
+    text: plate
+  answer: B
+  difficulty: 5
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: false
+- item_id: attn-01
+  task_type: attention_check
+  prompt: To show you are reading carefully, choose option C.
+  options:
+  - id: A
+    text: Red
+  - id: B
+    text: Green
+  - id: C
+    text: Blue
+  - id: D
+    text: Gray
+  answer: C
+  difficulty: 1
+  seed: 0
+  generator_version: hand-written
+  is_fake: true
+  is_practice: false
+  is_attention: true
