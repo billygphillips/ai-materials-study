@@ -124,3 +124,49 @@ def test_migration_0004_adds_and_drops_the_column(tmp_path: Path, monkeypatch) -
     command.downgrade(cfg, "0003")
     cols = {c["name"] for c in inspect(make_engine(url)).get_columns("responses")}
     assert "aid_source" not in cols
+
+
+def test_before_block_items_take_the_source_of_their_blocks_aid(tmp_path: Path) -> None:
+    """Under before_block the item steps carry no aid id; the block's aid is the one shown."""
+    root = library_with_source(tmp_path, "strategy_demo", "ai")
+    path = root / "aids" / "demo_strategies_v1.jsonl"
+    rows = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+    kinds = ("ai", "human", "generic", "none")
+    path.write_text(
+        "".join(json.dumps({**r, "source": kinds[i % 4]}) + "\n" for i, r in enumerate(rows))
+    )
+    config, cells = load("strategy_demo")
+    config = config.model_copy(
+        update={"materials": config.materials.model_copy(update={"aid_display": "before_block"})}
+    )
+    seen: set[str] = set()
+    for seed in range(1, 6):
+        state = make_state(config, cells[0], seed, root=root, now=T0)
+        aid_sources = {a.aid_id: a.source for a in state.aids}
+        final = play(config, cells[0], state=state)
+        for r in final.responses:
+            block = final.selection.blocks[r.block_index] if r.block_index is not None else None
+            if r.step_kind == "item" and r.aided and not r.is_attention:
+                assert r.aid_source == aid_sources[block.aid_ids[0]]
+                seen.add(r.aid_source)
+            elif r.step_kind == "aid":
+                assert r.aid_source == aid_sources[block.aid_ids[0]]
+            else:  # attention, example, practice, unaided items and the rest
+                assert r.aid_source == "none", (r.step_kind, r.is_attention)
+    assert len(seen) > 1  # different sources really were exercised
+
+
+def test_study_row_file_hashes_are_refreshed(tmp_path: Path, monkeypatch) -> None:
+    url = f"sqlite:///{tmp_path / 's.db'}"
+    command.upgrade(alembic_config(url, monkeypatch), "head")
+    engine = make_engine(url)
+    config, _ = load("strategy_demo")
+    other = library_with_source(tmp_path / "copy", "strategy_demo", "human")
+    with Session(engine) as db, db.begin():
+        old = repo.create_study(db, config, root=ROOT, now=NOW).aid_library_sha256
+    with Session(engine) as db, db.begin():
+        study = repo.create_study(db, config, root=other, now=NOW)  # same config, new file
+        assert study.aid_library_sha256 != old
+        assert study.aid_library_sha256 == repo._sha256_file(other / config.materials.aid_library)
+    with Session(engine) as db:
+        assert db.scalar(text("select count(*) from studies")) == 1

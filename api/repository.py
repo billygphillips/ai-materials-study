@@ -37,6 +37,10 @@ class DuplicateParticipantError(RepositoryError):
     """This participant id already has a session in this study."""
 
 
+class LegacySessionError(RepositoryError):
+    """The stored session was frozen by an older version and cannot be converted."""
+
+
 class StaleRevisionSaveError(RepositoryError):
     """The stored session changed since it was loaded (or was never stored)."""
 
@@ -74,11 +78,18 @@ def create_study(db: Session, config: StudyConfig, *, root: str | Path, now: dat
     (`engine.validate.validate_study`); this function does not.
     """
     digest = config_hash(config)
-    existing = _find_study(db, config.study_id, digest)
-    if existing is not None:
-        return existing
     root = Path(root)
     materials = config.materials
+    existing = _find_study(db, config.study_id, digest)
+    if existing is not None:
+        # The config hash does not cover the material files, so a changed file (for example
+        # the migrated aid library) leaves the row's file hashes stale: refresh them.
+        existing.problems_sha256 = _sha256_file(root / materials.problems)
+        existing.aid_library_sha256 = _sha256_file(root / materials.aid_library)
+        existing.worked_examples_sha256 = (
+            _sha256_file(root / materials.worked_examples) if materials.worked_examples else None
+        )
+        return existing
     study = Study(
         study_id=config.study_id,
         config_hash=digest,
@@ -219,8 +230,36 @@ def load_session_by_token(db: Session, token: str) -> StudySession | None:
 
 
 def session_state(row: StudySession) -> SessionState:
-    """Rebuild the engine's frozen state from the stored JSON."""
-    return SessionState.model_validate(row.state)
+    """Rebuild the engine's frozen state from the stored JSON.
+
+    Sessions frozen before the aid `source` field existed are converted here (only here: aid
+    library files stay strict). Raises `LegacySessionError` if one cannot be converted.
+    """
+    return SessionState.model_validate(_convert_legacy_state(row.state))
+
+
+def _convert_legacy_state(stored: dict) -> dict:
+    """Old frozen aids had `author_type` and a run id in `source`; map them to the new fields.
+
+    `author_type` ai or human becomes `source`; the old `source` becomes `source_run`. An
+    aid with `mixed` or no author type has no honest new value, so the session is refused.
+    """
+    aids = stored.get("aids") or []
+    if not any("author_type" in a for a in aids):
+        return stored
+    converted = []
+    for aid in aids:
+        if "author_type" not in aid:
+            converted.append(aid)
+            continue
+        kind = aid.get("author_type")
+        if kind not in ("ai", "human"):
+            raise LegacySessionError("session created by an older version")
+        new = {k: v for k, v in aid.items() if k != "author_type"}
+        new["source_run"] = aid.get("source")
+        new["source"] = kind
+        converted.append(new)
+    return {**stored, "aids": converted}
 
 
 def save_advanced_session(

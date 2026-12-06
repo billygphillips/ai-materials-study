@@ -253,6 +253,17 @@ def start_session(
     return StartResponse(token=token, revision=state.revision, state=public_state(state))
 
 
+def _load_state(row: StudySession) -> SessionState:
+    """The stored state, or a 409 for a session an older version froze and cannot be read."""
+    try:
+        return repo.session_state(row)
+    except repo.LegacySessionError:
+        raise HTTPException(
+            status_code=409,
+            detail="this session was created by an older version; please start a new session",
+        ) from None
+
+
 @router.get(
     "/session",
     response_model=SessionResponse,
@@ -262,7 +273,7 @@ def start_session(
 )
 def get_session(row: SessionRow, response: Response) -> SessionResponse:
     response.headers["Cache-Control"] = "no-store"
-    state = repo.session_state(row)
+    state = _load_state(row)
     return SessionResponse(revision=state.revision, state=public_state(state))
 
 
@@ -280,7 +291,7 @@ def advance_session(
     body: AdvanceRequest, row: SessionRow, response: Response, db: DbSession
 ) -> SessionResponse:
     response.headers["Cache-Control"] = "no-store"
-    old = repo.session_state(row)
+    old = _load_state(row)
     new = _advance_or_http_error(old, body)
     if new is not old:  # a retried submit returns the old state unchanged: nothing to save
         try:
@@ -289,7 +300,7 @@ def advance_session(
         except repo.StaleRevisionSaveError:
             # Someone saved between our load and our save (a double click, two tabs).
             db.rollback()
-            fresh = repo.session_state(_reload(db, row.id))
+            fresh = _load_state(_reload(db, row.id))
             if _advance_or_http_error(fresh, body) is not fresh:
                 raise HTTPException(
                     status_code=409, detail="the session changed; reload and try again"

@@ -22,11 +22,9 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # server_default fills rows that already exist ("none": no aid recorded).
-    op.add_column(
-        "responses",
-        sa.Column("aid_source", sa.String(length=20), nullable=False, server_default="none"),
-    )
+    # Nullable on purpose: rows written before this migration keep NULL, meaning "recorded
+    # before aid sources existed". No default, so the code must always set a real value.
+    op.add_column("responses", sa.Column("aid_source", sa.String(length=20), nullable=True))
 
 
 def downgrade() -> None:
