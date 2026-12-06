@@ -11,6 +11,7 @@ puzzle (`engine/validate.py` checks both).
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -51,10 +52,12 @@ class WorkedExample(FrozenModel):
     @model_validator(mode="after")
     def _solution_states_the_right_answer(self) -> WorkedExample:
         last = self.solution.strip().splitlines()[-1].strip()
-        if not last.startswith(f"Answer: {self.puzzle.answer}"):
+        # The option id must be the whole word after "Answer: " ("Answer: AB" is not "A").
+        if not re.match(rf"Answer: {re.escape(self.puzzle.answer)}(?!\w)", last):
             raise ValueError(
-                f"the solution's last line must start with 'Answer: {self.puzzle.answer}' "
-                f"(the puzzle's correct option), got '{last}'"
+                f"the solution's last line must be 'Answer: {self.puzzle.answer}' (the puzzle's "
+                f"correct option) followed by a space, punctuation or the end of the line, "
+                f"got '{last}'"
             )
         return self
 

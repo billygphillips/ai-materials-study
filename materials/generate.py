@@ -471,7 +471,8 @@ def generate_example_puzzles(seed: int = EXAMPLE_SEED) -> list[Puzzle]:
 
     The ids and the seed differ from `generate_puzzles`, and a puzzle whose prompt is one of
     the study puzzles (seed 1, the demo file) is drawn again, so an example is never a scored
-    or practice item. The worked solutions are written by hand (materials/worked_examples.yaml).
+    or practice item. They are flagged neither practice nor attention (they are not items at
+    all). The worked solutions are written by hand (materials/worked_examples.yaml).
     """
     taken = {p.item.prompt for p in generate_puzzles(1)}
     puzzles: list[Puzzle] = []
@@ -479,7 +480,7 @@ def generate_example_puzzles(seed: int = EXAMPLE_SEED) -> list[Puzzle]:
         item_id = f"{_PREFIX[task_type]}-ex"
         for attempt in range(50):
             rng = random.Random(f"{seed}/{item_id}/{attempt}")
-            meta = {"item_id": item_id, "seed": seed, "is_practice": True}
+            meta = {"item_id": item_id, "seed": seed, "is_practice": False}
             counts: Counter[str] = Counter()
             if task_type == "truth_chain":
                 puzzle = _make_truth_chain(rng, 4, rng.random() < 0.5, counts, **meta)

@@ -90,6 +90,12 @@ def validate_loaded_study(
             )
             if examples is not None:
                 errors += _check_examples(config, examples, items, config.materials.worked_examples)
+    elif config.materials.worked_examples is not None:
+        warnings = (
+            *warnings,
+            f"{source}: materials.worked_examples is set but flow.worked_example is false, "
+            "so the file is ignored",
+        )
     errors += _launch_guard(config, items, aids, examples)
     return ValidationReport(config.study_id, config_hash(config), tuple(errors), warnings)
 
