@@ -274,6 +274,7 @@ def _insert_new_responses(
                 block_index=r.block_index,
                 task_type=r.task_type,
                 aided=r.aided,
+                aid_source=r.aid_source,
                 chosen_option=r.chosen_option,
                 correct=r.correct,
                 value=r.value,

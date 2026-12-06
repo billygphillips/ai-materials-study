@@ -22,6 +22,13 @@ All notable changes to this project are documented here. The format follows
   `STUDY_CONFIGS` at startup and refuses to start if one is invalid.
 
 ### Changed
+- Aid library entries have a required `source` (`ai`, `human`, `generic` or `none`) and the
+  old run identifier field `source` is now `source_run` (optional). `author_type` is removed
+  (`mixed` is gone). A library in the old format is refused with a message saying what to
+  change. Every response stores `aid_source` (`none` when no aid was shown; new column in
+  migration `0004`), and provenance lists the sources of the aids used. Participants never see
+  the source. Both demo libraries are migrated (`ai`), so their aid library SHA-256 values
+  changed (the config hashes did not, because the config file is unchanged).
 - The aid library folder is `aids/` (it was `strategies/`), and `materials.aid_library` is
   required in every study config.
 - The attention item's response no longer carries a task type (it is `null`: the item belongs

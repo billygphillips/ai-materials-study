@@ -17,10 +17,13 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, model_validator
 
 from engine.base import FrozenModel
 from engine.materials import MaterialsError
+
+AidSource = Literal["ai", "human", "generic", "none"]
+SOURCES = ("ai", "human", "generic", "none")
 
 
 class Aid(FrozenModel):
@@ -29,8 +32,16 @@ class Aid(FrozenModel):
     task_type: str = Field(
         min_length=1, description="Task type the aid is written for, for example truth_chain."
     )
-    source: str = Field(
-        min_length=1, description="Where the aid came from, for example demo_run_001."
+    source: AidSource = Field(
+        description="Who or what wrote the aid: ai, human, generic (not specific to a task, "
+        "for example 'check each step') or none (an explicit empty aid). Recorded on every "
+        "response so a study can compare aids by origin. Hidden from participants."
+    )
+    source_run: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Identifier of the search run that produced the aid, for example "
+        "demo_run_001 (this was called `source` before the aid source field existed).",
     )
     generation: int | None = Field(
         default=None,
@@ -41,9 +52,6 @@ class Aid(FrozenModel):
         default=None,
         description="Score the aid earned in its source run, if it has one (invented for demos).",
     )
-    author_type: Literal["ai", "human", "mixed"] | None = Field(
-        default=None, description="Who wrote the aid: ai, human or mixed; null if not recorded."
-    )
     is_fake: bool = Field(description="True for invented demo content. Live mode refuses it.")
     item_id: str | None = Field(
         default=None,
@@ -51,6 +59,25 @@ class Aid(FrozenModel):
         description="For an item-specific aid (such as a hint): the item it belongs to. "
         "Empty for a general aid (such as a strategy).",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _refuse_old_format(cls, data: object) -> object:
+        """Say exactly what to change in a library written before the `source` field."""
+        if not isinstance(data, dict):
+            return data
+        if "author_type" in data:
+            raise ValueError(
+                "old aid format: `author_type` was removed. Delete it and set `source` to "
+                "ai, human, generic or none (`mixed` no longer exists)"
+            )
+        if "source" in data and data["source"] not in SOURCES:
+            raise ValueError(
+                f"old aid format: `source` is now the aid's origin (one of ai, human, generic, "
+                f"none), not a run identifier. Rename the field `source` ({data['source']!r}) "
+                "to `source_run` and add a new `source`"
+            )
+        return data
 
 
 def load_aids(path: str | Path) -> tuple[Aid, ...]:

@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; in review), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
+**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; done, PR #52 merged), #57 (aid source field; PR open), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -16,7 +16,11 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ## Last session
 - Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5)
 - Done: docs-site plan (PR #56, merged); with Billy, the internal-tool look and page structure (round 1b mockups, two agent reviews applied); positioning as a template for testing people or language models; decisions and plan in PR #73 (branch `docs/positioning-and-pages`); issues #57 to #72.
-- Open: PR #52 (C2) in review; PR #73 in review.
+- Open: nothing from this session (PR #52, #73 and #74 are merged).
+
+### Earlier session (C3, aid source)
+- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#57)
+- Done (branch `feat/aid-source`): `Aid.source` (ai, human, generic, none; required), `source_run`, `author_type` removed with a clear refusal of old libraries; both libraries migrated; `Response.aid_source` (none when no aid shown; under `before_block` items count as aided by the block's aid) stored in `responses.aid_source` (migration `0004`); provenance has `aid_sources`; `public_state` never shows the source. Config schema unchanged.
 
 ### Earlier session (C2)
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C2, #48)

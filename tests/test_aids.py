@@ -21,7 +21,8 @@ def _good(**changes: object) -> dict:
         "aid_id": "x-1",
         "text": "Do the thing.",
         "task_type": "truth_chain",
-        "source": "demo_run_001",
+        "source": "ai",
+        "source_run": "demo_run_001",
         "generation": 1,
         "score": 0.5,
         "is_fake": True,
@@ -166,19 +167,43 @@ def test_every_anagram_has_a_near_miss_option() -> None:
 
 def test_aids_without_generation_or_score_load(tmp_path: Path) -> None:
     line = _good()
-    del line["generation"], line["score"]
+    del line["generation"], line["score"], line["source_run"]
     (aid,) = load_aids(_write(tmp_path, [json.dumps(line)]))
-    assert aid.generation is None and aid.score is None and aid.author_type is None
+    assert aid.generation is None and aid.score is None and aid.source_run is None
 
 
-def test_author_type_is_validated(tmp_path: Path) -> None:
-    for kind in ("ai", "human", "mixed"):
-        (aid,) = load_aids(_write(tmp_path, [json.dumps(_good(author_type=kind))]))
-        assert aid.author_type == kind
-    with pytest.raises(MaterialsError, match="author_type"):
-        load_aids(_write(tmp_path, [json.dumps(_good(author_type="robot"))]))
+@pytest.mark.parametrize("source", ["ai", "human", "generic", "none"])
+def test_each_source_value_loads(tmp_path: Path, source: str) -> None:
+    (aid,) = load_aids(_write(tmp_path, [json.dumps(_good(source=source))]))
+    assert aid.source == source
 
 
-def test_demo_aids_are_marked_as_ai_written() -> None:
+def test_unknown_source_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(MaterialsError, match="source"):
+        load_aids(_write(tmp_path, [json.dumps(_good(source="mixed"))]))
+
+
+def test_source_is_required(tmp_path: Path) -> None:
+    line = _good()
+    del line["source"]
+    with pytest.raises(MaterialsError, match="source"):
+        load_aids(_write(tmp_path, [json.dumps(line)]))
+
+
+def test_old_library_with_author_type_is_refused_with_a_clear_message(tmp_path: Path) -> None:
+    with pytest.raises(MaterialsError, match=r"line 1.*author_type.*removed.*set `source`"):
+        load_aids(_write(tmp_path, [json.dumps(_good(author_type="ai"))]))
+
+
+def test_old_run_id_source_is_refused_with_a_clear_message(tmp_path: Path) -> None:
+    old = _good(source="demo_run_001")
+    del old["source_run"]
+    with pytest.raises(MaterialsError, match=r"line 1.*Rename.*`source_run`"):
+        load_aids(_write(tmp_path, [json.dumps(old)]))
+
+
+def test_demo_aids_are_marked_as_ai_written_and_keep_their_run() -> None:
     for path in (STRATEGIES, HINTS):
-        assert {a.author_type for a in load_aids(path)} == {"ai"}
+        aids = load_aids(path)
+        assert {a.source for a in aids} == {"ai"}
+        assert all(a.source_run for a in aids)
