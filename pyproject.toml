@@ -3,10 +3,18 @@ name = "ai-materials-study"
 version = "0.1.0"
 description = "Config-driven platform for running and simulating online studies."
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.165.2",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.55.0",
+]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest",
     "ruff",
 ]
