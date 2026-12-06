@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; not started. Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 in review (PR open). Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -12,10 +12,10 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
-- Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5) with Billy
-- Done: PR #17 merged (demo and live modes). Private design doc v0.6 (task types, researcher workspace with guided tour, `practice` phase, mode rules across sections 7, 8, 12, 13, "Self-hosting for a real study" in the README plan). Billy's style draft ported to git-ignored `private/STYLE.md`; mockups will live in git-ignored `private/mockups/`. Phase B issues #18 to #24 and #28, and phase C mode issues #25, #26 created. Phase A explainer being rewritten for a total beginner.
-- Branches open: `docs/phase-b-plan`
-- Pull requests open: this one
+- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
+- Done: PR #27 merged (phase B planned: #18 to #24 and #28; style guide moved private; guided tour adopted). Implemented #18 (B1) on `feat/engine-config`: `engine/config.py` (Pydantic models for the whole section 6 config, `load_config` / `validate_config` returning `(config, warnings)`, `config_hash`, `config_json_schema`), `tests/test_config.py`, PyYAML added. Learning note added to private notes.
+- Branches open: `feat/engine-config`
+- Pull requests open: B1 (#18), awaiting Reviewer
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -51,8 +51,8 @@ Start of phase C, before any React screens:
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Merge this pull request after review.
-2. Engineer starts #18 (B1); then #19, #20, #21, #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #18 pull request; Architect merges after APPROVE and green CI.
+2. Engineer starts #19 (B2); then #20, #21, #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
 3. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
@@ -75,4 +75,4 @@ Start of phase C, before any React screens:
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 0 / 8 | no | Planned: #18 to #24 and #28 |
+| B | 0 / 8 | no | #18 in review; #19 to #24 and #28 planned |
