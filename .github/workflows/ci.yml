@@ -17,6 +17,7 @@ jobs:
       # uv reads Python 3.12 from .python-version during `uv sync`.
       - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.10.7"
           enable-cache: true
       - run: uv sync --locked
       - run: uv run ruff check .
