@@ -15,7 +15,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5)
-- Done (branch `docs/docs-site-plan`): planned the switch from a landing page to a docs site with Billy; decisions recorded in `docs/architecture.md` (docs site, who writes the docs, aid source field); the plan below; issues created for the docs track, the start page and the aid source field. The private design doc and style guide are updated to match.
+- Done (branch `docs/docs-site-plan`): planned the switch from a landing page to a docs site with Billy; decisions recorded in `docs/architecture.md` (docs site, who writes the docs, aid source field); the plan below; issues #57 to #64 created for the aid source field, the start page and the docs track; explainer scope clarified in the workflow docs (layman level, includes experiment design). The private design doc and style guide are updated to match.
 - Open: PR #52 (C2) in review; this planning pull request.
 
 ### Earlier session
@@ -68,18 +68,18 @@ Practice feedback appears in the public state of the step after the practice ite
 Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a `TODO(Billy): text` note telling participants not to type personal information in the scratch pad (it may be recorded: `flow.scratch_pad.record`).
 
 ## Docs track and start page (planned 2026-12-06)
-Issue keys below; GitHub numbers are added once the issues exist.
+Issues #57 to #64.
 
 | Key | Phase | What | Writer |
 |---|---|---|---|
-| SRC | C | Aid `source` field (ai, human, generic, none); run id renamed `source_run` | Engineer |
-| START | C | Minimal app start page (after the mockup variant is chosen) | Engineer; text `TODO(Billy)` |
-| DOC1 | C | Docusaurus scaffold, theme, navbar, full sidebar of stubs, `docs` CI job, GitHub Pages deploy, README links | Engineer |
-| DOC2 | C | Config reference generated from the config models, checked in CI | Engineer |
-| DOC3 | C | Setting up a study from a config file; Designs and counterbalancing | Agent draft |
-| DOC4 | D | Embedding in oTree, Qualtrics or another page (after embeddable mode) | Agent draft |
-| DOC5 | D | Testing the analysis on simulated data (after simulate and power) | Agent draft |
-| DOC6 | F | Self-hosting your own copy; Quick start by role; Limitations | Agent draft |
+| SRC (#57) | C | Aid `source` field (ai, human, generic, none); run id renamed `source_run` | Engineer |
+| START (#58) | C | Minimal app start page (after the mockup variant is chosen) | Engineer; text `TODO(Billy)` |
+| DOC1 (#59) | C | Docusaurus scaffold, theme, navbar, full sidebar of stubs, `docs` CI job, GitHub Pages deploy, README links | Engineer |
+| DOC2 (#60) | C | Config reference generated from the config models, checked in CI | Engineer |
+| DOC3 (#61) | C | Setting up a study from a config file; Designs and counterbalancing | Agent draft |
+| DOC4 (#62) | D | Embedding in oTree, Qualtrics or another page (after embeddable mode) | Agent draft |
+| DOC5 (#63) | D | Testing the analysis on simulated data (after simulate and power) | Agent draft |
+| DOC6 (#64) | F | Self-hosting your own copy; Quick start by role; Limitations | Agent draft |
 | (Billy) | any | Overview; The demo study | Billy |
 
 Main track, phase G: README points to the docs site and the demo; data governance page and generated data dictionary published on the site; version badge `v0.1.0`.

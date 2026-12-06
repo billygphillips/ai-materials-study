@@ -92,7 +92,7 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Why:** each is required to run or test the approved stack (FastAPI, SQLAlchemy, Postgres).
 
 ### 2026-12-06: Learning material is private
-- **Decision:** no explain-back per pull request. At the end of each phase the Architect writes an explainer in git-ignored `private/explainers/`; per-module notes live in git-ignored `private/LEARNING_NOTES.md`.
+- **Decision:** no explain-back per pull request. At the end of each phase the Architect writes a detailed explainer in git-ignored `private/explainers/` for a total layman, covering architecture decisions, code, experiment design and technology choices; per-module notes live in git-ignored `private/LEARNING_NOTES.md` (one per engine, API and analysis issue).
 - **Why:** Billy wants learning material kept private; one explainer per phase is easier to read than scattered questions.
 - **Alternatives:** explain-back questions per pull request committed to `docs/` (the previous plan).
 
