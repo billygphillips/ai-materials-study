@@ -27,7 +27,8 @@ Design choices, in short:
 Comprehension check failure (documented decision): a failed attempt is recorded and the
 participant tries again until `max_attempts` is used up. If `must_pass` is true the session
 then ends with status `screened_out` and `advance` refuses further steps. If `must_pass` is
-false, a failed attempt is recorded but the participant continues.
+false, a failed attempt is recorded but the participant continues. The server scores the
+attempt from the questions in the config; the client sends only chosen option ids.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 
 from engine.aids import Aid, parse_aids
 from engine.base import FrozenModel
-from engine.config import ScratchPad, StudyConfig, config_hash
+from engine.config import ComprehensionCheck, ScratchPad, StudyConfig, config_hash
 from engine.design import Cell, build_cells
 from engine.materials import Item, parse_items
 from engine.scoring import PracticeFeedback, ScoringError, practice_feedback, score
@@ -119,6 +120,23 @@ class Step(FrozenModel):
     is_attention: bool = Field(default=False, description="True for the attention item.")
 
 
+class ComprehensionAnswer(FrozenModel):
+    """One chosen option in a comprehension attempt."""
+
+    question_id: str = Field(description="Comprehension question answered.")
+    option_id: str = Field(description="Option the participant chose.")
+
+
+class ComprehensionAttempt(FrozenModel):
+    """One comprehension attempt. Not a scored puzzle item."""
+
+    attempt: int = Field(ge=1, description="Attempt number, starting at 1.")
+    answers: tuple[ComprehensionAnswer, ...] = Field(description="Chosen option per question.")
+    wrong_question_ids: tuple[str, ...] = Field(
+        description="Questions answered wrongly; empty if the attempt passed."
+    )
+
+
 class Response(FrozenModel):
     """What the participant submitted for one step."""
 
@@ -136,6 +154,9 @@ class Response(FrozenModel):
     value: str | None = Field(
         default=None,
         description="Text answer (recall, final), or consent / comprehension outcome.",
+    )
+    comprehension: ComprehensionAttempt | None = Field(
+        default=None, description="Details of a comprehension attempt (comprehension steps only)."
     )
     response_ms: int | None = Field(
         default=None,
@@ -361,8 +382,9 @@ class _AnswerPayload(_Payload):
 
 
 class _ComprehensionPayload(_Payload):
-    # TODO(#37): score comprehension on the server; remove the client-sent "passed" flag.
-    passed: bool
+    # Only the chosen option per question. There is deliberately no "passed" field: the
+    # server scores the answers (and extra="forbid" rejects a client-sent "passed").
+    answers: dict[str, str]
 
 
 class _TextPayload(_Payload):
@@ -471,9 +493,12 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
     elif step.kind == "comprehension":
         check = state.config.flow.comprehension_check
         assert check is not None  # the step only exists when the check is configured
-        # TODO(#37): score comprehension on the server; remove the client-sent "passed" flag.
-        response = response.model_copy(update={"value": "passed" if parsed.passed else "failed"})
-        if not parsed.passed:
+        attempt = _score_comprehension(check, parsed.answers, state.comprehension_attempts + 1)
+        passed = not attempt.wrong_question_ids
+        response = response.model_copy(
+            update={"value": "passed" if passed else "failed", "comprehension": attempt}
+        )
+        if not passed:
             attempts += 1
             if check.must_pass:
                 stay = True
@@ -499,6 +524,28 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
             update["status"] = "complete"
             update["ended_at"] = now
     return state.model_copy(update=update)
+
+
+def _score_comprehension(
+    check: ComprehensionCheck, answers: dict[str, str], attempt_number: int
+) -> ComprehensionAttempt:
+    """Score one attempt against the config's answer keys. Malformed answers raise
+    `PayloadError` and do not use up an attempt."""
+    questions = {q.id: q for q in check.questions}
+    if set(answers) != set(questions):
+        raise PayloadError("answer every comprehension question exactly once")
+    chosen: list[ComprehensionAnswer] = []
+    wrong: list[str] = []
+    for question in check.questions:  # config order, not the client's
+        option = answers[question.id]
+        if option not in {o.id for o in question.options}:
+            raise PayloadError(f"option '{option}' is not an option of question '{question.id}'")
+        chosen.append(ComprehensionAnswer(question_id=question.id, option_id=option))
+        if option != question.answer:
+            wrong.append(question.id)
+    return ComprehensionAttempt(
+        attempt=attempt_number, answers=tuple(chosen), wrong_question_ids=tuple(wrong)
+    )
 
 
 def _answer(
@@ -565,6 +612,14 @@ class PublicProgress(FrozenModel):
     total: int
 
 
+class PublicComprehensionQuestion(FrozenModel):
+    """A comprehension question as the participant sees it: no answer field."""
+
+    id: str
+    prompt: str
+    options: tuple[PublicOption, ...]
+
+
 class PublicScratchPad(FrozenModel):
     enabled: bool
     record: bool = Field(description="True if what is typed is stored.")
@@ -585,6 +640,11 @@ class PublicState(FrozenModel):
     progress: PublicProgress | None = None
     practice_feedback: PublicPracticeFeedback | None = None
     comprehension_attempts_left: int | None = None
+    comprehension_questions: tuple[PublicComprehensionQuestion, ...] | None = None
+    comprehension_wrong_question_ids: tuple[str, ...] | None = Field(
+        default=None,
+        description="After a failed attempt: which questions were wrong (never the right answers).",
+    )
 
 
 def _progress(state: SessionState) -> PublicProgress | None:
@@ -647,4 +707,15 @@ def public_state(state: SessionState) -> PublicState:
     check = config.flow.comprehension_check
     if step.kind == "comprehension" and kind == "comprehension" and check is not None:
         fields["comprehension_attempts_left"] = check.max_attempts - state.comprehension_attempts
+        fields["comprehension_questions"] = tuple(
+            PublicComprehensionQuestion(
+                id=q.id,
+                prompt=q.prompt,
+                options=tuple(PublicOption(id=o.id, text=o.text) for o in q.options),
+            )
+            for q in check.questions
+        )
+        last = state.responses[-1] if state.responses else None
+        if last is not None and last.comprehension is not None:  # a failed attempt just made
+            fields["comprehension_wrong_question_ids"] = last.comprehension.wrong_question_ids
     return PublicState(**fields)

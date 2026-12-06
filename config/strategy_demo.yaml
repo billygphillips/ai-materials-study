@@ -29,7 +29,24 @@ materials:
 
 flow:
   consent: true
-  comprehension_check: {must_pass: true, max_attempts: 3}
+  comprehension_check:
+    must_pass: true
+    max_attempts: 3
+    questions:
+      - id: q1
+        prompt: "TODO(Billy): comprehension question 1"
+        options:
+          - {id: A, text: "TODO(Billy): option A"}
+          - {id: B, text: "TODO(Billy): option B"}
+          - {id: C, text: "TODO(Billy): option C"}
+        answer: B
+      - id: q2
+        prompt: "TODO(Billy): comprehension question 2"
+        options:
+          - {id: A, text: "TODO(Billy): option A"}
+          - {id: B, text: "TODO(Billy): option B"}
+          - {id: C, text: "TODO(Billy): option C"}
+        answer: A
   worked_example: false  # worked examples are planned (see PROGRESS.md); set true once they exist
   scratch_pad: {enabled: true, record: true}  # record: store what participants type
   recall_question_per_block: true

@@ -126,11 +126,50 @@ class Materials(FrozenModel):
 # ---------------------------------------------------------------- flow, checks, caps
 
 
+class ComprehensionOption(FrozenModel):
+    id: str = Field(min_length=1, description="Option id, for example A.")
+    text: str = Field(description="Option text shown to the participant.")
+
+
+class ComprehensionQuestion(FrozenModel):
+    id: str = Field(min_length=1, description="Question id, unique within the check.")
+    prompt: str = Field(description="Question text shown to the participant.")
+    options: tuple[ComprehensionOption, ...] = Field(
+        min_length=2, description="Answer options (ids unique within the question)."
+    )
+    answer: str = Field(
+        description="Id of the correct option. An answer key: never sent to the browser."
+    )
+
+    @model_validator(mode="after")
+    def _answer_is_an_option(self) -> ComprehensionQuestion:
+        ids = [option.id for option in self.options]
+        if len(set(ids)) != len(ids):
+            raise ValueError(f"question {self.id!r}: option ids must be unique")
+        if self.answer not in ids:
+            raise ValueError(f"question {self.id!r}: answer {self.answer!r} is not one of {ids}")
+        return self
+
+
 class ComprehensionCheck(FrozenModel):
     must_pass: bool = Field(description="Participants must pass before the study continues.")
     max_attempts: int = Field(
         ge=1, description="Attempts allowed before the participant is stopped."
     )
+    questions: tuple[ComprehensionQuestion, ...] = Field(
+        min_length=1,
+        description="The questions. The server scores the answers; a pass needs all correct.",
+    )
+
+    @field_validator("questions")
+    @classmethod
+    def _question_ids_unique(
+        cls, value: tuple[ComprehensionQuestion, ...]
+    ) -> tuple[ComprehensionQuestion, ...]:
+        ids = [q.id for q in value]
+        if len(set(ids)) != len(ids):
+            raise ValueError("question ids must be unique")
+        return value
 
 
 class ScratchPad(FrozenModel):
