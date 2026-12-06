@@ -197,7 +197,8 @@ def test_answer_line_must_match_the_option_id_exactly(bad: str) -> None:
 
 def test_answer_line_accepts_the_id_alone_or_followed_by_text() -> None:
     text = EXAMPLES.read_text(encoding="utf-8")
-    parse_worked_examples(text.replace("Answer: B (No, Gus lies.)", "Answer: B"), "x.yaml")
+    for good in ("Answer: B", "Answer: B.", "Answer: B (No, Gus lies.)"):
+        parse_worked_examples(text.replace("Answer: B (No, Gus lies.)", good), "x.yaml")
 
 
 def test_solutions_name_no_strategy() -> None:

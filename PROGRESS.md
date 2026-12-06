@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Issues: #18 to #24, #28, #33, #37, #38 and #41. Merged: #18 (PR #29), #19 (PR #30), #20 (PR #31), #21 (PR #32), #22 (PR #34), #28 (PR #35), #23 (PR #36), #37 (PR #39), #38 (PR #40), #41 (PR #42), #24 (PR #43), #33 (PR #44). #45 (B12, worked-example clean-ups) in review. Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Issues: #18 to #24, #28, #33, #37, #38, #41 and #45. Merged: #18 (PR #29), #19 (PR #30), #20 (PR #31), #21 (PR #32), #22 (PR #34), #28 (PR #35), #23 (PR #36), #37 (PR #39), #38 (PR #40), #41 (PR #42), #24 (PR #43), #33 (PR #44). #45 (B12, worked-example clean-ups) in review. Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -12,11 +12,11 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
-- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done (B8, #33, branch `feat/worked-examples`): `materials/worked_examples.yaml` has one invented worked example per task type (puzzle from `generate_example_puzzles()`, seed 9001, ids `tc-ex`, `sw-ex`, `od-ex`; hand-written solution ending in `Answer: <option>`), validated by the frozen `WorkedExample` model in `engine/examples.py`. Config: `materials.worked_examples` (optional path; required when `flow.worked_example` is true). `cli validate` checks one example per design task type, no id or puzzle shared with the items, and the launch guard covers fake examples. State machine: the `example` step comes after the aid step and before the items, aided blocks only; its public state (`worked_example`: prompt, options, solution, `correct_option`) shows the answer on purpose; never scored, never in quality flags. The aided blocks' examples are frozen in the state (`worked_examples`, `worked_examples_sha256`) and the hash is in provenance. `strategy_demo.yaml` sets `worked_example: true`; hints_demo is unchanged apart from the new field default. The pinned-session test now lists the example step. PR #43 (#24, B7) is merged.
+- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (B12, #45, after B8, #33)
+- Done earlier this day (B8, #33, branch `feat/worked-examples`): `materials/worked_examples.yaml` has one invented worked example per task type (puzzle from `generate_example_puzzles()`, seed 9001, ids `tc-ex`, `sw-ex`, `od-ex`; hand-written solution ending in `Answer: <option>`), validated by the frozen `WorkedExample` model in `engine/examples.py`. Config: `materials.worked_examples` (optional path; required when `flow.worked_example` is true). `cli validate` checks one example per design task type, no id or puzzle shared with the items, and the launch guard covers fake examples. State machine: the `example` step comes after the aid step and before the items, aided blocks only; its public state (`worked_example`: prompt, options, solution, `correct_option`) shows the answer on purpose; never scored, never in quality flags. The aided blocks' examples are frozen in the state (`worked_examples`, `worked_examples_sha256`) and the hash is in provenance. `strategy_demo.yaml` sets `worked_example: true`; hints_demo is unchanged apart from the new field default. The pinned-session test now lists the example step. PR #43 (#24, B7) is merged.
 - B12 (#45, branch `chore/example-cleanups`): removed the "Strategy:" line from each worked solution (method-neutral); the `Answer:` line check is an exact match (`Answer: AB` is not `A`); example puzzles are no longer flagged `is_practice`; `cli validate` warns when `materials.worked_examples` is set but `flow.worked_example` is false. PR #44 (#33, B8) merged.
 - Branches open: `chore/example-cleanups`
-- Pull requests open: B12 (#45), awaiting Reviewer.
+- Pull requests open: PR #46 (B12, closes #45), awaiting re-review after requested PROGRESS fixes.
 - Notes for the API (phase C): `make_state` takes `demo_chosen` and the API must pass `Assignment.demo_chosen` from `assign` (it is stored in the state and provenance). The Reviewer's note: `make_state` accepts `demo_chosen=True` in live mode; the API should refuse it (defence in depth). The API needs a request body size limit (the engine parses the whole `events` list before capping it). Pass `GIT_COMMIT` / `RENDER_GIT_COMMIT` to `provenance(state, git_commit)`; the client sends `events` (`[{kind, at}]` with timezone, ISO strings accepted) with practice and item submits and `honeypot` (a hidden field) with item submits. The honeypot and events are not in the retry-hash exemption: a retry must repeat them exactly. The `example` step is submitted with an empty payload `{}` like `aid`; the UI for it is phase C.
 - Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow. Quality thresholds are unvalidated guesses: revisit after a pilot.
 
@@ -37,6 +37,7 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 | #37 | B9: Server-side comprehension check, questions in config (merged, PR #39) | B6 |
 | #38 | B10: Generic aids: configurable `aid_display`, one `aid_text` + `aid_label`, optional `generation` / `score`, `author_type` (merged, PR #40) | B9 |
 | #41 | B11: Comprehension feedback: `show_wrong_questions` switch (default hidden); demo configs with 4 options and 2 attempts (merged, PR #42) | B9, B10 |
+| #45 | B12: Worked-example clean-ups (method-neutral solutions, exact answer check; in review) | #33 |
 
 **Live-mode safeguards are tested in:** #18 (explain mode forced off), #21 (fake materials refused), #22 (condition choice refused), #24 (strict bot-flag profile).
 
