@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; in review), #48, #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
+**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; in review), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -17,6 +17,13 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5)
 - Done: docs-site plan (PR #56, merged); with Billy, the internal-tool look and page structure (round 1b mockups, two agent reviews applied); positioning as a template for testing people or language models; decisions and plan in PR #73 (branch `docs/positioning-and-pages`); issues #57 to #72.
 - Open: PR #52 (C2) in review; PR #73 in review.
+
+### Earlier session (C2)
+- Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C2, #48)
+- Done (branch `feat/participant-api`): `api/routes_participant.py` (start, resume, advance), `api/studies.py` (loads `STUDY_CONFIGS` at startup, refuses to start on invalid configs), `api/ratelimit.py` (in-memory sliding window, per process), `api/middleware.py` (body size limit, 413), migration `0003` (`sessions.git_commit`), settings `STUDY_CONFIGS`, `STUDY_ROOT`, `MAX_BODY_BYTES`, Dockerfile now copies `engine`, `config`, `materials`, `aids`; docker-compose and render.yaml set `STUDY_CONFIGS`; tests in `tests/test_api_participant.py`; learning note C2 in `private/LEARNING_NOTES.md`; decision in `docs/architecture.md`. Checked in Docker on Postgres (start, resume, advance, 401). PR #51 (C1, #47) is merged.
+- Branches open: `feat/participant-api`
+- Pull requests open: the C2 pull request (closes #48).
+- Notes for #25 / #26 / later: handlers commit explicitly (the `get_db` dependency only rolls back on error and closes). `study_key` is accepted and validated but not stored (no column yet). The config's `participants.allowlist` is not enforced yet. The start rate limit uses the client address from uvicorn (`--proxy-headers`, `FORWARDED_ALLOW_IPS`: `*` on Render, default 127.0.0.1 elsewhere); after the first deploy run the spoofed `X-Forwarded-For` check in `docs/deploy.md` (if the limit is bypassed, open the follow-up issue). Starts re-read the material files inside the counter transaction (see the phase C note below). `GET /api/session` and the others are not rate limited. Explain-mode data and demo-only UI are #25.
 
 ### Earlier session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C1, #47)
@@ -95,7 +102,7 @@ Main track, phase G: the README links to both the documentation and the demo app
 Billy: after DOC1's pull request has run the `docs` check once, add `docs` to the required checks of the "protect main" ruleset. GitHub Pages is enabled (source: GitHub Actions).
 
 ## Next steps (in order)
-1. PR #52 (C2, participant API): Reviewer re-review; Architect merges after APPROVE and green CI.
+1. PR #52 (C2, participant API; review fixes in 8975fe8, `main` merged in): Reviewer re-review; Architect merges after APPROVE and green CI.
 2. Round 2 mockups (participant puzzle page, explain mode), reviewed by two agents, then Billy's approval.
 3. App track: #57, #67, #68, #25, #53, #54, #55; React work once the mockups are approved (#58 among it).
 4. Docs track, only alongside the app track: #59, #60, #61, #65, #66; later #62, #63, #64, #71 as their features land.
@@ -135,4 +142,4 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
 | B | 13 / 13 | no | Complete 2026-12-06 (checkpoint met, PR #32; last issue #45, PR #46) |
-| C | 1 / 5 so far (#49, PR #50) | no | In progress: #47 in review; #48, #25, #26 to do |
+| C | 2 / 5 so far (#49, PR #50; #47, PR #51) | no | In progress: #48 in review; #25, #26 to do |

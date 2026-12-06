@@ -130,6 +130,8 @@ class StudySession(Base):
     state: Mapped[dict[str, Any]] = mapped_column(JsonType)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
     ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # The commit of the code that started the session (for provenance); null if unknown.
+    git_commit: Mapped[str | None] = mapped_column(String(100), default=None)
 
 
 class ResponseRow(Base):

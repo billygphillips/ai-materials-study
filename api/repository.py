@@ -14,7 +14,7 @@ import secrets
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -146,6 +146,7 @@ def create_session(
     experiment_id: str,
     participant_type: str,
     now: datetime,
+    git_commit: str | None = None,
 ) -> tuple[StudySession, str]:
     """Store a new session and return the row and its token (the only time it is available).
 
@@ -172,6 +173,7 @@ def create_session(
         state=state.model_dump(mode="json"),
         created_at=now,
         ended_at=state.ended_at,
+        git_commit=git_commit,
     )
     try:
         with db.begin_nested():  # savepoint: a duplicate leaves the outer transaction usable
@@ -193,6 +195,16 @@ def create_session(
         raise
     _insert_new_responses(db, row.id, state.responses)
     return row, token
+
+
+def count_sessions(db: Session, study_id: str) -> int:
+    """How many sessions exist for this study id, across all config versions (for the cap)."""
+    return (
+        db.scalar(
+            select(func.count()).select_from(StudySession).where(StudySession.study_id == study_id)
+        )
+        or 0
+    )
 
 
 def load_session_by_token(db: Session, token: str) -> StudySession | None:

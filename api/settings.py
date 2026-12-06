@@ -20,6 +20,19 @@ class Settings(BaseSettings):
         default="unknown", validation_alias=AliasChoices("GIT_COMMIT", "RENDER_GIT_COMMIT")
     )
     app_version: str = "0.1.0"
+    # Comma-separated study config paths (for example
+    # "config/strategy_demo.yaml,config/hints_demo.yaml"), relative to STUDY_ROOT. They are
+    # validated at startup and the app refuses to start if one is invalid. Empty: no studies.
+    study_configs: str = ""
+    # The folder the config's material paths (problems, aids, worked examples) are relative
+    # to: the repo root, which is the current directory by default.
+    study_root: str = "."
+    # Requests with a bigger body get 413 before anything is parsed (64 KB).
+    max_body_bytes: int = Field(default=64 * 1024, ge=1)
+
+    @property
+    def study_config_list(self) -> list[str]:
+        return [p.strip() for p in self.study_configs.split(",") if p.strip()]
 
     @property
     def cors_origin_list(self) -> list[str]:
