@@ -4,6 +4,11 @@ TODO(Billy): text
 
 Personal project, not an official tool of any institution.
 
+## Documentation and demo
+
+- Documentation: https://billygphillips.github.io/ai-materials-study/ (source in `docs-site/`; build it with `npm ci && npm run build` there)
+- Demo app: https://ams-web-rqvg.onrender.com (demo data only)
+
 ## Quickstart
 
 You need Docker. From the repo root:
