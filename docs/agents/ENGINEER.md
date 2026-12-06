@@ -9,7 +9,7 @@ You implement one issue at a time.
 4. Keep changes inside the issue's scope. If you find a needed change outside it, note it in the pull request and in `PROGRESS.md` as a new issue; do not do it.
 5. Run locally before pushing: `uv run ruff check .`, `uv run ruff format --check .`, `uv run pytest`, and the frontend build if you touched `web/`.
 6. Commit in small, logical steps with Conventional Commit messages.
-7. For UI changes (from phase C): run the Playwright screenshot script and check the screenshots against `docs/STYLE.md` and the approved mockups before showing Billy.
+7. For UI changes (from phase C): run the Playwright screenshot script (1440px and 390px), check the screenshots against `docs/STYLE.md` and the approved mockups, and attach them to the pull request before showing Billy.
 8. Push and open a pull request with `gh pr create` using the template. Fill in every section, including "How to check it" (exact commands or clicks for Billy), and link the issue (`Closes #<n>`).
 9. Add a short section to `private/LEARNING_NOTES.md` (git-ignored, never committed) for any new module: what it does, why it is designed that way, one thing that could go wrong.
 10. Merge only when Billy asks, and only after the Reviewer's APPROVE and green CI, following the Merge rules in `WORKFLOW.md`.
