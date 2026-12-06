@@ -1,0 +1,57 @@
+# Demo study: do hints help? Between-subjects: each participant gets one condition.
+# Only one task type (anagram); a hint is written for each puzzle.
+# Paths below are relative to the repo root (run commands from there).
+# Check this file with: uv run python -m cli validate config/hints_demo.yaml
+
+study_id: hints_demo
+version: 0.1.0
+title: "TODO(Billy): text"
+public_description: "TODO(Billy): text"
+
+mode: demo
+explain_mode: true
+practice_items: 1
+
+design:
+  type: between
+  task_types: [anagram]
+  conditions: [hint, no_hint]
+  blocks: one_per_task_type
+  items_per_block: 4
+  condition_assignment: balanced   # conditions balanced across participants
+  task_order: fixed
+  starting_condition: balanced
+
+materials:
+  problems: materials/hints_puzzles.yaml
+  aid_library: strategies/demo_hints_v1.jsonl
+  aid_kind: hint_text
+  aid_selection: per_item   # each puzzle shows the hint whose item_id matches it
+
+flow:
+  consent: true
+  comprehension_check: {must_pass: true, max_attempts: 3}
+  scratch_pad: {enabled: true, record: false}  # offered, but nothing is stored
+  final_questions: []
+
+checks:
+  attention_item: true   # materials/hints_puzzles.yaml has an attention item
+  min_seconds_per_item: 3
+  honeypot_field: true
+  log_events: [paste, copy, blur, visibility]
+
+caps: {max_sessions: 200, starts_per_ip_per_hour: 10}
+
+participants:
+  completion: {mode: code, code_prefix: DEMO}
+
+exclusions:  # same quality rules as strategy_demo, so both demos exercise them
+  - failed_attention_item
+  - incomplete_session
+  - fraction_fast_above: 0.5
+  - bot_flag_score_at_least: 2
+
+analysis:
+  primary: hint_vs_no_hint_accuracy
+  secondary: []
+  planned_n: 200

@@ -1,0 +1,554 @@
+{
+  "$defs": {
+    "Analysis": {
+      "additionalProperties": false,
+      "properties": {
+        "planned_n": {
+          "description": "Planned sample size, justified by the power curve.",
+          "minimum": 1,
+          "title": "Planned N",
+          "type": "integer"
+        },
+        "primary": {
+          "description": "Name of the pre-planned primary analysis.",
+          "title": "Primary",
+          "type": "string"
+        },
+        "secondary": {
+          "description": "Secondary analyses.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Secondary",
+          "type": "array"
+        }
+      },
+      "required": [
+        "primary",
+        "planned_n"
+      ],
+      "title": "Analysis",
+      "type": "object"
+    },
+    "BotFlagScoreAtLeast": {
+      "additionalProperties": false,
+      "properties": {
+        "bot_flag_score_at_least": {
+          "description": "Exclude if the bot flag score is at least this.",
+          "minimum": 0,
+          "title": "Bot Flag Score At Least",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bot_flag_score_at_least"
+      ],
+      "title": "BotFlagScoreAtLeast",
+      "type": "object"
+    },
+    "Caps": {
+      "additionalProperties": false,
+      "properties": {
+        "max_sessions": {
+          "description": "Maximum sessions allocated, incomplete included.",
+          "minimum": 1,
+          "title": "Max Sessions",
+          "type": "integer"
+        },
+        "starts_per_ip_per_hour": {
+          "description": "Session starts allowed per IP per hour.",
+          "minimum": 1,
+          "title": "Starts Per Ip Per Hour",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_sessions",
+        "starts_per_ip_per_hour"
+      ],
+      "title": "Caps",
+      "type": "object"
+    },
+    "Checks": {
+      "additionalProperties": false,
+      "properties": {
+        "attention_item": {
+          "default": true,
+          "description": "Include one attention-check item.",
+          "title": "Attention Item",
+          "type": "boolean"
+        },
+        "honeypot_field": {
+          "default": true,
+          "description": "Add a hidden field that only bots fill in.",
+          "title": "Honeypot Field",
+          "type": "boolean"
+        },
+        "log_events": {
+          "description": "Browser events recorded for quality flags.",
+          "items": {
+            "enum": [
+              "paste",
+              "copy",
+              "blur",
+              "visibility"
+            ],
+            "type": "string"
+          },
+          "title": "Log Events",
+          "type": "array"
+        },
+        "min_seconds_per_item": {
+          "default": 3,
+          "description": "Answers faster than this count as too fast.",
+          "minimum": 0,
+          "title": "Min Seconds Per Item",
+          "type": "number"
+        }
+      },
+      "title": "Checks",
+      "type": "object"
+    },
+    "Completion": {
+      "additionalProperties": false,
+      "properties": {
+        "code_prefix": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Prefix of the completion code.",
+          "title": "Code Prefix"
+        },
+        "mode": {
+          "default": "code",
+          "description": "Show a completion code or redirect to another site.",
+          "enum": [
+            "code",
+            "redirect"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "redirect_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Redirect target when mode is redirect.",
+          "title": "Redirect Url"
+        }
+      },
+      "title": "Completion",
+      "type": "object"
+    },
+    "ComprehensionCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {
+          "description": "Attempts allowed before the participant is stopped.",
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        },
+        "must_pass": {
+          "description": "Participants must pass before the study continues.",
+          "title": "Must Pass",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "must_pass",
+        "max_attempts"
+      ],
+      "title": "ComprehensionCheck",
+      "type": "object"
+    },
+    "Design": {
+      "additionalProperties": false,
+      "properties": {
+        "blocks": {
+          "const": "one_per_task_type",
+          "default": "one_per_task_type",
+          "description": "How blocks are formed from task types.",
+          "title": "Blocks",
+          "type": "string"
+        },
+        "condition_assignment": {
+          "default": "balanced_per_task",
+          "description": "balanced_per_task: each task type gets the aid for half of participants (within designs); balanced: conditions are balanced across participants (between).",
+          "enum": [
+            "balanced_per_task",
+            "balanced"
+          ],
+          "title": "Condition Assignment",
+          "type": "string"
+        },
+        "conditions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Condition names for between designs, for example [hint, no_hint].",
+          "title": "Conditions"
+        },
+        "items_per_block": {
+          "default": 2,
+          "description": "Scored items shown in each block.",
+          "minimum": 1,
+          "title": "Items Per Block",
+          "type": "integer"
+        },
+        "starting_condition": {
+          "default": "balanced",
+          "description": "Whether the first block is aided, unaided or balanced.",
+          "enum": [
+            "balanced",
+            "aided",
+            "unaided"
+          ],
+          "title": "Starting Condition",
+          "type": "string"
+        },
+        "task_order": {
+          "default": "latin_square",
+          "description": "How the order of blocks is varied across participants.",
+          "enum": [
+            "latin_square",
+            "fixed"
+          ],
+          "title": "Task Order",
+          "type": "string"
+        },
+        "task_types": {
+          "description": "Puzzle or task types used in the study, one block each.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Task Types",
+          "type": "array"
+        },
+        "type": {
+          "description": "within: every participant sees both conditions; between: one condition each.",
+          "enum": [
+            "within",
+            "between"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "task_types"
+      ],
+      "title": "Design",
+      "type": "object"
+    },
+    "Flow": {
+      "additionalProperties": false,
+      "properties": {
+        "comprehension_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComprehensionCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Comprehension check settings; null to skip the check."
+        },
+        "consent": {
+          "default": true,
+          "description": "Show a consent step.",
+          "title": "Consent",
+          "type": "boolean"
+        },
+        "feedback_after_block": {
+          "default": false,
+          "description": "Show feedback after each block.",
+          "title": "Feedback After Block",
+          "type": "boolean"
+        },
+        "final_questions": {
+          "description": "Names of questions asked at the end.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Final Questions",
+          "type": "array"
+        },
+        "recall_question_per_block": {
+          "default": false,
+          "description": "Ask a recall question after each block.",
+          "title": "Recall Question Per Block",
+          "type": "boolean"
+        },
+        "scratch_pad": {
+          "$ref": "#/$defs/ScratchPad",
+          "description": "Scratch pad settings while solving."
+        },
+        "worked_example": {
+          "default": false,
+          "description": "Show a worked example in aid blocks.",
+          "title": "Worked Example",
+          "type": "boolean"
+        }
+      },
+      "title": "Flow",
+      "type": "object"
+    },
+    "FractionFastAbove": {
+      "additionalProperties": false,
+      "properties": {
+        "fraction_fast_above": {
+          "description": "Exclude if the fraction of too-fast answers is above this.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Fraction Fast Above",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fraction_fast_above"
+      ],
+      "title": "FractionFastAbove",
+      "type": "object"
+    },
+    "Materials": {
+      "additionalProperties": false,
+      "properties": {
+        "aid_kind": {
+          "default": "strategy_text",
+          "description": "Kind of aid shown to participants.",
+          "enum": [
+            "strategy_text",
+            "hint_text"
+          ],
+          "title": "Aid Kind",
+          "type": "string"
+        },
+        "aid_library": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Path to the aid library (JSONL), relative to the repo root like problems; null if the study has no aids.",
+          "title": "Aid Library"
+        },
+        "aid_selection": {
+          "default": "random_within_task",
+          "description": "How an aid is picked for an aided block. random_within_task: one random aid of the task type (strategies); per_item: the aid whose item_id is the item being shown (hints).",
+          "enum": [
+            "random_within_task",
+            "per_item"
+          ],
+          "title": "Aid Selection",
+          "type": "string"
+        },
+        "problems": {
+          "description": "Path to the puzzle items file, stored as written. Relative paths are relative to the repo root (the directory you run the command from).",
+          "title": "Problems",
+          "type": "string"
+        }
+      },
+      "required": [
+        "problems"
+      ],
+      "title": "Materials",
+      "type": "object"
+    },
+    "Participants": {
+      "additionalProperties": false,
+      "properties": {
+        "allowlist": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Recruited participant IDs allowed in; null means open.",
+          "title": "Allowlist"
+        },
+        "completion": {
+          "$ref": "#/$defs/Completion",
+          "description": "What participants see when they finish."
+        },
+        "experiment_param": {
+          "default": "experiment_id",
+          "description": "URL parameter with the experiment ID.",
+          "title": "Experiment Param",
+          "type": "string"
+        },
+        "id_param": {
+          "default": "participant_id",
+          "description": "URL parameter with the participant ID.",
+          "title": "Id Param",
+          "type": "string"
+        }
+      },
+      "title": "Participants",
+      "type": "object"
+    },
+    "ScratchPad": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Offer a scratch pad for each puzzle.",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "record": {
+          "default": true,
+          "description": "Store what participants type in the scratch pad. Ignored when enabled is false.",
+          "title": "Record",
+          "type": "boolean"
+        }
+      },
+      "title": "ScratchPad",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "analysis": {
+      "$ref": "#/$defs/Analysis",
+      "description": "Planned analyses."
+    },
+    "caps": {
+      "$ref": "#/$defs/Caps",
+      "description": "Limits on sessions."
+    },
+    "checks": {
+      "$ref": "#/$defs/Checks",
+      "description": "Data quality checks."
+    },
+    "design": {
+      "$ref": "#/$defs/Design",
+      "description": "Study design."
+    },
+    "exclusions": {
+      "description": "Exclusion rules, fixed before data are collected.",
+      "items": {
+        "anyOf": [
+          {
+            "enum": [
+              "failed_attention_item",
+              "incomplete_session"
+            ],
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/FractionFastAbove"
+          },
+          {
+            "$ref": "#/$defs/BotFlagScoreAtLeast"
+          }
+        ]
+      },
+      "title": "Exclusions",
+      "type": "array"
+    },
+    "explain_mode": {
+      "default": false,
+      "description": "Show explanations of the design. Forced off in live mode.",
+      "title": "Explain Mode",
+      "type": "boolean"
+    },
+    "flow": {
+      "$ref": "#/$defs/Flow",
+      "description": "Steps of the participant flow."
+    },
+    "materials": {
+      "$ref": "#/$defs/Materials",
+      "description": "Where puzzles and aids come from."
+    },
+    "mode": {
+      "default": "demo",
+      "description": "demo: public demo, fake materials allowed; live: a real study.",
+      "enum": [
+        "demo",
+        "live"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "participants": {
+      "$ref": "#/$defs/Participants",
+      "description": "Participant identification and completion."
+    },
+    "practice_items": {
+      "default": 1,
+      "description": "Practice puzzles before the comprehension check, not scored.",
+      "minimum": 0,
+      "title": "Practice Items",
+      "type": "integer"
+    },
+    "public_description": {
+      "default": "",
+      "description": "Short description for participants.",
+      "title": "Public Description",
+      "type": "string"
+    },
+    "study_id": {
+      "description": "Short identifier of the study.",
+      "title": "Study Id",
+      "type": "string"
+    },
+    "title": {
+      "description": "Study title.",
+      "title": "Title",
+      "type": "string"
+    },
+    "version": {
+      "description": "Version of this config.",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "study_id",
+    "version",
+    "title",
+    "design",
+    "materials",
+    "caps",
+    "analysis"
+  ],
+  "title": "StudyConfig",
+  "type": "object"
+}

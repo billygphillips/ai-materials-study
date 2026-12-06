@@ -1,0 +1,224 @@
+"""Tests for engine/validate.py and the command-line interface (cli/__main__.py)."""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from engine.config import config_json_schema
+from engine.validate import validate_study
+
+REPO = Path(__file__).resolve().parent.parent
+DEMOS = ["config/strategy_demo.yaml", "config/hints_demo.yaml"]
+
+
+def run_cli(*args: str, cwd: Path = REPO) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "cli", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        env={"PYTHONPATH": str(REPO), "PATH": ""},
+    )
+
+
+def variant(tmp_path: Path, demo: str, old: str, new: str) -> Path:
+    text = (REPO / demo).read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "study.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("demo", DEMOS)
+def test_demo_configs_validate(demo: str) -> None:
+    report = validate_study(REPO / demo, root=REPO)
+    assert report.errors == ()
+    assert report.config_hash is not None and len(report.config_hash) == 64
+    result = run_cli("validate", demo)
+    assert result.returncode == 0, result.stdout
+    assert result.stdout.startswith(f"OK  {report.study_id}  hash {report.config_hash[:12]}")
+
+
+def test_live_copy_is_refused_naming_fake_files(tmp_path: Path) -> None:
+    path = variant(tmp_path, DEMOS[0], "mode: demo ", "mode: live ")
+    result = run_cli("validate", str(path))
+    assert result.returncode == 1
+    assert "materials/puzzles.yaml" in result.stdout
+    assert "strategies/demo_strategies_v1.jsonl" in result.stdout
+    assert "launch guard" in result.stdout
+
+
+def test_missing_materials_file_is_named(tmp_path: Path) -> None:
+    path = variant(tmp_path, DEMOS[0], "materials/puzzles.yaml", "materials/nope.yaml")
+    report = validate_study(path, root=REPO)
+    assert any("materials/nope.yaml" in e for e in report.errors)
+    assert run_cli("validate", str(path)).returncode == 1
+
+
+def test_missing_aid_library_is_named(tmp_path: Path) -> None:
+    path = variant(tmp_path, DEMOS[0], "demo_strategies_v1.jsonl", "gone.jsonl")
+    assert any("gone.jsonl" in e for e in validate_study(path, root=REPO).errors)
+
+
+def test_hint_with_missing_item_id_is_named(tmp_path: Path) -> None:
+    lines = (REPO / "strategies/demo_hints_v1.jsonl").read_text().splitlines()
+    first = json.loads(lines[0])
+    first["item_id"] = "an-99"
+    (tmp_path / "hints.jsonl").write_text("\n".join([json.dumps(first), *lines[1:]]) + "\n")
+    shutil.copy(REPO / "materials/hints_puzzles.yaml", tmp_path / "p.yaml")
+    path = variant(tmp_path, DEMOS[1], "strategies/demo_hints_v1.jsonl", "hints.jsonl")
+    text = path.read_text().replace("materials/hints_puzzles.yaml", "p.yaml")
+    path.write_text(text)
+    report = validate_study(path, root=tmp_path)
+    assert any(first["aid_id"] in e and "an-99" in e for e in report.errors)
+    # the first item is now also missing its hint
+    assert any("per_item" in e and "an-01" in e for e in report.errors)
+
+
+def test_task_type_without_items_or_aids_is_reported(tmp_path: Path) -> None:
+    path = variant(tmp_path, DEMOS[1], "task_types: [anagram]", "task_types: [anagram, other]")
+    errors = validate_study(path, root=REPO).errors
+    assert any("no scored items for task_type 'other'" in e for e in errors)
+    assert any("no aids for task_type 'other'" in e for e in errors)
+
+
+def test_attention_item_required_unless_switched_off(tmp_path: Path) -> None:
+    text = (REPO / "materials/hints_puzzles.yaml").read_text()
+    (tmp_path / "p.yaml").write_text(text.replace("is_attention: true", "is_attention: false"))
+    (tmp_path / "strategies").mkdir()
+    shutil.copy(REPO / "strategies/demo_hints_v1.jsonl", tmp_path / "strategies")
+    path = variant(tmp_path, DEMOS[1], "materials/hints_puzzles.yaml", "p.yaml")
+    assert any("attention" in e for e in validate_study(path, root=tmp_path).errors)
+    off = path.read_text().replace("attention_item: true", "attention_item: false")
+    path.write_text(off)
+    assert validate_study(path, root=tmp_path).errors == ()
+
+
+def test_bad_config_reports_error_and_exit_code(tmp_path: Path) -> None:
+    path = variant(tmp_path, DEMOS[0], "study_id: strategy_demo", "study_id: x\nbogus: 1")
+    result = run_cli("validate", str(path))
+    assert result.returncode == 1 and "bogus" in result.stdout
+
+
+def test_paths_are_relative_to_root_not_to_the_config_file(tmp_path: Path) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    path = tmp_path / "elsewhere" / "study.yaml"
+    path.write_text((REPO / DEMOS[0]).read_text())
+    assert validate_study(path, root=REPO).errors == ()
+    assert validate_study(path, root=tmp_path).errors != ()
+
+
+def test_committed_schema_is_current() -> None:
+    committed = (REPO / "docs/config.schema.json").read_text(encoding="utf-8")
+    assert committed == json.dumps(config_json_schema(), indent=2, sort_keys=True) + "\n", (
+        "docs/config.schema.json is stale: run "
+        "`uv run python -m cli schema > docs/config.schema.json`"
+    )
+    assert run_cli("schema").stdout == committed
+
+
+def make_root(
+    tmp_path: Path, demo: str = DEMOS[0], edits: dict[str, tuple[str, str]] | None = None
+):
+    """Copy a demo config and its two material files into tmp_path (the root), applying
+    {relative path: (old, new)} text replacements. Returns the config path."""
+    edits = edits or {}
+    for rel in [demo, *_materials_of(demo)]:
+        text = (REPO / rel).read_text(encoding="utf-8")
+        if rel in edits:
+            old, new = edits[rel]
+            assert old in text, (rel, old)
+            text = text.replace(old, new)
+        target = tmp_path / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    return tmp_path / demo
+
+
+def _materials_of(demo: str) -> list[str]:
+    if demo == DEMOS[0]:
+        return ["materials/puzzles.yaml", "strategies/demo_strategies_v1.jsonl"]
+    return ["materials/hints_puzzles.yaml", "strategies/demo_hints_v1.jsonl"]
+
+
+LIVE = ("mode: demo ", "mode: live ")
+ITEMS, AIDS = "materials/puzzles.yaml", "strategies/demo_strategies_v1.jsonl"
+
+
+def test_items_per_block_shortfall(tmp_path: Path) -> None:
+    config = DEMOS[0]
+    path = make_root(tmp_path, edits={config: ("items_per_block: 2", "items_per_block: 50")})
+    errors = validate_study(path, root=tmp_path).errors
+    assert any("has" in e and "scored items but items_per_block is 50" in e for e in errors)
+
+
+def test_practice_items_shortfall(tmp_path: Path) -> None:
+    path = make_root(tmp_path, edits={DEMOS[0]: ("practice_items: 1", "practice_items: 9")})
+    errors = validate_study(path, root=tmp_path).errors
+    assert any("practice_items is 9" in e for e in errors)
+
+
+def test_launch_guard_with_only_aids_fake(tmp_path: Path) -> None:
+    path = make_root(
+        tmp_path,
+        edits={DEMOS[0]: LIVE, ITEMS: ("is_fake: true", "is_fake: false")},
+    )
+    # the replace above only changes the first item; make every item real
+    items = tmp_path / ITEMS
+    items.write_text(items.read_text().replace("is_fake: true", "is_fake: false"))
+    errors = validate_study(path, root=tmp_path).errors
+    assert len(errors) == 1 and AIDS in errors[0] and "launch guard" in errors[0]
+
+
+def test_launch_guard_with_only_items_fake(tmp_path: Path) -> None:
+    path = make_root(tmp_path, edits={DEMOS[0]: LIVE})
+    aids = tmp_path / AIDS
+    aids.write_text(aids.read_text().replace('"is_fake": true', '"is_fake": false'))
+    errors = validate_study(path, root=tmp_path).errors
+    assert len(errors) == 1 and ITEMS in errors[0] and "launch guard" in errors[0]
+
+
+def test_live_config_with_all_real_materials_passes(tmp_path: Path) -> None:
+    path = make_root(tmp_path, edits={DEMOS[0]: LIVE})
+    items, aids = tmp_path / ITEMS, tmp_path / AIDS
+    items.write_text(items.read_text().replace("is_fake: true", "is_fake: false"))
+    aids.write_text(aids.read_text().replace('"is_fake": true', '"is_fake": false'))
+    assert validate_study(path, root=tmp_path).errors == ()
+
+
+def test_null_aid_library_is_an_error(tmp_path: Path) -> None:
+    path = make_root(
+        tmp_path,
+        edits={DEMOS[0]: ("aid_library: strategies/demo_strategies_v1.jsonl", "aid_library: null")},
+    )
+    errors = validate_study(path, root=tmp_path).errors
+    assert any("no aid_library" in e for e in errors)
+
+
+def test_aid_with_item_of_another_task_type_is_named(tmp_path: Path) -> None:
+    path = make_root(tmp_path, DEMOS[1])
+    aids = tmp_path / "strategies/demo_hints_v1.jsonl"
+    aids.write_text(aids.read_text().replace('"task_type": "anagram"', '"task_type": "other"', 1))
+    errors = validate_study(path, root=tmp_path).errors
+    assert any("hint-an-01" in e and "task_type 'other'" in e for e in errors)
+
+
+def test_per_item_aid_without_item_id_is_named(tmp_path: Path) -> None:
+    path = make_root(tmp_path, DEMOS[1])
+    aids = tmp_path / "strategies/demo_hints_v1.jsonl"
+    first, *rest = aids.read_text().splitlines()
+    record = json.loads(first)
+    del record["item_id"]
+    aids.write_text("\n".join([json.dumps(record), *rest]) + "\n")
+    errors = validate_study(path, root=tmp_path).errors
+    assert any("hint-an-01" in e and "no item_id" in e for e in errors)
+
+
+def test_missing_file_error_suggests_root(tmp_path: Path) -> None:
+    path = variant(tmp_path, DEMOS[0], "materials/puzzles.yaml", "materials/nope.yaml")
+    errors = validate_study(path, root=tmp_path).errors
+    assert any("--root" in e for e in errors)

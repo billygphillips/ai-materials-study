@@ -35,20 +35,21 @@ uv sync                         # install Python deps
 docker compose up               # api, web, db locally
 uv run pytest                   # tests
 uv run ruff check . && uv run ruff format --check .
-uv run python -m cli validate config/strategy_demo.yaml
-uv run python -m cli schema > docs/config.schema.json
+uv run python -m cli validate config/strategy_demo.yaml   # config + materials + aids + launch guard
+uv run python -m cli schema > docs/config.schema.json      # regenerate after changing engine/config.py
+# Planned (not built yet):
 uv run python -m cli simulate config/strategy_demo.yaml --n 200 --effect 0.10 --seed 1
 uv run python -m cli bots config/strategy_demo.yaml --n 20
 uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 ```
-(Commands are the target interface; update this list if they change.)
+(`validate` and `schema` exist; the commands under "Planned" are the target interface. Update this list if they change.)
 
 ## How to create a new study (for researchers and agents)
 1. Copy a config from `config/` and edit it (design, task types, flow, checks, exclusions, analysis).
-2. Add problems to `materials/` and an aid library to `strategies/` (or point to existing ones).
-3. Run `cli validate`; fix any errors it reports.
-4. Run `cli bots` and check the flow and the balance report.
-5. Run `cli simulate`, then open the researcher workspace (guided tour) to check the analysis and power.
+2. Add problems to `materials/` and an aid library to `strategies/` (or point to existing ones). Paths in the config (`materials.problems`, `materials.aid_library`) are relative to the repo root, so run commands from the repo root (or pass `--root`).
+3. Run `uv run python -m cli validate config/<your_study>.yaml`; fix any errors it reports. It checks the config, that the materials and aid files exist and load, that every task type has scored items (and aids), that every hint's `item_id` exists, that an attention item exists (or `checks.attention_item: false`), and the launch guard.
+4. (Planned) Run `cli bots` and check the flow and the balance report.
+5. (Planned) Run `cli simulate`, then open the researcher workspace (guided tour) to check the analysis and power.
 6. Before any real use: replace fake materials, set `mode: live` (the launch guard refuses live mode while any material is flagged fake), and complete the checklist in `docs/data_governance.md`. Real studies run on the researcher's own deployment, never on the public demo site.
 
 ## Private specs and learning material

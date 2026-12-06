@@ -5,7 +5,8 @@ models. Every model forbids unknown fields, so a typo in the YAML is an error ra
 a silently ignored setting. The data dictionary and `docs/config.schema.json` are
 generated from the field descriptions below.
 
-Out of scope here: checking that material files exist and the launch guard (issue #21).
+Checks that need other files (materials exist, aids match items, the launch guard) are in
+`engine/validate.py`.
 """
 
 from __future__ import annotations
@@ -86,15 +87,23 @@ class Design(FrozenModel):
 
 
 class Materials(FrozenModel):
-    problems: str = Field(description="Path to the puzzle items file, stored as written.")
+    problems: str = Field(
+        description="Path to the puzzle items file, stored as written. Relative paths are "
+        "relative to the repo root (the directory you run the command from)."
+    )
     aid_library: str | None = Field(
-        default=None, description="Path to the aid library (JSONL); null if the study has no aids."
+        default=None,
+        description="Path to the aid library (JSONL), relative to the repo root like problems; "
+        "null if the study has no aids.",
     )
     aid_kind: Literal["strategy_text", "hint_text"] = Field(
         default="strategy_text", description="Kind of aid shown to participants."
     )
-    aid_selection: Literal["random_within_task"] = Field(
-        default="random_within_task", description="How an aid is picked for an aided block."
+    aid_selection: Literal["random_within_task", "per_item"] = Field(
+        default="random_within_task",
+        description="How an aid is picked for an aided block. random_within_task: one random "
+        "aid of the task type (strategies); per_item: the aid whose item_id is the item "
+        "being shown (hints).",
     )
 
 
@@ -108,13 +117,24 @@ class ComprehensionCheck(FrozenModel):
     )
 
 
+class ScratchPad(FrozenModel):
+    enabled: bool = Field(default=True, description="Offer a scratch pad for each puzzle.")
+    record: bool = Field(
+        default=True,
+        description="Store what participants type in the scratch pad. Ignored when enabled "
+        "is false.",
+    )
+
+
 class Flow(FrozenModel):
     consent: bool = Field(default=True, description="Show a consent step.")
     comprehension_check: ComprehensionCheck | None = Field(
         default=None, description="Comprehension check settings; null to skip the check."
     )
     worked_example: bool = Field(default=False, description="Show a worked example in aid blocks.")
-    scratch_pad: bool = Field(default=False, description="Offer a scratch pad while solving.")
+    scratch_pad: ScratchPad = Field(
+        default_factory=ScratchPad, description="Scratch pad settings while solving."
+    )
     recall_question_per_block: bool = Field(
         default=False, description="Ask a recall question after each block."
     )

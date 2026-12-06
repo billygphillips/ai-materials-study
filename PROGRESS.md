@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 in review. Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 in review. Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,10 +13,10 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done: PR #30 (#19, B2) merged. Implemented #20 (B3) on `feat/demo-aids`: `engine/aids.py` (`Aid` model, `load_aids` for JSONL with file and line in errors), `strategies/demo_strategies_v1.jsonl` (3 invented strategies per task type), `materials/hints_puzzles.yaml` (8 scored anagram items, 1 practice, 1 attention) and `strategies/demo_hints_v1.jsonl` (one hint per scored anagram, linked by `item_id`), `tests/test_aids.py`. Learning note added to private notes.
-- Branches open: `feat/demo-aids`
-- Pull requests open: B3 (#20), awaiting Reviewer
-- Note for #21 and #28: strategies have no `item_id` and apply to every item of their `task_type`; each hint has an `item_id` naming its puzzle in `materials/hints_puzzles.yaml`. Anagram answer letters are balanced (2 each of A to D). The anagram items use `seed: 0` and `generator_version: hand-written` as placeholders.
+- Done: PR #31 (#20, B3) merged; it also added `engine/base.py` (`FrozenModel`, the shared base class). Implemented #21 (B4) on `feat/cli-validate`: `engine/validate.py` (`validate_study(config_path, root=None) -> ValidationReport`: cross-file checks and the launch guard), `cli/__main__.py` (`validate`, `schema`), `config/strategy_demo.yaml`, `config/hints_demo.yaml`, `docs/config.schema.json` (a test fails if stale), `flow.scratch_pad` is now `{enabled, record}`, `materials.aid_selection` gained `per_item`. Config paths are relative to the repo root. Learning note added to private notes.
+- Branches open: `feat/cli-validate`
+- Pull requests open: B4 (#21), awaiting Reviewer
+- Note for #28: `hints_demo` uses `aid_selection: per_item`; validation already requires a hint for every scored item, but the behaviour (choosing the hint for the shown item) is #28.
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -48,15 +48,19 @@ Start of phase C, before any React screens:
 3. **Billy approves the mockups** before React work starts; record the approval here.
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at 1440px and 390px; Engineers check screenshots against `private/STYLE.md` and the mockups after UI changes and attach them to the pull request.
 
+Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a `TODO(Billy): text` note telling participants not to type personal information in the scratch pad (it may be recorded: `flow.scratch_pad.record`).
+
 ## Planned for phase G (docs and release)
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #20 pull request (including the local 6-word overlap check against `~/Projects/private-notes/`); Architect merges after APPROVE and green CI.
-2. Engineer starts #21 (B4); then #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #21 pull request; Architect merges after APPROVE and green CI. **The phase B checkpoint is met when #21 merges** (`cli validate` passes for both demo configs, all tests pass); the Architect then writes `private/explainers/phase-B.md` (it is not complete until #22, #28, #23, #24 close, but the checkpoint is the validate/test milestone).
+2. Engineer continues with #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
 3. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
+- Planned phase B follow-up: worked examples. `strategy_demo.yaml` keeps `flow.worked_example: false` until worked-example content exists; then set it to true.
+- The launch guard lives in `validate_study` but nothing calls it at session start yet. #23 (a check in `make_state`) or #25 (the API) must refuse a live study unless `validate_study` passes.
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 
@@ -76,4 +80,4 @@ Start of phase C, before any React screens:
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 2 / 8 | no | #18, #19 merged; #20 in review; #21 to #24 and #28 planned |
+| B | 3 / 8 | no | #18, #19, #20 merged; #21 in review; #22 to #24 and #28 planned |
