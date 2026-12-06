@@ -3,13 +3,13 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-A. Setup (see `private/design.md` section 14). In progress: #2 (A1) is merged (PR #10); #3 (A2) is open as a pull request; #4 to #8 not started.
+A. Setup (see `private/design.md` section 14). In progress: #2 (A1) and #3 (A2) are merged (PRs #10, #11); #4 (A3) is open as a pull request; #5 to #8 not started.
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5)
-- Done: PR #10 (#2, A1) is merged. Implemented #3 (A2) on `chore/ci-python`: `.github/workflows/ci.yml` (workflow `CI`, job `python`: setup-uv with cache, `uv sync --locked`, ruff check, ruff format --check, pytest), red/green proof in the PR description, a Decisions entry for subagent orchestration, and a CI note in `private/LEARNING_NOTES.md`.
-- Branches open: `chore/ci-python`
-- Pull requests open: A2 CI (closes #3)
+- Done: PR #11 (#3, A2) is merged; CI now runs on every pull request. Implemented #4 (A3) on `feat/api-health`: `api/settings.py`, `api/db.py`, `api/main.py` (`/health`, `/health/db`, CORS from `CORS_ORIGINS`), Alembic under `api/migrations/` with an empty baseline revision, tests in `tests/test_api_health.py`. Also: uv version pinned in CI, standing go-ahead line moved in `WORKFLOW.md`, API note in `private/LEARNING_NOTES.md`.
+- Branches open: `feat/api-health`
+- Pull requests open: A3 FastAPI hello world (closes #4)
 
 ## Phase A plan
 Every issue is labelled `phase-A`. Work them in order; dependencies are in the table.
@@ -38,9 +38,9 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at desktop and phone widths; Engineers check screenshots against STYLE.md and the mockups after UI changes.
 
 ## Next steps (in order)
-1. Reviewer reviews the A2 pull request; merge after APPROVE and green CI.
-2. Engineer (Sonnet 5.5) starts #4 (A3, FastAPI hello world).
-3. Continue #5 to #7 in order; Billy does the Render steps in #7 and the ruleset step in #8.
+1. Reviewer reviews the A3 pull request; merge after APPROVE and green CI.
+2. Engineer (Sonnet 5.5) starts #5 (A4, React hello world).
+3. Continue #6 and #7 in order; Billy does the Render steps in #7 and the ruleset step in #8.
 
 ## Blockers and open questions for Billy
 - Billy to add the strategy style brief, example questions and example strategies to `~/Projects/private-notes/` before phase B strategy work. They are private background only: the generator writes original puzzles, synthetic strategies copy form not content, and the Reviewer's local overlap check runs against everything in that folder.
@@ -61,4 +61,4 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 ## Phase status
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
-| A | 1 / 7 | no | #3 in review |
+| A | 2 / 7 | no | #4 in review |
