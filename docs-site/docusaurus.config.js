@@ -9,7 +9,7 @@ import {themes as prismThemes} from 'prism-react-renderer';
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
 // Placeholder name: change it here and it changes everywhere.
-const SITE_NAME = 'AidBench';
+const SITE_NAME = 'StudyRig';
 const VERSION = 'v0.1.0';
 const DEMO_URL = 'https://ams-web-rqvg.onrender.com';
 const REPO_URL = 'https://github.com/billygphillips/ai-materials-study';

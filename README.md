@@ -1,4 +1,4 @@
-# AI materials study
+# StudyRig
 
 TODO(Billy): text
 
