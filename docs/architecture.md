@@ -4,6 +4,23 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ## Decisions
 
+### 2026-12-06: A documentation site instead of a landing page
+- **Decision:** the project's front door is a documentation site built with Docusaurus in `docs-site/`, deployed to GitHub Pages (https://billygphillips.github.io/ai-materials-study/) by a GitHub Actions workflow on every merge to `main`. A `docs` CI job builds it on every pull request and fails on broken links. The planned marketing-style landing page is dropped; its content moves into the docs Overview page. The app gets a minimal start page instead: the app name, one plain sentence, the demo-data note, a "Researcher demo" link (the workspace with the guided tour), a "Participant demo" link that opens a new demo session of `strategy_demo` (explain mode can be switched on there), and a way back to the documentation. The docs navbar has an "Open demo" link to the app, a GitHub link and a version badge. The docs use Docusaurus's default theme with the project's colours and self-hosted fonts, and read like documentation for an internal research toolkit: plain topic headings, full sentences, limits stated.
+- **Scope:** by the feature freeze the site must have Overview, Quick start, The demo study, Setting up a study from a config file, Designs and counterbalancing, Testing the analysis on simulated data, Embedding, Self-hosting, Config reference (generated from the config models) and Limitations. Every other page in the sidebar is a one-line stub. Two pages are not part of the docs track because the main track already owed them: data governance, and the dictionary of data fields generated from the code. They appear on the site when that work is done.
+- **Priority:** the docs are a parallel track. They run only when they do not delay the app (API, participant flow, analysis, researcher workspace). At a checkpoint on the evening of 2026-12-07, if the app is late, no further docs work is done. When cutting, docs pages beyond the minimum go first, then docs polish.
+- **Why:** a product-style landing page (slogan, call-to-action buttons, feature cards) reads as commercial. Research tools used inside an institute are presented through their documentation, which also serves researchers who need to set up a real study.
+- **Alternatives:** keeping the landing page with documentation-style wording (rejected: the layout itself reads as a product page); hosting the docs as a second Render static site (no repository settings to change, but GitHub Pages keeps the docs next to the code at no cost); MkDocs (Python-based, but Docusaurus has versioned docs, admonitions and React components for the diagrams).
+
+### 2026-12-06: Who writes the docs
+- **Decision:** Billy writes the Overview and The demo study pages (`TODO(Billy)` placeholders until then), the start page sentence, participant-facing text and the guided tour. Agents may draft the factual docs pages (Quick start, researcher and integration guides, reference) from the code; an agent-drafted page is marked with the front-matter flag `draft_by_agent: true`, which Billy removes once the page is in his own words. Docs pull requests need the Reviewer's APPROVE and a quick read by Billy; they get no learning note. Every engine, API and analysis issue (at least) still gets a beginner-level learning note.
+- **Why:** reference and setup pages must match the code exactly, which an agent can check; the pages that explain what the project is for carry Billy's voice.
+- **Revises:** "Who writes which text" (landing-page text is replaced by the Overview and demo study pages).
+
+### 2026-12-06: Aid source recorded on every aid
+- **Decision:** each aid library entry has `source`: `ai`, `human`, `generic` (not specific to a task, for example "check each step") or `none` (an explicit empty aid). It replaces `author_type`; the value `mixed` is dropped. The earlier run identifier field, also called `source`, is renamed `source_run` and stays optional. When a participant answers without an aid, the response stores `aid_source` as `none`. The frozen session, its provenance record, the export and the results all keep this value, so a study can compare aids by origin.
+- **Why:** the app tests whether an aid helps, whatever its origin, and comparing AI-written with human-written aids is one of its main uses; that comparison needs the origin as a required, recorded field.
+- **Revises:** "Aids are generic (#38)" (`author_type`).
+
 ### 2026-12-06: Housekeeping after phase B (#49)
 - **Decision:** `materials.aid_library` is required (every design compares an aided condition with an unaided one, so a study without aids is meaningless); a missing or null value is a config error, and the "no aid_library" validation branch is gone. The top-level folder `strategies/` is now `aids/` (aids are generic); both config hashes changed because the path is part of the config. The attention item's response has `task_type: null` (it belongs to no task type), so analysis does not need to filter it out by `is_attention` to get clean task-type groups. `generate_example_puzzles` takes the study puzzle seed as a parameter (`study_seed`, default 1).
 - **Why:** the simplest consistent options: the model now says what the validator already enforced, and a null is easier to get right than a field description that asks every analysis to remember a filter.
@@ -65,6 +82,7 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Decision:** phase C starts with a style guide and static HTML mockups (landing page, a walkthrough step, simulation and results, a participant puzzle page with the strategy box, explain mode). Billy approves them before React screens are built.
 - **Why:** settles the look (a calm research tool, not a marketing page) once, so screens are built to a fixed target.
 - **Revised (2026-12-06):** mockups come in two rounds. First, four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); Billy picks one. Then the remaining screens in the chosen style: a researcher workspace view, a participant puzzle page with the strategy box, and explain mode.
+- **Revised (2026-12-06):** the landing page is dropped (see "A documentation site instead of a landing page"), so the round-1 landing screens now only serve as font and accent samples. The start page and the docs site get no mockups; they are checked with screenshots in their pull requests. Round 2 covers three screens only: one workspace tab, the puzzle screen participants see (including the aid), and explain mode.
 
 ### 2026-12-06: Puzzle generator with a uniqueness guarantee
 - **Decision:** `materials/generate.py` generates the invented puzzles from a seed and uses a brute-force solver to keep only puzzles with exactly one correct answer.
@@ -75,7 +93,7 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Why:** each is required to run or test the approved stack (FastAPI, SQLAlchemy, Postgres).
 
 ### 2026-12-06: Learning material is private
-- **Decision:** no explain-back per pull request. At the end of each phase the Architect writes an explainer in git-ignored `private/explainers/`; per-module notes live in git-ignored `private/LEARNING_NOTES.md`.
+- **Decision:** no explain-back per pull request. At the end of each phase the Architect writes a detailed explainer in git-ignored `private/explainers/` for a total layman, covering architecture decisions, code, experiment design and technology choices; per-module notes live in git-ignored `private/LEARNING_NOTES.md` (one per engine, API and analysis issue).
 - **Why:** Billy wants learning material kept private; one explainer per phase is easier to read than scattered questions.
 - **Alternatives:** explain-back questions per pull request committed to `docs/` (the previous plan).
 

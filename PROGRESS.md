@@ -5,6 +5,8 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ## Current phase
 **C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; in review), #48, #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
+**Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app gets a minimal start page (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
+
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
 - API: https://ams-api-9zqg.onrender.com (`/health` returns the deployed commit; `/health/db` returns ok against managed Postgres 16)
@@ -12,6 +14,11 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5)
+- Done (branch `docs/docs-site-plan`): planned the switch from a landing page to a docs site with Billy; decisions recorded in `docs/architecture.md` (docs site, who writes the docs, aid source field); the plan below; issues #57 to #64 created for the aid source field, the start page and the docs track; explainer scope clarified in the workflow docs (layman level, includes experiment design). The private design doc and style guide are updated to match.
+- Open: PR #52 (C2) in review; this planning pull request.
+
+### Earlier session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C1, #47)
 - Done (branch `feat/db-models`): `api/models.py` (tables `studies`, `assignment_counters`, `sessions`, `responses`; JSON columns are JSONB on Postgres; timestamps timezone-aware), migration `0002` (checked up and down on SQLite and on Postgres 16), `api/repository.py` (plain functions, the caller owns the transaction: `create_study`, `allocate_counter`, `create_session`, `load_session_by_token`, `session_state`, `save_advanced_session`), tests in `tests/test_repository.py`. Also: dead `or ""` removed in `tests/test_state.py`; `CHANGELOG.md` notes the attention response has no task type. C0 (#49, PR #50) was merged before this session.
 - Branches open: `feat/db-models`
@@ -60,17 +67,34 @@ Practice feedback appears in the public state of the step after the practice ite
 
 Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboard accessible. Add a `TODO(Billy): text` note telling participants not to type personal information in the scratch pad (it may be recorded: `flow.scratch_pad.record`).
 
-## Planned for phase G (docs and release)
-- README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
+## Docs track and start page (planned 2026-12-06)
+Issues #57 to #64.
+
+| Key | Phase | What | Writer |
+|---|---|---|---|
+| SRC (#57) | C | Aid `source` field (ai, human, generic, none); run id renamed `source_run` | Engineer |
+| START (#58) | C | Minimal app start page (after the mockup variant is chosen) | Engineer; text `TODO(Billy)` |
+| DOC1 (#59) | C | Docusaurus scaffold, theme, navbar, full sidebar of stubs, `docs` CI job, GitHub Pages deploy, README links | Engineer |
+| DOC2 (#60) | C | Config reference generated from the config models, checked in CI | Engineer |
+| DOC3 (#61) | C | Setting up a study from a config file; Designs and counterbalancing | Agent draft |
+| DOC4 (#62) | D | Embedding in oTree, Qualtrics or another page (after embeddable mode) | Agent draft |
+| DOC5 (#63) | D | Testing the analysis on simulated data (after simulate and power) | Agent draft |
+| DOC6 (#64) | F | Self-hosting your own copy; Quick start by role; Limitations | Agent draft |
+| (Billy) | any | Overview; The demo study | Billy |
+
+Main track, phase G: the README links to both the documentation and the demo app; the governance page and the generated dictionary of data fields go up on the site; the navbar shows `v0.1.0`.
+
+Billy: after DOC1's pull request has run the `docs` check once, add `docs` to the required checks of the "protect main" ruleset. GitHub Pages is enabled (source: GitHub Actions).
 
 ## Next steps (in order)
-1. Reviewer reviews the #47 pull request; Architect merges after APPROVE and green CI.
-2. #48 (C2, participant API), then #25 and #26 once the mockups are approved.
-3. The Architect writes `private/explainers/phase-B.md` and finishes planning phase C.
-4. Billy replaces the `TODO(Billy)` comprehension wording and `aid_label` in both demo configs.
-5. Billy reads the rewritten `private/explainers/phase-A.md`.
+1. PR #52 (C2, participant API): Reviewer re-review; Architect merges after APPROVE and green CI.
+2. Billy names the mockup variant; then round 2 mockups (workspace, puzzle page, explain mode) for Billy's approval.
+3. App track: SRC, #25, #53, #54, #55; React work once the mockups are approved (START among it).
+4. Docs track, only alongside the app track: DOC1, DOC2, DOC3; later DOC4 to DOC6 as their features land.
+5. Billy writes the Overview and The demo study pages, the comprehension wording and `aid_label` in both demo configs.
 
 ## Blockers and open questions for Billy
+- Mockup variant (font and accent): decides the look of the app and of the documentation; blocks DOC1 and START and the round 2 mockups.
 - The comprehension questions in both demo configs are `TODO(Billy): text` placeholders (the answers are placeholders too): Billy writes the wording and sets the real answers.
 - The `aid_label` in both demo configs is a `TODO(Billy): text` placeholder (in the demos it means "Strategy" / "Hint").
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
@@ -78,6 +102,10 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
+- Docs site instead of a landing page: Docusaurus in `docs-site/`, GitHub Pages, minimal app start page; docs run as a parallel, capped track (Billy, 2026-12-06).
+- Agents draft factual docs pages flagged `draft_by_agent: true`; Billy writes Overview and The demo study; docs PRs get no learning note (Billy, 2026-12-06).
+- Aid `source` field (ai, human, generic, none) replaces `author_type`; `mixed` dropped (Billy, 2026-12-06).
+- Mockups: none for the start page and docs; round 2 covers only the workspace, the puzzle page and explain mode (Billy, 2026-12-06).
 - Comprehension feedback (Billy, 2026-12-06, option 3: decided): with as many attempts as options, a guesser passes by elimination when wrong question ids are shown. Fix (issue #41): a `show_wrong_questions` config switch defaulting to hidden, and demo configs with 4 options and 2 attempts.
 - strategy_demo practises one puzzle of each type, `practice_items: 3` (Billy, 2026-12-06).
 - Billy authorised the Architect session to run Engineer and Reviewer subagents and to merge phase A PRs for #2 to #6 after the Reviewer's APPROVE and green CI (2026-12-06); extended to all of phase B the same day.
