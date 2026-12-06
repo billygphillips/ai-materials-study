@@ -110,10 +110,9 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 2. Round 2 mockups (participant puzzle page, explain mode), reviewed by two agents, then Billy's approval.
 3. App track: #57, #67, #68, #25, #53, #54, #55; React work once the mockups are approved (#58 among it).
 4. Docs track, only alongside the app track: #59, #60, #61, #65, #66; later #62, #63, #64, #71 as their features land.
-5. Billy chooses a name and a licence, and edits drafted text listed in #69.
+5. Billy edits drafted text listed in #69. (Name StudyRig and the MIT licence are settled.)
 
 ## Blockers and open questions for Billy
-- Name (placeholder "AidBench"), and a licence for the repository (none yet).
 - Round 2 mockups (participant puzzle page, explain mode) to approve before the participant screens.
 - The `TODO(Billy)` placeholders in both demo configs (comprehension questions and answers, `aid_label`) get drafts in #68; Billy edits them later (#69).
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.

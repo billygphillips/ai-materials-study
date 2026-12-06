@@ -4,6 +4,11 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ## Decisions
 
+### 2026-12-06: Name: StudyRig
+- **Decision:** the template is called StudyRig: in the docs site, the README, the citation file and the API's title now, and in the app's visible text when that text is drafted (#68). The repository keeps its name `ai-materials-study` for now, so existing links, the docs address and the hosting setup stay unchanged.
+- **Why:** a rig is a set-up a lab builds once and runs many studies on, which is what the template is; the name is plain and claims nothing. No existing project, PyPI or npm package with that name was found on 6 December 2026.
+- **Alternatives:** EasyBench (taken by several projects, and "easy" is a claim), TrialBed ("trial" also suggests clinical trials or a free trial), AidBench (the placeholder).
+
 ### 2026-12-06: MIT licence and a citation file
 - **Decision:** the repository is released under the MIT licence, with a `CITATION.cff` file so that GitHub offers a citation. Third-party parts keep their own licences (for example the Roboto and Roboto Mono fonts, under the SIL Open Font Licence 1.1; their licence file ships with them when they are added).
 - **Why:** researchers should be able to copy, adapt and run the template for their own studies, including inside institutes, with as few conditions as possible; MIT is the most common licence for research software and is short enough to read.
