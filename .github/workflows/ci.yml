@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # uv reads Python 3.12 from .python-version during `uv sync`.
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: uv sync --locked
