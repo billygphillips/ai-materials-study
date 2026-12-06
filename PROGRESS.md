@@ -36,6 +36,7 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 | #33 | B8: Worked examples (then set `flow.worked_example: true` in `strategy_demo.yaml`) | #19, #20, #23 |
 | #37 | B9: Server-side comprehension check, questions in config (merged, PR #39) | B6 |
 | #38 | B10: Generic aids: configurable `aid_display`, one `aid_text` + `aid_label`, optional `generation` / `score`, `author_type` | B9 |
+| #41 | B11: Comprehension feedback: `show_wrong_questions` switch (default hidden); demo configs with 4 options and 2 attempts | B9, B10 |
 
 **Live-mode safeguards are tested in:** #18 (explain mode forced off), #21 (fake materials refused), #22 (condition choice refused), #24 (strict bot-flag profile).
 
@@ -60,19 +61,19 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 
 ## Next steps (in order)
 1. Reviewer reviews the #38 pull request; Architect merges after APPROVE and green CI.
-2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #24, #33, #38 close).
-3. Engineer continues in the order #38 -> #24 -> #33 (the comprehension question wording is Billy's: replace the `TODO(Billy)` placeholders in both demo configs) (Architect orchestrates, merges on APPROVE + green CI).
+2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #24, #33, #38, #41 close).
+3. Engineer continues in the order #38 -> #41 -> #24 -> #33 (the comprehension question wording is Billy's: replace the `TODO(Billy)` placeholders in both demo configs) (Architect orchestrates, merges on APPROVE + green CI).
 4. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
 - The comprehension questions in both demo configs are `TODO(Billy): text` placeholders (the answers are placeholders too): Billy writes the wording and sets the real answers.
-- Comprehension feedback shows which questions were wrong; with as many attempts as options, a guesser always passes by elimination. Options: hide wrong ids (config switch), or more options than attempts.
 - The `aid_label` in both demo configs is a `TODO(Billy): text` placeholder (in the demos it means "Strategy" / "Hint").
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
+- Comprehension feedback (Billy, 2026-12-06): with as many attempts as options, a guesser passes by elimination when wrong question ids are shown. Fix is issue #41: a `show_wrong_questions` config switch defaulting to hidden, and demo configs with 4 options and 2 attempts. Not part of #38.
 - strategy_demo practises one puzzle of each type, `practice_items: 3` (Billy, 2026-12-06).
 - Billy authorised the Architect session to run Engineer and Reviewer subagents and to merge phase A PRs for #2 to #6 after the Reviewer's APPROVE and green CI (2026-12-06); extended to all of phase B the same day.
 - Two audiences, two modes: researchers learn from the public site and docs; participants only see the study itself. The public site runs `mode: demo`; real studies run in `mode: live` on the researcher's own deployment (2026-12-06).
@@ -88,4 +89,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 8 / 11 | no | #18 to #23, #28 and #37 merged (checkpoint met); #38 in review; #24, #33 planned |
+| B | 8 / 12 | no | #18 to #23, #28 and #37 merged (checkpoint met); #38 in review; #41, #24, #33 planned |
