@@ -16,7 +16,30 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that rejects a repeated key (plain safe_load silently keeps the last)."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+        seen: set[Any] = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=True)
+            if key in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"duplicate key '{key}'", key_node.start_mark
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep)
 
 
 class ConfigError(ValueError):
@@ -24,9 +47,10 @@ class ConfigError(ValueError):
 
 
 class _Model(BaseModel):
-    """Base for every config block: unknown fields are errors."""
+    """Base for every config block: unknown fields are errors, and models are read-only
+    (frozen), so a validated config cannot change after its hash was taken."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 # ---------------------------------------------------------------- design
@@ -58,6 +82,24 @@ class Design(_Model):
         default=None,
         description="Condition names for between designs, for example [hint, no_hint].",
     )
+
+    @field_validator("task_types")
+    @classmethod
+    def _task_types_unique(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("task_types must not contain duplicates")
+        return value
+
+    @model_validator(mode="after")
+    def _conditions_match_design_type(self) -> Design:
+        if self.type == "between":
+            if self.conditions is None or len(self.conditions) < 2:
+                raise ValueError("a between design needs conditions with at least 2 names")
+            if len(set(self.conditions)) != len(self.conditions):
+                raise ValueError("conditions must be unique")
+        elif self.conditions is not None:
+            raise ValueError("a within design must not set conditions")
+        return self
 
 
 class Materials(_Model):
@@ -128,6 +170,12 @@ class Completion(_Model):
     redirect_url: str | None = Field(
         default=None, description="Redirect target when mode is redirect."
     )
+
+    @model_validator(mode="after")
+    def _redirect_needs_url(self) -> Completion:
+        if self.mode == "redirect" and not self.redirect_url:
+            raise ValueError("redirect_url is required when mode is redirect")
+        return self
 
 
 class Participants(_Model):
@@ -207,13 +255,22 @@ class StudyConfig(_Model):
     )
     analysis: Analysis = Field(description="Planned analyses.")
 
-    @model_validator(mode="after")
-    def _live_mode_forces_explain_mode_off(self) -> StudyConfig:
-        # Enforced here (not only in the UI) so no code path can build a live config
-        # with explain mode on. The warning is produced by validate_config below.
-        if self.mode == "live" and self.explain_mode:
-            self.explain_mode = False
-        return self
+    @model_validator(mode="before")
+    @classmethod
+    def _live_mode_forces_explain_mode_off(cls, data: Any) -> Any:
+        # The rule runs on the input, before the (frozen) model exists, so the constructor,
+        # model_validate and load_config all enforce it. The warning is produced by
+        # validate_config below. model_copy is re-validated (next method). The only way
+        # around this is model_construct, which skips validation by design; never use it
+        # for configs.
+        if isinstance(data, dict) and data.get("mode") == "live":
+            return {**data, "explain_mode": False}
+        return data
+
+    def model_copy(self, *, update: dict[str, Any] | None = None, deep: bool = False):
+        # Plain model_copy(update=...) skips validation, which would let a copy become
+        # live with explain_mode on. Re-validate so every copy obeys the same rules.
+        return type(self).model_validate({**self.model_dump(), **(update or {})})
 
 
 # ---------------------------------------------------------------- loading and validation
@@ -236,7 +293,8 @@ def validate_config(data: Any, source: str = "<config>") -> tuple[StudyConfig, l
         ]
         raise ConfigError("\n".join(lines)) from exc
     warnings: list[str] = []
-    if config.mode == "live" and data.get("explain_mode") is True:
+    # The input is valid at this point, so coercion ("yes", 1, ...) cannot fail.
+    if config.mode == "live" and TypeAdapter(bool).validate_python(data.get("explain_mode", False)):
         warnings.append(
             f"{source}: explain_mode is true but mode is live; explain_mode was forced to false"
         )
@@ -251,7 +309,7 @@ def load_config(path: str | Path) -> tuple[StudyConfig, list[str]]:
     except OSError as exc:
         raise ConfigError(f"{path}: cannot read file: {exc.strerror}") from exc
     try:
-        data = yaml.safe_load(text)  # safe_load only: never builds arbitrary Python objects
+        data = yaml.load(text, Loader=_UniqueKeyLoader)  # a SafeLoader subclass: plain data only
     except yaml.YAMLError as exc:
         raise ConfigError(f"{path}: invalid YAML: {exc}") from exc
     return validate_config(data, source=str(path))

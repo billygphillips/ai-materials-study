@@ -3,8 +3,15 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from engine.config import ConfigError, config_hash, config_json_schema, load_config
+from engine.config import (
+    ConfigError,
+    StudyConfig,
+    config_hash,
+    config_json_schema,
+    load_config,
+)
 
 MINIMAL = """
 study_id: t
@@ -167,3 +174,67 @@ def test_every_field_has_a_description() -> None:
         if "description" not in spec
     ]
     assert missing == []
+
+
+def _demo_config(tmp_path: Path, extra: str = "") -> StudyConfig:
+    return load_config(write(tmp_path, MINIMAL + extra))[0]
+
+
+def test_constructor_enforces_live_rule(tmp_path: Path) -> None:
+    data = _demo_config(tmp_path).model_dump()
+    assert StudyConfig(**{**data, "mode": "live", "explain_mode": True}).explain_mode is False
+
+
+def test_model_copy_cannot_bypass_live_rule(tmp_path: Path) -> None:
+    demo = _demo_config(tmp_path, "explain_mode: true\n")
+    assert demo.explain_mode is True
+    assert demo.model_copy(update={"mode": "live"}).explain_mode is False
+    live = _demo_config(tmp_path, "mode: live\n")
+    assert live.model_copy(update={"explain_mode": True}).explain_mode is False
+
+
+def test_config_is_read_only(tmp_path: Path) -> None:
+    live = _demo_config(tmp_path, "mode: live\n")
+    with pytest.raises(ValidationError):
+        live.explain_mode = True  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("value", ['"yes"', "1", "true"])
+def test_warning_for_any_truthy_explain_mode_in_live(tmp_path: Path, value: str) -> None:
+    _, warnings = load_config(write(tmp_path, MINIMAL + f"mode: live\nexplain_mode: {value}\n"))
+    assert len(warnings) == 1
+
+
+def test_duplicate_task_types_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="duplicates"):
+        load_config(write(tmp_path, MINIMAL.replace("[truth_chain]", "[a, a]")))
+
+
+def test_between_requires_conditions(tmp_path: Path) -> None:
+    between = MINIMAL.replace("within", "between")
+    with pytest.raises(ConfigError, match="at least 2"):
+        load_config(write(tmp_path, between))
+    with pytest.raises(ConfigError, match="unique"):
+        load_config(
+            write(tmp_path, between.replace("task_types:", "conditions: [x, x]\n  task_types:"))
+        )
+    ok = between.replace("task_types:", "conditions: [hint, no_hint]\n  task_types:")
+    assert load_config(write(tmp_path, ok))[0].design.conditions == ["hint", "no_hint"]
+
+
+def test_within_must_not_set_conditions(tmp_path: Path) -> None:
+    text = MINIMAL.replace("task_types:", "conditions: [a, b]\n  task_types:")
+    with pytest.raises(ConfigError, match="within design must not"):
+        load_config(write(tmp_path, text))
+
+
+def test_redirect_requires_url(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="redirect_url"):
+        load_config(write(tmp_path, MINIMAL + "participants: {completion: {mode: redirect}}\n"))
+
+
+def test_duplicate_yaml_key_rejected_naming_key_and_file(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError) as exc:
+        load_config(write(tmp_path, MINIMAL + "mode: demo\nmode: live\n", "dup.yaml"))
+    assert "mode" in str(exc.value)
+    assert "dup.yaml" in str(exc.value)
