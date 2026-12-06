@@ -466,15 +466,16 @@ def generate_puzzles(seed: int) -> list[Puzzle]:
 EXAMPLE_SEED = 9001  # a seed of its own: worked-example puzzles are never scored items
 
 
-def generate_example_puzzles(seed: int = EXAMPLE_SEED) -> list[Puzzle]:
+def generate_example_puzzles(seed: int = EXAMPLE_SEED, study_seed: int = 1) -> list[Puzzle]:
     """One small puzzle per task type for the worked examples (ids tc-ex, sw-ex, od-ex).
 
     The ids and the seed differ from `generate_puzzles`, and a puzzle whose prompt is one of
-    the study puzzles (seed 1, the demo file) is drawn again, so an example is never a scored
-    or practice item. They are flagged neither practice nor attention (they are not items at
-    all). The worked solutions are written by hand (materials/worked_examples.yaml).
+    the study puzzles (made from `study_seed`, default 1 like the demo file) is drawn again,
+    so an example is never a scored or practice item. They are flagged neither practice nor
+    attention (they are not items at all). The worked solutions are written by hand
+    (materials/worked_examples.yaml).
     """
-    taken = {p.item.prompt for p in generate_puzzles(1)}
+    taken = {p.item.prompt for p in generate_puzzles(study_seed)}
     puzzles: list[Puzzle] = []
     for task_type in TASK_TYPES:
         item_id = f"{_PREFIX[task_type]}-ex"

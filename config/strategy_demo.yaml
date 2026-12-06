@@ -23,7 +23,7 @@ design:
 
 materials:
   problems: materials/puzzles.yaml                # invented puzzles
-  aid_library: strategies/demo_strategies_v1.jsonl  # invented strategies
+  aid_library: aids/demo_strategies_v1.jsonl  # invented strategies
   worked_examples: materials/worked_examples.yaml  # invented solved examples, one per task type
   aid_kind: strategy_text
   aid_display: both                    # an aid step before each aided block, and the text beside each puzzle

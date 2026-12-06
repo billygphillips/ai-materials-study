@@ -8,7 +8,7 @@ Demo condition override (the rule, kept deliberately simple):
 * Only between designs: the visitor picks one of `design.conditions` and gets the first cell
   with that condition. In a within design everyone gets both conditions, so there is nothing
   to choose and the request is refused with a clear error.
-* The result is marked `demo_chosen: true` (excluded from analysis by default, later).
+* The result is marked `demo_chosen: true` (excluded from analysis by `apply_exclusions`).
   The caller still counts such a session as allocated (it passes the same counter).
 
 `cells` must come from `build_cells(config)` for the same `config`; they are not re-checked.

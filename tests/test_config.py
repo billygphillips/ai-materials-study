@@ -22,6 +22,7 @@ design:
   task_types: [truth_chain]
 materials:
   problems: materials/puzzles.yaml
+  aid_library: aids/demo_strategies_v1.jsonl
   aid_display: both
   aid_label: Aid
 caps: {max_sessions: 10, starts_per_ip_per_hour: 5}
@@ -113,6 +114,7 @@ caps: {starts_per_ip_per_hour: 5, max_sessions: 10}
 
 materials:
     problems: materials/puzzles.yaml
+    aid_library: aids/demo_strategies_v1.jsonl
     aid_label: Aid
     aid_display: both
 design:

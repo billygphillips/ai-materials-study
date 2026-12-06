@@ -25,7 +25,7 @@ design:
 
 materials:
   problems: materials/hints_puzzles.yaml
-  aid_library: strategies/demo_hints_v1.jsonl
+  aid_library: aids/demo_hints_v1.jsonl
   aid_kind: hint_text
   aid_display: with_each_item   # the hint appears with its puzzle; no aid step (required for per_item)
   aid_label: "TODO(Billy): text"  # participant-facing; in this demo it means "Hint"

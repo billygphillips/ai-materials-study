@@ -156,7 +156,7 @@
       "additionalProperties": false,
       "properties": {
         "max_attempts": {
-          "description": "Attempts allowed before the participant is stopped.",
+          "description": "Attempts allowed before the participant is stopped. Has no effect when must_pass is false: the participant continues after a failed attempt.",
           "minimum": 1,
           "title": "Max Attempts",
           "type": "integer"
@@ -458,17 +458,9 @@
           "type": "string"
         },
         "aid_library": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Path to the aid library (JSONL), relative to the repo root like problems; null if the study has no aids.",
-          "title": "Aid Library"
+          "description": "Path to the aid library (JSONL), relative to the repo root like problems. Required: every design compares an aided condition with an unaided one, so every study needs aids.",
+          "title": "Aid Library",
+          "type": "string"
         },
         "aid_selection": {
           "default": "random_within_task",
@@ -501,6 +493,7 @@
       },
       "required": [
         "problems",
+        "aid_library",
         "aid_display",
         "aid_label"
       ],

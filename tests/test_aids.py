@@ -10,8 +10,8 @@ from engine.aids import Aid, load_aids
 from engine.materials import MaterialsError, load_items
 
 ROOT = Path(__file__).resolve().parent.parent
-STRATEGIES = ROOT / "strategies" / "demo_strategies_v1.jsonl"
-HINTS = ROOT / "strategies" / "demo_hints_v1.jsonl"
+STRATEGIES = ROOT / "aids" / "demo_strategies_v1.jsonl"
+HINTS = ROOT / "aids" / "demo_hints_v1.jsonl"
 HINT_PUZZLES = ROOT / "materials" / "hints_puzzles.yaml"
 TASK_TYPES = ("truth_chain", "swap_tracking", "order_deduction")
 

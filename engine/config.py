@@ -117,10 +117,10 @@ class Materials(FrozenModel):
         description="Path to the puzzle items file, stored as written. Relative paths are "
         "relative to the repo root (the directory you run the command from)."
     )
-    aid_library: str | None = Field(
-        default=None,
-        description="Path to the aid library (JSONL), relative to the repo root like problems; "
-        "null if the study has no aids.",
+    aid_library: str = Field(
+        description="Path to the aid library (JSONL), relative to the repo root like problems. "
+        "Required: every design compares an aided condition with an unaided one, so every "
+        "study needs aids."
     )
     worked_examples: str | None = Field(
         default=None,
@@ -192,7 +192,9 @@ class ComprehensionQuestion(FrozenModel):
 class ComprehensionCheck(FrozenModel):
     must_pass: bool = Field(description="Participants must pass before the study continues.")
     max_attempts: int = Field(
-        ge=1, description="Attempts allowed before the participant is stopped."
+        ge=1,
+        description="Attempts allowed before the participant is stopped. Has no effect when "
+        "must_pass is false: the participant continues after a failed attempt.",
     )
     show_wrong_questions: bool = Field(
         default=False,

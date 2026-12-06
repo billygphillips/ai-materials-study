@@ -379,6 +379,16 @@ def test_practice_and_attention_answers_are_never_scored_even_when_wrong() -> No
     assert all(r.correct is None for r in state.responses if r.is_practice or r.is_attention)
 
 
+def test_attention_response_has_no_task_type_but_other_items_do() -> None:
+    config, cells = load("strategy_demo")
+    state, _ = walk(start(config, cells[0], 4), correct=True)
+    for r in state.responses:
+        if r.is_attention:
+            assert r.task_type is None
+        elif r.step_kind == "item":
+            assert r.task_type is not None
+
+
 # ---------------------------------------------------------------- comprehension
 
 

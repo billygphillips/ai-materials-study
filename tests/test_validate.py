@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from engine.config import config_json_schema
+from engine.config import ConfigError, config_json_schema, load_config
 from engine.validate import validate_study
 
 REPO = Path(__file__).resolve().parent.parent
@@ -48,7 +48,7 @@ def test_live_copy_is_refused_naming_fake_files(tmp_path: Path) -> None:
     result = run_cli("validate", str(path))
     assert result.returncode == 1
     assert "materials/puzzles.yaml" in result.stdout
-    assert "strategies/demo_strategies_v1.jsonl" in result.stdout
+    assert "aids/demo_strategies_v1.jsonl" in result.stdout
     assert "launch guard" in result.stdout
 
 
@@ -65,12 +65,12 @@ def test_missing_aid_library_is_named(tmp_path: Path) -> None:
 
 
 def test_hint_with_missing_item_id_is_named(tmp_path: Path) -> None:
-    lines = (REPO / "strategies/demo_hints_v1.jsonl").read_text().splitlines()
+    lines = (REPO / "aids/demo_hints_v1.jsonl").read_text().splitlines()
     first = json.loads(lines[0])
     first["item_id"] = "an-99"
     (tmp_path / "hints.jsonl").write_text("\n".join([json.dumps(first), *lines[1:]]) + "\n")
     shutil.copy(REPO / "materials/hints_puzzles.yaml", tmp_path / "p.yaml")
-    path = variant(tmp_path, DEMOS[1], "strategies/demo_hints_v1.jsonl", "hints.jsonl")
+    path = variant(tmp_path, DEMOS[1], "aids/demo_hints_v1.jsonl", "hints.jsonl")
     text = path.read_text().replace("materials/hints_puzzles.yaml", "p.yaml")
     path.write_text(text)
     report = validate_study(path, root=tmp_path)
@@ -89,8 +89,8 @@ def test_task_type_without_items_or_aids_is_reported(tmp_path: Path) -> None:
 def test_attention_item_required_unless_switched_off(tmp_path: Path) -> None:
     text = (REPO / "materials/hints_puzzles.yaml").read_text()
     (tmp_path / "p.yaml").write_text(text.replace("is_attention: true", "is_attention: false"))
-    (tmp_path / "strategies").mkdir()
-    shutil.copy(REPO / "strategies/demo_hints_v1.jsonl", tmp_path / "strategies")
+    (tmp_path / "aids").mkdir()
+    shutil.copy(REPO / "aids/demo_hints_v1.jsonl", tmp_path / "aids")
     path = variant(tmp_path, DEMOS[1], "materials/hints_puzzles.yaml", "p.yaml")
     assert any("attention" in e for e in validate_study(path, root=tmp_path).errors)
     off = path.read_text().replace("attention_item: true", "attention_item: false")
@@ -143,14 +143,14 @@ def _materials_of(demo: str) -> list[str]:
     if demo == DEMOS[0]:
         return [
             "materials/puzzles.yaml",
-            "strategies/demo_strategies_v1.jsonl",
+            "aids/demo_strategies_v1.jsonl",
             "materials/worked_examples.yaml",
         ]
-    return ["materials/hints_puzzles.yaml", "strategies/demo_hints_v1.jsonl"]
+    return ["materials/hints_puzzles.yaml", "aids/demo_hints_v1.jsonl"]
 
 
 LIVE = ("mode: demo ", "mode: live ")
-ITEMS, AIDS = "materials/puzzles.yaml", "strategies/demo_strategies_v1.jsonl"
+ITEMS, AIDS = "materials/puzzles.yaml", "aids/demo_strategies_v1.jsonl"
 EXAMPLES = "materials/worked_examples.yaml"
 
 
@@ -201,18 +201,20 @@ def test_live_config_with_all_real_materials_passes(tmp_path: Path) -> None:
     assert validate_study(path, root=tmp_path).errors == ()
 
 
-def test_null_aid_library_is_an_error(tmp_path: Path) -> None:
-    path = make_root(
-        tmp_path,
-        edits={DEMOS[0]: ("aid_library: strategies/demo_strategies_v1.jsonl", "aid_library: null")},
-    )
-    errors = validate_study(path, root=tmp_path).errors
-    assert any("no aid_library" in e for e in errors)
+def test_missing_or_null_aid_library_is_a_config_error(tmp_path: Path) -> None:
+    """aid_library is required: every design compares aided with unaided."""
+    for replacement in ("aid_library: null", ""):
+        path = make_root(
+            tmp_path,
+            edits={DEMOS[0]: ("aid_library: aids/demo_strategies_v1.jsonl", replacement)},
+        )
+        with pytest.raises(ConfigError, match="aid_library"):
+            load_config(path)
 
 
 def test_aid_with_item_of_another_task_type_is_named(tmp_path: Path) -> None:
     path = make_root(tmp_path, DEMOS[1])
-    aids = tmp_path / "strategies/demo_hints_v1.jsonl"
+    aids = tmp_path / "aids/demo_hints_v1.jsonl"
     aids.write_text(aids.read_text().replace('"task_type": "anagram"', '"task_type": "other"', 1))
     errors = validate_study(path, root=tmp_path).errors
     assert any("hint-an-01" in e and "task_type 'other'" in e for e in errors)
@@ -220,7 +222,7 @@ def test_aid_with_item_of_another_task_type_is_named(tmp_path: Path) -> None:
 
 def test_per_item_aid_without_item_id_is_named(tmp_path: Path) -> None:
     path = make_root(tmp_path, DEMOS[1])
-    aids = tmp_path / "strategies/demo_hints_v1.jsonl"
+    aids = tmp_path / "aids/demo_hints_v1.jsonl"
     first, *rest = aids.read_text().splitlines()
     record = json.loads(first)
     del record["item_id"]

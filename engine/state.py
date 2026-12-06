@@ -163,7 +163,11 @@ class Response(FrozenModel):
     step_kind: StepKind = Field(description="Kind of the step answered.")
     item_id: str | None = Field(default=None, description="Item answered, if any.")
     block_index: int | None = Field(default=None, description="Block of the item, if any.")
-    task_type: str | None = Field(default=None, description="Task type of the item's block.")
+    task_type: str | None = Field(
+        default=None,
+        description="Task type of the item's block. Null for the attention item, which "
+        "belongs to no task type.",
+    )
     aided: bool | None = Field(default=None, description="Whether the item's block was aided.")
     chosen_option: str | None = Field(default=None, description="Option id chosen, if any.")
     correct: bool | None = Field(
@@ -385,9 +389,9 @@ def make_state(
     # Read each file once: hash these bytes and parse the same bytes, so the stored hash
     # always describes the frozen content.
     problems_bytes = (root_dir / config.materials.problems).read_bytes()
-    aid_bytes = (root_dir / (config.materials.aid_library or "")).read_bytes()
+    aid_bytes = (root_dir / config.materials.aid_library).read_bytes()
     items = parse_items(problems_bytes.decode("utf-8"), config.materials.problems)
-    aids = parse_aids(aid_bytes.decode("utf-8"), config.materials.aid_library or "")
+    aids = parse_aids(aid_bytes.decode("utf-8"), config.materials.aid_library)
     selection = select(config, cell, items, aids, seed)
 
     # Worked examples: one per task type, frozen for the aided blocks only.
@@ -574,7 +578,7 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
         clock_skew=clock_skew,
         timestamp=now,
     )
-    if step.block_index is not None:
+    if step.block_index is not None and not step.is_attention:
         response = response.model_copy(
             update={"task_type": state.selection.blocks[step.block_index].task_type}
         )

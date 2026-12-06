@@ -5,8 +5,9 @@ further and opens the materials and aid library to check that they agree with th
 and with each other. It also holds the launch guard: a live study must not use fake
 materials. It reads files by path only; there is no web, database or network code here.
 
-Paths in the config (`materials.problems`, `materials.aid_library`) are relative to the
-repo root. By default the root is the current directory; callers may pass another `root`.
+Paths in the config (`materials.problems`, `materials.aid_library`,
+`materials.worked_examples`) are relative to the repo root. By default the root is the
+current directory; callers may pass another `root`.
 """
 
 from __future__ import annotations
@@ -64,19 +65,13 @@ def validate_loaded_study(
     except DesignError as exc:
         errors.append(f"{source}: design: {exc}")
     items = _load_or_report(load_items, root_dir / config.materials.problems, errors)
-    aids: tuple[Aid, ...] | None = None
-    aid_path = None
-    if config.materials.aid_library is not None:
-        aid_path = root_dir / config.materials.aid_library
-        aids = _load_or_report(load_aids, aid_path, errors)
-    else:
-        # Every design compares an aided condition with an unaided one, so aids are required.
-        errors.append(f"{source}: no aid_library, but the design needs aids to compare")
+    aid_path = root_dir / config.materials.aid_library
+    aids = _load_or_report(load_aids, aid_path, errors)
 
     if items is not None:
         errors += _check_items(config, items, config.materials.problems)
     if items is not None and aids is not None:
-        errors += _check_aids(config, items, aids, config.materials.aid_library or "")
+        errors += _check_aids(config, items, aids, config.materials.aid_library)
     examples: tuple[WorkedExample, ...] | None = None
     if config.flow.worked_example:
         if config.materials.worked_examples is None:

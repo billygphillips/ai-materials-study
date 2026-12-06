@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/) once it has a release.
+
+## [Unreleased]
+
+### Added
+- Phase A (foundations): a Python and React project with continuous integration, a health
+  check, a database connection and a live demo site.
+- Phase B (the study engine): a validated study config (demo and live modes, with a JSON
+  Schema), invented demo puzzles, aids and worked examples, balanced assignment to
+  conditions, a session state machine with server-side scoring, comprehension check,
+  practice items and an attention item, quality flags and exclusions, provenance for every
+  session, and the `validate` and `schema` command-line tools.
+
+### Changed
+- The aid library folder is `aids/` (it was `strategies/`), and `materials.aid_library` is
+  required in every study config.
