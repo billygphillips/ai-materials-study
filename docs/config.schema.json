@@ -165,13 +165,83 @@
           "description": "Participants must pass before the study continues.",
           "title": "Must Pass",
           "type": "boolean"
+        },
+        "questions": {
+          "description": "The questions. The server scores the answers; a pass needs all correct.",
+          "items": {
+            "$ref": "#/$defs/ComprehensionQuestion"
+          },
+          "minItems": 1,
+          "title": "Questions",
+          "type": "array"
         }
       },
       "required": [
         "must_pass",
-        "max_attempts"
+        "max_attempts",
+        "questions"
       ],
       "title": "ComprehensionCheck",
+      "type": "object"
+    },
+    "ComprehensionOption": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Option id, for example A.",
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "description": "Option text shown to the participant.",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "ComprehensionOption",
+      "type": "object"
+    },
+    "ComprehensionQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "description": "Id of the correct option. An answer key: never sent to the browser.",
+          "title": "Answer",
+          "type": "string"
+        },
+        "id": {
+          "description": "Question id, unique within the check.",
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "options": {
+          "description": "Answer options (ids unique within the question).",
+          "items": {
+            "$ref": "#/$defs/ComprehensionOption"
+          },
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        },
+        "prompt": {
+          "description": "Question text shown to the participant.",
+          "title": "Prompt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "prompt",
+        "options",
+        "answer"
+      ],
+      "title": "ComprehensionQuestion",
       "type": "object"
     },
     "Design": {

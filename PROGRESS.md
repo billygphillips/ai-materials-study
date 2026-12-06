@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 merged (PR #32); #22 merged (PR #34); #28 merged (PR #35); #23 in review (B6). Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 merged (PR #32); #22 merged (PR #34); #28 merged (PR #35); #23 merged (PR #36); #37 in review (B9). Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,9 +13,9 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done: PR #35 (#28, B5b) merged. Implemented #23 (B6) on `feat/state-machine`: `engine/state.py` (frozen `SessionState`, `make_state`, `advance`, `public_state`, step list built once, revisions and idempotent retries, practice phase, comprehension failure handling, scratch pad record and cap, launch guard at session start, frozen items/aids and file SHA-256s), `engine/scoring.py` (`score`, `practice_feedback`), `validate_loaded_study` split out of `validate_study`. `strategy_demo` now has `practice_items: 3`. Tests in `tests/test_state.py`, `tests/test_scoring.py`. Learning note added to private notes.
-- Branches open: `feat/state-machine`
-- Pull requests open: B6 (#23), awaiting Reviewer
+- Done: PR #36 (#23, B6) merged. Implemented #37 (B9) on `feat/comprehension`: `flow.comprehension_check.questions` in the config (frozen models, validation), server-side scoring in `engine/state.py` (payload `{"answers": {question_id: option_id}}`, `passed` rejected, each attempt recorded on the response as `comprehension`), public questions without answers and `comprehension_wrong_question_ids` after a failed attempt, demo configs with 2 placeholder questions each (`TODO(Billy): text`), schema regenerated (config hashes changed), tests, learning note in private notes.
+- Branches open: `feat/comprehension`
+- Pull requests open: B9 (#37), awaiting Reviewer
 - Notes for #24: responses carry step kind, item id, block, task type, aided, chosen option, `correct` (scored items only; null for practice and attention), response time, flags and scratch text. The attention item's answer key is in `state.items`; #24 checks the attention response against it. Recording events (paste, copy, blur, visibility) and the honeypot is in issue #24 (first acceptance criterion); the state machine does not record them. `public_state` item steps of aided strategy blocks include `strategy_text` (not the attention item). A response with `clock_skew: true` has `response_ms` null: do not count it as too fast. `ended_at` is set for complete and screened-out sessions.
 - Notes for #33: the `example` step is skipped in `build_steps` (TODO(#33)).
 - Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow.
@@ -57,13 +57,13 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #23 pull request; Architect merges after APPROVE and green CI.
-2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #23, #24, #33 close).
-3. Engineer continues with #24, then #33 (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #37 pull request; Architect merges after APPROVE and green CI.
+2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #24, #33, #37 close).
+3. Engineer continues with #24, then #33 (the comprehension question wording is Billy's: replace the `TODO(Billy)` placeholders in both demo configs) (Architect orchestrates, merges on APPROVE + green CI).
 4. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
-- The comprehension check has no questions in the config yet (text is Billy's): the state machine takes `{passed: bool}` from the caller (marked `TODO(#37)`). Server-side comprehension scoring is issue #37.
+- The comprehension questions in both demo configs are `TODO(Billy): text` placeholders (the answers are placeholders too): Billy writes the wording and sets the real answers.
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 
@@ -84,4 +84,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 6 / 9 | no | #18 to #22 and #28 merged (checkpoint met); #23 in review; #24, #33 planned |
+| B | 7 / 10 | no | #18 to #23 and #28 merged (checkpoint met); #37 in review; #24, #33 planned |

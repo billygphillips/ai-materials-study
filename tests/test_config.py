@@ -53,7 +53,14 @@ exclusions:
   - incomplete_session
   - bot_flag_score_at_least: 2
 flow:
-  comprehension_check: {must_pass: true, max_attempts: 3}
+  comprehension_check:
+    must_pass: true
+    max_attempts: 3
+    questions:
+      - id: q1
+        prompt: "TODO(Billy): comprehension question 1"
+        options: [{id: A, text: "TODO(Billy): option A"}, {id: B, text: "TODO(Billy): option B"}]
+        answer: A
 checks: {log_events: [paste, copy, blur, visibility]}
 participants:
   allowlist: null
@@ -269,3 +276,46 @@ def test_aid_selection_accepts_per_item(tmp_path: Path) -> None:
         "problems: materials/puzzles.yaml", "problems: x.yaml\n  aid_selection: per_item"
     )
     assert load_config(write(tmp_path, text))[0].materials.aid_selection == "per_item"
+
+
+def comprehension_text(questions: str) -> str:
+    return (
+        MINIMAL
+        + "flow:\n  comprehension_check:\n    must_pass: true\n    max_attempts: 2\n"
+        + questions
+    )
+
+
+QUESTION = (
+    '      - {id: q1, prompt: "p", options: [{id: A, text: "a"}, {id: B, text: "b"}], answer: A}\n'
+)
+
+
+def test_comprehension_questions_load(tmp_path: Path) -> None:
+    config, _ = load_config(write(tmp_path, comprehension_text("    questions:\n" + QUESTION)))
+    assert config.flow.comprehension_check.questions[0].answer == "A"
+
+
+def test_comprehension_duplicate_question_id_rejected(tmp_path: Path) -> None:
+    text = comprehension_text("    questions:\n" + QUESTION + QUESTION)
+    with pytest.raises(ConfigError, match="question ids must be unique"):
+        load_config(write(tmp_path, text))
+
+
+def test_comprehension_answer_not_an_option_rejected(tmp_path: Path) -> None:
+    text = comprehension_text("    questions:\n" + QUESTION.replace("answer: A", "answer: Z"))
+    with pytest.raises(ConfigError, match="answer 'Z' is not one of"):
+        load_config(write(tmp_path, text))
+
+
+def test_comprehension_duplicate_option_id_rejected(tmp_path: Path) -> None:
+    text = comprehension_text("    questions:\n" + QUESTION.replace("id: B", "id: A"))
+    with pytest.raises(ConfigError, match="option ids must be unique"):
+        load_config(write(tmp_path, text))
+
+
+def test_enabled_comprehension_check_needs_a_question(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="questions"):
+        load_config(write(tmp_path, comprehension_text("    questions: []\n")))
+    with pytest.raises(ConfigError, match="questions"):
+        load_config(write(tmp_path, comprehension_text("")))

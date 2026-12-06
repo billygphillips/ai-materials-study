@@ -31,7 +31,24 @@ materials:
 
 flow:
   consent: true
-  comprehension_check: {must_pass: true, max_attempts: 3}
+  comprehension_check:
+    must_pass: true
+    max_attempts: 3
+    questions:
+      - id: q1
+        prompt: "TODO(Billy): comprehension question 1"
+        options:
+          - {id: A, text: "TODO(Billy): option A"}
+          - {id: B, text: "TODO(Billy): option B"}
+          - {id: C, text: "TODO(Billy): option C"}
+        answer: B
+      - id: q2
+        prompt: "TODO(Billy): comprehension question 2"
+        options:
+          - {id: A, text: "TODO(Billy): option A"}
+          - {id: B, text: "TODO(Billy): option B"}
+          - {id: C, text: "TODO(Billy): option C"}
+        answer: A
   scratch_pad: {enabled: true, record: false}  # offered, but nothing is stored
   final_questions: []
 
