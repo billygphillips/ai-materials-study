@@ -21,6 +21,9 @@ class Provenance(FrozenModel):
     config_hash: str = Field(description="SHA-256 of the normalised study config.")
     problems_sha256: str = Field(description="SHA-256 of the problems file used.")
     aid_library_sha256: str = Field(description="SHA-256 of the aid library file used.")
+    worked_examples_sha256: str | None = Field(
+        description="SHA-256 of the worked examples file used; null if the study has none."
+    )
     aid_library_version: str = Field(
         description="Version of the aid library; its SHA-256 while the file format has no version."
     )
@@ -42,6 +45,7 @@ def provenance(state: SessionState, git_commit: str | None = None) -> Provenance
         config_hash=state.config_hash,
         problems_sha256=state.problems_sha256,
         aid_library_sha256=state.aid_library_sha256,
+        worked_examples_sha256=state.worked_examples_sha256,
         aid_library_version=state.aid_library_sha256,
         git_commit=git_commit or None,
         seed=state.seed,
