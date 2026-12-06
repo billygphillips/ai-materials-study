@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2), #4 (A3) and #5 (A4) are merged (PRs #10, #11, #12, #13); #6 (A5) is open as a pull request; #7 and #8 not started. Both CI checks `python` and `web` have now run on GitHub, so Billy can do #8 (ruleset) any time.
+A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2), #4 (A3) and #5 (A4) are merged (PRs #10, #11, #12, #13); #6 (A5) is open as a pull request; #7 and #8 not started. Billy configured #8 (A7): the "protect main" ruleset now requires `python` and `web` (verified via the API; #8 closed).
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5)
@@ -40,7 +40,7 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 ## Next steps (in order)
 1. Reviewer reviews the A5 pull request; merge after APPROVE and green CI (`python` and `web`).
 2. Engineer starts #7 (A6, Render deploy); the `api/Dockerfile` is meant to be reused (listens on `$PORT`, reads `GIT_COMMIT`).
-3. Billy does the Render steps in #7 and the ruleset step in #8 (add `python` and `web`; both have run, so #8 can be done now).
+3. Billy does the Render steps in #7 and the ruleset step in #8 (add `python` and `web`; both have run, and #8 is done).
 
 ## Blockers and open questions for Billy
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
@@ -62,4 +62,4 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 ## Phase status
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
-| A | 4 / 7 | no | #6 in review |
+| A | 5 / 7 | no | #6 in review; #7 next |

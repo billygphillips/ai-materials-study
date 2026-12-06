@@ -5,8 +5,10 @@ FROM python:3.12-slim
 # Same uv version as CI (.github/workflows/ci.yml).
 COPY --from=ghcr.io/astral-sh/uv:0.10.7 /uv /usr/local/bin/uv
 
+# UV_PYTHON_DOWNLOADS=never: use the image's Python, never download another one.
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
 
