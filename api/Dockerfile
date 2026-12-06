@@ -21,6 +21,11 @@ RUN uv sync --locked --no-dev --no-install-project
 # App code and migration config change often, so they come last.
 COPY alembic.ini ./
 COPY api ./api
+# The engine and the study files the configs point to (paths are relative to /app).
+COPY engine ./engine
+COPY config ./config
+COPY materials ./materials
+COPY aids ./aids
 
 RUN useradd --system --uid 1000 --no-create-home app
 USER app

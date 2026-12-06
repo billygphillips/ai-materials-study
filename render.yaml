@@ -23,6 +23,10 @@ services:
       # URL, so Billy pastes this once after the first deploy (docs/deploy.md).
       - key: CORS_ORIGINS
         sync: false
+      # The studies this deployment serves (plain value, no secrets). Invalid configs stop
+      # the API from starting.
+      - key: STUDY_CONFIGS
+        value: config/strategy_demo.yaml,config/hints_demo.yaml
       # The API reads RENDER_GIT_COMMIT (set by Render) when GIT_COMMIT is absent.
 
   - type: web
