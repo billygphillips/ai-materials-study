@@ -27,6 +27,11 @@ services:
       # the API from starting.
       - key: STUDY_CONFIGS
         value: config/strategy_demo.yaml,config/hints_demo.yaml
+      # Trust X-Forwarded-For from any peer. Safe only because the API is reachable solely
+      # through Render's proxy; it makes the per-IP start limit see the visitor, not the
+      # proxy. See docs/deploy.md for the post-deploy spoofing check.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
       # The API reads RENDER_GIT_COMMIT (set by Render) when GIT_COMMIT is absent.
 
   - type: web

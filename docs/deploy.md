@@ -28,6 +28,16 @@ curl https://<api>.onrender.com/health/db   # {"db":"ok"}
 ```
 Then open `https://<web>.onrender.com` in a private window: it should show "API: ok". If it shows an error, check `VITE_API_URL` and `CORS_ORIGINS`.
 
+## Client IP and the start rate limit
+The API limits session starts per client IP. Behind Render's proxy the socket peer is the proxy, so the image runs uvicorn with `--proxy-headers` and `FORWARDED_ALLOW_IPS` (set to `*` in `render.yaml`, which is safe only because the API is reachable solely through Render's proxy). Then uvicorn takes the client address from `X-Forwarded-For`.
+
+Caveat: if Render appends to an `X-Forwarded-For` the client sent, instead of replacing it, the left-most entry can be spoofed and the limit bypassed. After the first deploy, check it (use a study with a low `starts_per_ip_per_hour`, and expect 429 after the limit):
+```
+for i in $(seq 1 30); do curl -s -o /dev/null -w "%{http_code} " -X POST https://<api>.onrender.com/api/studies/hints_demo/sessions \
+  -H 'content-type: application/json' -H "X-Forwarded-For: 10.0.0.$i" -d "{\"participant_id\":\"spoof$i\",\"experiment_id\":\"e\"}"; done
+```
+If every start succeeds (no 429 after 10) the spoofed header is trusted: the limit can be bypassed; open the follow-up issue on hardening the client IP. Delete the test sessions afterwards (or they count towards the cap).
+
 ## Deploying changes
 - **Automatic:** `autoDeployTrigger: checksPass` means each push to `main` deploys only after all its GitHub checks pass (Render skips the deploy if a check fails or none is found).
 - **Manual:** service page, Manual Deploy, Deploy latest commit. After editing environment variables on the static site, do this.

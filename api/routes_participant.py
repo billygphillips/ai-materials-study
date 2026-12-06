@@ -115,7 +115,13 @@ _ERRORS = {
     401: {"model": ErrorBody, "description": "Missing or unknown session token."},
     409: {"model": ErrorBody, "description": "Conflict: see the message."},
     413: {"model": ErrorBody, "description": "Request body too large."},
-    422: {"model": ErrorBody, "description": "The request or the payload is not valid."},
+    422: {
+        "model": ErrorBody,
+        "description": "The request or the payload is not valid. Our own checks (bad payload, "
+        'unknown condition) return {"detail": "<message>"}; FastAPI\'s request validation '
+        '(wrong shape or type) returns {"detail": [{"loc": [...], "msg": "...", "type": '
+        '"..."}]}, a list.',
+    },
 }
 
 
@@ -202,10 +208,8 @@ def start_session(
     # Short transaction: allocate (takes the counter row lock, held until commit), check the
     # cap, build and store the session, commit.
     counter = repo.allocate_counter(db, study)
-    if (
-        repo.count_sessions(db, study_id) >= config.caps.max_sessions
-        or counter >= config.caps.max_sessions
-    ):
+    # Caps are decided by counting sessions of the study, never by the counter.
+    if repo.count_sessions(db, study_id) >= config.caps.max_sessions:
         raise HTTPException(status_code=409, detail="the study is full: no more sessions allowed")
     try:
         assignment = assign(
