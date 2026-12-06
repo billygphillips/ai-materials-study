@@ -43,6 +43,9 @@ If every start succeeds (no 429 after 10) the spoofed header is trusted: the lim
 - **Manual:** service page, Manual Deploy, Deploy latest commit. After editing environment variables on the static site, do this.
 - **Blueprint changes** (`render.yaml`): Render syncs them when `main` updates. New `sync: false` variables are not prompted for after creation; add them by hand in Environment.
 
+### Data from before the aid source field (migration 0004)
+Nothing is deleted. Response rows written before the migration keep `aid_source` NULL, which means "recorded before aid sources existed" (analysis should treat it as unknown, not as no aid). A session started before the change keeps working: its stored aids are converted when it is loaded (`author_type` ai or human becomes `source`). A session whose aids have `mixed` or no author type gets a 409 ("created by an older version; please start a new session"). The `studies` row for each demo has its file hashes refreshed when the API starts. Sessions from before the change are demo data, so starting new ones is enough.
+
 ## Roll back
 Service page, **Deploys**, Rollback on an earlier successful deploy, confirm. Caveats: the Dashboard turns auto-deploy **off** for that service (turn it back on under Settings, Auto-Deploy, After CI Checks Pass, once fixed), and database migrations are not undone. A rollback also restores that deploy's environment variables, for that deploy only.
 

@@ -146,6 +146,10 @@ class ResponseRow(Base):
     block_index: Mapped[int | None] = mapped_column(Integer, default=None)
     task_type: Mapped[str | None] = mapped_column(String(50), default=None)
     aided: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    # Source of the aid shown with the step (ai, human, generic, none); none if no aid was
+    # shown. NULL means "recorded before aid sources existed" (rows older than migration
+    # 0004). Code always sets a real value on new rows; there is no database default.
+    aid_source: Mapped[str | None] = mapped_column(String(20), default=None)
     chosen_option: Mapped[str | None] = mapped_column(String(100), default=None)
     correct: Mapped[bool | None] = mapped_column(Boolean, default=None)
     value: Mapped[str | None] = mapped_column(Text, default=None)

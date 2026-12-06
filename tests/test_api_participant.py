@@ -628,3 +628,85 @@ def test_git_commit_unknown_is_stored_as_null(tmp_path: Path, monkeypatch) -> No
     api.start()
     with api.db() as db:
         assert db.scalars(select(StudySession)).one().git_commit is None
+
+
+# Sessions frozen before the aid source field ----------------------------------------------
+
+
+def make_legacy(api: Api, author_type: str | None) -> None:
+    """Rewrite the stored state the way the previous version froze it."""
+    with api.db() as db, db.begin():
+        row = db.scalars(select(StudySession)).one()
+        state = json.loads(json.dumps(row.state))
+        for aid in state["aids"]:
+            aid["source"] = aid.pop("source_run")  # the run id used to be called source
+            if author_type is not None:
+                aid["author_type"] = author_type
+        row.state = state
+
+
+def test_legacy_frozen_session_resumes_and_advances(api: Api) -> None:
+    started = api.start("strategy_demo").json()
+    token = started["token"]
+    config = api.app.state.studies["strategy_demo"].config
+    state, revision = started["state"], started["revision"]
+    for _ in range(3):  # a few responses recorded by the "old version"
+        step = api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": revision, "payload": payload_for(state, config)},
+        ).json()
+        state, revision = step["state"], step["revision"]
+    with api.db() as db, db.begin():  # the old version had no aid_source anywhere
+        row = db.scalars(select(StudySession)).one()
+        stored = json.loads(json.dumps(row.state))
+        for response in stored["responses"]:
+            del response["aid_source"]
+        row.state = stored
+        for r in db.scalars(select(ResponseRow)):
+            r.aid_source = None
+    make_legacy(api, "ai")
+    resumed = api.client.get("/api/session", headers=auth(token))
+    assert resumed.status_code == 200
+    assert "source" not in json.dumps(resumed.json())
+    advanced = api.client.post(
+        "/api/session/advance",
+        headers=auth(token),
+        json={"revision": revision, "payload": payload_for(state, config)},
+    )
+    assert advanced.status_code == 200, advanced.text
+    with api.db() as db:
+        stored = repo.session_state(db.scalars(select(StudySession)).one())
+        assert {a.source for a in stored.aids} == {"ai"}  # converted and saved in the new form
+        assert all(a.source_run for a in stored.aids)
+        assert [r.aid_source for r in stored.responses[:3]] == [None, None, None]
+        assert [r.aid_source for r in stored.responses[3:]] == ["none"]  # real value, no aid yet
+        rows = db.scalars(select(ResponseRow).order_by(ResponseRow.step_index)).all()
+        assert [r.aid_source for r in rows] == [None, None, None, "none"]
+
+
+@pytest.mark.parametrize("author_type", ["mixed", None])
+def test_legacy_session_that_cannot_be_converted_gets_409(
+    api: Api, author_type: str | None
+) -> None:
+    started = api.start("strategy_demo").json()
+    token = started["token"]
+    make_legacy(api, author_type)
+    if author_type is None:  # an old aid without author_type: only the old run id remains
+        with api.db() as db, db.begin():
+            row = db.scalars(select(StudySession)).one()
+            state = json.loads(json.dumps(row.state))
+            for aid in state["aids"]:
+                aid["author_type"] = None
+            row.state = state
+    for response in (
+        api.client.get("/api/session", headers=auth(token)),
+        api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": 0, "payload": {}},
+        ),
+    ):
+        assert response.status_code == 409
+        assert "older version" in response.json()["detail"]
+        assert "start a new session" in response.json()["detail"]

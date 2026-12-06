@@ -47,7 +47,7 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 
-from engine.aids import Aid, parse_aids
+from engine.aids import Aid, AidSource, parse_aids
 from engine.base import FrozenModel
 from engine.config import ComprehensionCheck, ScratchPad, StudyConfig, config_hash
 from engine.design import Cell, build_cells
@@ -169,6 +169,12 @@ class Response(FrozenModel):
         "belongs to no task type.",
     )
     aided: bool | None = Field(default=None, description="Whether the item's block was aided.")
+    aid_source: AidSource | None = Field(
+        description="Source (ai, human, generic, none) of the aid shown with this step, frozen "
+        "from the aid library. none when no aid was shown (unaided, practice, attention and "
+        "non-item steps). Null means unknown: recorded before aid sources existed (only in "
+        "sessions started by an older version). Always set explicitly for new responses.",
+    )
     chosen_option: str | None = Field(default=None, description="Option id chosen, if any.")
     correct: bool | None = Field(
         default=None,
@@ -572,6 +578,7 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
         item_id=step.item_id,
         block_index=step.block_index,
         aided=step.aided,
+        aid_source=_aid_source(state, step),
         is_practice=step.is_practice,
         is_attention=step.is_attention,
         response_ms=response_ms,
@@ -647,6 +654,24 @@ def _score_comprehension(
     return ComprehensionAttempt(
         attempt=attempt_number, answers=tuple(chosen), wrong_question_ids=tuple(wrong)
     )
+
+
+def _aid_source(state: SessionState, step: Step) -> AidSource:
+    """Source of the aid the participant saw with this step; none if there was none.
+
+    Under `before_block` the item steps carry no aid id, but the block's aid was shown just
+    before them, so an item in an aided block still counts as aided by that aid.
+    """
+    aid_id = step.aid_id
+    if (
+        aid_id is None
+        and step.kind == "item"
+        and step.aided
+        and not step.is_attention
+        and step.block_index is not None
+    ):
+        aid_id = state.selection.blocks[step.block_index].aid_ids[0]
+    return state.aid(aid_id).source if aid_id else "none"
 
 
 def _answer(

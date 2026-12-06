@@ -27,6 +27,10 @@ class Provenance(FrozenModel):
     aid_library_version: str = Field(
         description="Version of the aid library; its SHA-256 while the file format has no version."
     )
+    aid_sources: tuple[str, ...] = Field(
+        description="Sorted distinct sources (ai, human, generic, none) of the aids frozen "
+        "into the session; empty if it used no aid."
+    )
     git_commit: str | None = Field(
         description="Commit of the code that ran the session, as passed in by the caller; "
         "null if unknown."
@@ -47,6 +51,7 @@ def provenance(state: SessionState, git_commit: str | None = None) -> Provenance
         aid_library_sha256=state.aid_library_sha256,
         worked_examples_sha256=state.worked_examples_sha256,
         aid_library_version=state.aid_library_sha256,
+        aid_sources=tuple(sorted({a.source for a in state.aids})),
         git_commit=git_commit or None,
         seed=state.seed,
         cell_id=state.cell.id,
