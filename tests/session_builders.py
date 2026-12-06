@@ -13,6 +13,8 @@ from engine.state import SessionState, advance, make_state
 
 ROOT = Path(__file__).resolve().parent.parent
 T0 = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+# Human-looking times: well above 3 s and varied (coefficient of variation about 0.5).
+CLEAN_SECONDS = [12.0, 25.0, 8.0, 40.0, 15.0, 31.0, 19.0]
 
 
 def load(name: str = "strategy_demo") -> tuple[StudyConfig, tuple[Cell, ...]]:
@@ -35,7 +37,7 @@ def play(
     cell: Cell,
     *,
     seed: int = 1,
-    seconds: float | list[float] = 10.0,
+    seconds: float | list[float] = CLEAN_SECONDS,
     correct: bool | list[bool] = True,
     attention_correct: bool = True,
     events: dict[int, list[str]] | None = None,
