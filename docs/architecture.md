@@ -48,3 +48,7 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 ### 2026-12-06: Model allocation and Git responsibilities for agents
 - **Decision:** see `docs/agents/WORKFLOW.md` sections "Models" and "Git responsibilities".
 - **Why:** match model strength to the risk of the work; make every merge go through review, green CI and Billy's go-ahead.
+
+### 2026-12-06: Subagent orchestration in phase A
+- **Decision:** Billy authorised the Architect session to run Engineer and Reviewer subagents (Engineer on Sonnet 5.5, a fresh Reviewer on Opus 5.5 per pull request) and to merge pull requests for #2 to #6 after the Reviewer's APPROVE and green CI. Billy still acts at #7 (Render) and #8 (ruleset).
+- **Why:** speed, while keeping the review and CI gates.
