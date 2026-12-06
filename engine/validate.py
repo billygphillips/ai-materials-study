@@ -48,7 +48,7 @@ def validate_study(config_path: str | Path, root: str | Path | None = None) -> V
 def validate_loaded_study(
     config: StudyConfig,
     warnings: tuple[str, ...],
-    root: Path,
+    root_dir: Path,
     source: str,
 ) -> ValidationReport:
     """The checks of `validate_study` for a config that is already loaded.
@@ -57,13 +57,11 @@ def validate_loaded_study(
     validate (including a live study with fake materials) can never begin a session.
     `source` only labels messages.
     """
-    root_dir = root
-    config_path = source
     errors: list[str] = []
     try:
         build_cells(config)
     except DesignError as exc:
-        errors.append(f"{config_path}: design: {exc}")
+        errors.append(f"{source}: design: {exc}")
     items = _load_or_report(load_items, root_dir / config.materials.problems, errors)
     aids: tuple[Aid, ...] | None = None
     aid_path = None
@@ -72,7 +70,7 @@ def validate_loaded_study(
         aids = _load_or_report(load_aids, aid_path, errors)
     else:
         # Every design compares an aided condition with an unaided one, so aids are required.
-        errors.append(f"{config_path}: no aid_library, but the design needs aids to compare")
+        errors.append(f"{source}: no aid_library, but the design needs aids to compare")
 
     if items is not None:
         errors += _check_items(config, items, config.materials.problems)

@@ -40,11 +40,11 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 
-from engine.aids import Aid, load_aids
+from engine.aids import Aid, parse_aids
 from engine.base import FrozenModel
-from engine.config import StudyConfig, config_hash
+from engine.config import ScratchPad, StudyConfig, config_hash
 from engine.design import Cell, build_cells
-from engine.materials import Item, load_items
+from engine.materials import Item, parse_items
 from engine.scoring import PracticeFeedback, ScoringError, practice_feedback, score
 from engine.select import Selection, select
 from engine.validate import validate_loaded_study
@@ -110,7 +110,9 @@ class Step(FrozenModel):
     item_id: str | None = Field(default=None, description="Item shown (practice and item steps).")
     aid_id: str | None = Field(
         default=None,
-        description="Aid shown: the block's strategy (aid step) or the item's hint (item step).",
+        description="Aid shown: the block's strategy (aid steps, and the item steps of aided "
+        "strategy blocks, for the strategy box beside the puzzle) or the item's hint (item "
+        "steps with hints). Never set for the attention item.",
     )
     name: str | None = Field(default=None, description="Question name for final steps.")
     is_practice: bool = Field(default=False, description="True for practice items.")
@@ -135,7 +137,17 @@ class Response(FrozenModel):
         default=None,
         description="Text answer (recall, final), or consent / comprehension outcome.",
     )
-    response_ms: int = Field(ge=0, description="Milliseconds from the step shown to the submit.")
+    response_ms: int | None = Field(
+        default=None,
+        ge=0,
+        description="Milliseconds from the step shown to the submit; null if the clock went "
+        "backwards (see clock_skew).",
+    )
+    clock_skew: bool = Field(
+        default=False,
+        description="True if the submit time was before the step was shown. The time is then "
+        "unknown, not 0, so quality flags must not count it as too fast.",
+    )
     is_practice: bool = Field(default=False, description="Practice response: never scored.")
     is_attention: bool = Field(default=False, description="Attention-check response.")
     scratch_text: str | None = Field(
@@ -173,7 +185,9 @@ class SessionState(FrozenModel):
     )
     started_at: AwareDatetime = Field(description="When the session started (UTC).")
     step_shown_at: AwareDatetime = Field(description="When the current step was shown (UTC).")
-    completed_at: AwareDatetime | None = Field(default=None, description="When it finished.")
+    ended_at: AwareDatetime | None = Field(
+        default=None, description="When the session ended: completed or screened out."
+    )
 
     @property
     def mode(self) -> str:
@@ -209,10 +223,6 @@ def _utc(now: datetime) -> datetime:
     return now.astimezone(UTC)
 
 
-def _sha256_of_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def build_steps(config: StudyConfig, selection: Selection) -> tuple[Step, ...]:
     """The ordered list of steps for one session. All flow decisions are made here."""
     flow = config.flow
@@ -238,8 +248,13 @@ def build_steps(config: StudyConfig, selection: Selection) -> tuple[Step, ...]:
         # item, inserted before the scored item at its position (or last).
         shown: list[Step] = []
         for i, item_id in enumerate(block.item_ids):
-            hint = block.aid_ids[i] if block.aided and per_item_aids else None
-            shown.append(Step(kind="item", item_id=item_id, aid_id=hint, **common))
+            if not block.aided:
+                aid_id = None
+            elif per_item_aids:
+                aid_id = block.aid_ids[i]  # this item's hint
+            else:
+                aid_id = block.aid_ids[0]  # the block's strategy, shown beside each puzzle
+            shown.append(Step(kind="item", item_id=item_id, aid_id=aid_id, **common))
         attention = selection.attention
         if attention is not None and attention.block_index == b:
             shown.insert(
@@ -281,10 +296,12 @@ def make_state(
     if cell not in build_cells(config):
         raise StartError(f"cell {cell.id} is not one of the cells built from this config")
 
-    problems_path = root_dir / config.materials.problems
-    aid_path = root_dir / (config.materials.aid_library or "")
-    items = load_items(problems_path)
-    aids = load_aids(aid_path)
+    # Read each file once: hash these bytes and parse the same bytes, so the stored hash
+    # always describes the frozen content.
+    problems_bytes = (root_dir / config.materials.problems).read_bytes()
+    aid_bytes = (root_dir / (config.materials.aid_library or "")).read_bytes()
+    items = parse_items(problems_bytes.decode("utf-8"), config.materials.problems)
+    aids = parse_aids(aid_bytes.decode("utf-8"), config.materials.aid_library or "")
     selection = select(config, cell, items, aids, seed)
 
     # Freeze exactly the items and aids the selection names, in selection order.
@@ -306,8 +323,8 @@ def make_state(
     return SessionState(
         config=config,
         config_hash=config_hash(config),
-        problems_sha256=_sha256_of_file(problems_path),
-        aid_library_sha256=_sha256_of_file(aid_path),
+        problems_sha256=hashlib.sha256(problems_bytes).hexdigest(),
+        aid_library_sha256=hashlib.sha256(aid_bytes).hexdigest(),
         seed=seed,
         cell=cell,
         selection=selection,
@@ -344,6 +361,7 @@ class _AnswerPayload(_Payload):
 
 
 class _ComprehensionPayload(_Payload):
+    # TODO(#37): score comprehension on the server; remove the client-sent "passed" flag.
     passed: bool
 
 
@@ -377,7 +395,15 @@ def _parse_payload(kind: str, payload: Any) -> Any:
         raise PayloadError(f"invalid payload for a {kind} step: {problems}") from exc
 
 
-def _payload_hash(payload: Any) -> str | None:
+def _payload_hash(payload: Any, pad: ScratchPad) -> str | None:
+    """Hash of the payload, used to recognise a retried submit.
+
+    Scratch text that is not going to be stored is left out first, so a hash of discarded
+    text is not kept either (and a retry that differs only in discarded text still counts
+    as a retry).
+    """
+    if isinstance(payload, dict) and not (pad.enabled and pad.record):
+        payload = {k: v for k, v in payload.items() if k != "scratch"}
     try:
         text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     except (TypeError, ValueError):
@@ -396,7 +422,9 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
     state is returned unchanged (a retry). Anything else raises `StaleRevisionError`.
     """
     now = _utc(now)
-    digest = _payload_hash(payload)
+    if isinstance(revision, bool) or not isinstance(revision, int):
+        raise StateError("revision must be an integer")
+    digest = _payload_hash(payload, state.config.flow.scratch_pad)
     if revision != state.revision:
         if (
             revision == state.revision - 1
@@ -412,7 +440,9 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
 
     step = state.current_step
     parsed = _parse_payload(step.kind, payload)
-    response_ms = max(0, int((now - state.step_shown_at).total_seconds() * 1000))
+    elapsed_ms = int((now - state.step_shown_at).total_seconds() * 1000)
+    clock_skew = elapsed_ms < 0
+    response_ms = None if clock_skew else elapsed_ms
     response = Response(
         step_index=state.current,
         step_kind=step.kind,
@@ -422,6 +452,7 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
         is_practice=step.is_practice,
         is_attention=step.is_attention,
         response_ms=response_ms,
+        clock_skew=clock_skew,
         timestamp=now,
     )
     if step.block_index is not None:
@@ -440,6 +471,7 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
     elif step.kind == "comprehension":
         check = state.config.flow.comprehension_check
         assert check is not None  # the step only exists when the check is configured
+        # TODO(#37): score comprehension on the server; remove the client-sent "passed" flag.
         response = response.model_copy(update={"value": "passed" if parsed.passed else "failed"})
         if not parsed.passed:
             attempts += 1
@@ -459,11 +491,13 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
         "step_shown_at": now,
         "status": status,
     }
+    if status == "screened_out":
+        update["ended_at"] = now
     if not stay:
         update["current"] = state.current + 1
         if state.steps[state.current + 1].kind == "complete":
             update["status"] = "complete"
-            update["completed_at"] = now
+            update["ended_at"] = now
     return state.model_copy(update=update)
 
 
@@ -472,7 +506,7 @@ def _answer(
     step: Step,
     parsed: Any,
     response: Response,
-    response_ms: int,
+    response_ms: int | None,
 ) -> tuple[Response, PracticeFeedback | None]:
     """Handle a practice or item answer: check the option, score, keep or drop scratch text."""
     assert step.item_id is not None
@@ -512,6 +546,11 @@ class PublicItem(FrozenModel):
     prompt: str
     options: tuple[PublicOption, ...]
     hint_text: str | None = Field(default=None, description="The item's hint, if hints are used.")
+    strategy_text: str | None = Field(
+        default=None,
+        description="The block's strategy, for the strategy box beside the puzzle. Only items of "
+        "aided strategy blocks; never the attention item.",
+    )
 
 
 class PublicPracticeFeedback(FrozenModel):
@@ -548,17 +587,17 @@ class PublicState(FrozenModel):
     comprehension_attempts_left: int | None = None
 
 
-def _progress(state: SessionState, step: Step) -> PublicProgress | None:
-    if step.kind == "practice":
-        group = [s for s in state.steps if s.kind == "practice"]
-        label: Literal["practice", "item"] = "practice"
-    elif step.kind == "item":
-        # The attention item counts like any other item so it does not stand out.
-        group = [s for s in state.steps if s.kind == "item"]
-        label = "item"
-    else:
+def _progress(state: SessionState) -> PublicProgress | None:
+    kind = state.current_step.kind
+    if kind not in ("practice", "item"):
         return None
-    return PublicProgress(label=label, current=group.index(step) + 1, total=len(group))
+    # Positions of this kind of step in the list. The attention item counts like any other
+    # item so it does not stand out.
+    positions = [i for i, s in enumerate(state.steps) if s.kind == kind]
+    label: Literal["practice", "item"] = "practice" if kind == "practice" else "item"
+    return PublicProgress(
+        label=label, current=positions.index(state.current) + 1, total=len(positions)
+    )
 
 
 def public_state(state: SessionState) -> PublicState:
@@ -581,17 +620,19 @@ def public_state(state: SessionState) -> PublicState:
     if step.kind in ("practice", "item") and kind == step.kind:
         assert step.item_id is not None
         item = state.item(step.item_id)
-        hint = state.aid(step.aid_id).text if step.aid_id else None
+        aid_text = state.aid(step.aid_id).text if step.aid_id else None
+        per_item = config.materials.aid_selection == "per_item"
         fields["item"] = PublicItem(
             prompt=item.prompt,
             options=tuple(PublicOption(id=o.id, text=o.text) for o in item.options),
-            hint_text=hint,
+            hint_text=aid_text if per_item else None,
+            strategy_text=None if per_item else aid_text,
         )
         fields["scratch_pad"] = PublicScratchPad(
             enabled=config.flow.scratch_pad.enabled,
             record=config.flow.scratch_pad.enabled and config.flow.scratch_pad.record,
         )
-        fields["progress"] = _progress(state, step)
+        fields["progress"] = _progress(state)
     if step.kind == "aid" and step.aid_id:
         fields["aid_text"] = state.aid(step.aid_id).text
     if step.kind == "final":

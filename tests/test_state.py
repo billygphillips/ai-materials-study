@@ -509,3 +509,84 @@ def test_timestamps_are_utc_and_response_time_uses_server_clock() -> None:
     assert state.responses[0].timestamp.utcoffset() == timedelta(0)
     with pytest.raises(ValueError, match="timezone"):
         advance(state, {}, revision=1, now=datetime(2026, 1, 1))
+
+
+# ---------------------------------------------------------------- strategy box, clock, end time
+
+
+def test_aided_items_show_the_blocks_strategy_and_unaided_and_attention_do_not() -> None:
+    config, cells = load("strategy_demo")
+    state = start(config, cells[0], 4)
+    _, seen = walk(state)
+    aided_blocks = {s.block_index for s in state.steps if s.aided}
+    shown = []
+    while state.status == "in_progress":
+        step = state.current_step
+        if step.kind == "item":
+            item = public_state(state).item
+            shown.append((step, item))
+            assert item.hint_text is None
+        state = advance(state, payload_for(state), revision=state.revision, now=T0)
+    assert any(s.block_index in aided_blocks for s, _ in shown)
+    strategies = {a.aid_id: a.text for a in state.aids}
+    for step, item in shown:
+        if step.is_attention or not step.aided:
+            assert item.strategy_text is None
+        else:
+            assert item.strategy_text == strategies[step.aid_id]
+    # the aid step still shows it, and no public state anywhere carries an answer key
+    assert any(p.kind == "aid" and p.aid_text for p in seen)
+    for p in seen:
+        assert '"answer"' not in p.model_dump_json()
+
+
+def test_hints_demo_items_keep_hint_text_and_have_no_strategy_text() -> None:
+    config, cells = load("hints_demo")
+    cell = next(c for c in cells if c.condition == "hint")
+    _, seen = walk(start(config, cell, 7))
+    items = [p.item for p in seen if p.kind == "item"]
+    assert all(i.strategy_text is None for i in items)
+    assert sum(i.hint_text is not None for i in items) == 8
+
+
+def test_clock_going_backwards_gives_null_time_and_a_flag() -> None:
+    config, cells = load("strategy_demo")
+    state = start(config, cells[0], 4)
+    state = advance(state, {"consent": True}, revision=0, now=T0 - timedelta(seconds=3))
+    r = state.responses[0]
+    assert r.response_ms is None and r.clock_skew is True
+    state = advance(state, {}, revision=1, now=T0)
+    assert state.responses[1].clock_skew is False and state.responses[1].response_ms is not None
+
+
+def test_screened_out_session_has_an_end_time() -> None:
+    config, cells = load("strategy_demo")
+    state = to_comprehension(config, cells[0])
+    assert state.ended_at is None
+    later = T0 + timedelta(minutes=1)
+    for _ in range(3):
+        state = advance(state, {"passed": False}, revision=state.revision, now=later)
+    assert state.status == "screened_out" and state.ended_at == later
+    done, _ = walk(start(config, cells[0], 4))
+    assert done.ended_at is not None
+
+
+def test_bool_revision_is_rejected() -> None:
+    config, cells = load("strategy_demo")
+    state = start(config, cells[0], 4)
+    state = advance(state, {"consent": True}, revision=0, now=T0)
+    with pytest.raises(ValueError, match="integer"):
+        advance(state, {}, revision=True, now=T0)
+
+
+def test_discarded_scratch_text_is_not_in_the_retry_hash() -> None:
+    config, cells = load("hints_demo")  # record: false
+    state = first_item_state(config, cells[0])
+    a = advance(state, {"option": "A", "scratch": "one"}, revision=state.revision, now=T0)
+    b = advance(state, {"option": "A", "scratch": "two"}, revision=state.revision, now=T0)
+    assert a.last_payload_sha256 == b.last_payload_sha256
+    rec_config, rec_cells = load("strategy_demo")  # record: true
+    s = first_item_state(rec_config, rec_cells[0])
+    c = advance(s, {"option": "A", "scratch": "one"}, revision=s.revision, now=T0)
+    d = advance(s, {"option": "A", "scratch": "two"}, revision=s.revision, now=T0)
+    assert c.last_payload_sha256 != d.last_payload_sha256

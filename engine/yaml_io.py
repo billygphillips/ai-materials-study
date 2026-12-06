@@ -33,7 +33,11 @@ class UniqueKeyLoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep)
 
 
+def parse_yaml(text: str) -> Any:
+    """Parse YAML text into plain data. Raises yaml.YAMLError."""
+    return yaml.load(text, Loader=UniqueKeyLoader)  # a SafeLoader subclass: plain data only
+
+
 def load_yaml(path: str | Path) -> Any:
     """Parse a YAML file into plain data. Raises OSError or yaml.YAMLError."""
-    text = Path(path).read_text(encoding="utf-8")
-    return yaml.load(text, Loader=UniqueKeyLoader)  # a SafeLoader subclass: plain data only
+    return parse_yaml(Path(path).read_text(encoding="utf-8"))
