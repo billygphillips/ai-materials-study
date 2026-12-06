@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 in review (PR open). Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 in review (PR open). Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,9 +13,10 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done: PR #27 merged (phase B planned: #18 to #24 and #28; style guide moved private; guided tour adopted). Implemented #18 (B1) on `feat/engine-config`: `engine/config.py` (Pydantic models for the whole section 6 config, `load_config` / `validate_config` returning `(config, warnings)`, `config_hash`, `config_json_schema`), `tests/test_config.py`, PyYAML added. Learning note added to private notes.
-- Branches open: `feat/engine-config`
-- Pull requests open: B1 (#18), awaiting Reviewer
+- Done: PR #29 (#18, B1) merged. Implemented #19 (B2) on `feat/puzzle-generator`: `engine/materials.py` (item model and `load_items`), `materials/generate.py` (seeded generator, brute-force solver, runnable as `python -m materials.generate`), committed `materials/puzzles.yaml` (seed 1: 12 scored plus 1 practice per task type, one attention item), `tests/test_materials.py` (independent brute force in the tests). Learning note added to private notes.
+- Branches open: `feat/puzzle-generator`
+- Pull requests open: B2 (#19), awaiting Reviewer
+- Note for #20 and #28: item `task_type` is a free string (so `anagram` fits); the attention item has `task_type: attention_check`, `is_attention: true`; practice items have ids like `tc-p1`.
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -51,8 +52,8 @@ Start of phase C, before any React screens:
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #18 pull request; Architect merges after APPROVE and green CI.
-2. Engineer starts #19 (B2); then #20, #21, #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #19 pull request; Architect merges after APPROVE and green CI.
+2. Engineer starts #20 (B3); then #21, #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
 3. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
@@ -75,4 +76,4 @@ Start of phase C, before any React screens:
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 0 / 8 | no | #18 in review; #19 to #24 and #28 planned |
+| B | 1 / 8 | no | #18 merged; #19 in review; #20 to #24 and #28 planned |

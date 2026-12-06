@@ -27,26 +27,7 @@ from pydantic import (
     model_validator,
 )
 
-
-class _UniqueKeyLoader(yaml.SafeLoader):
-    """SafeLoader that rejects a repeated key (plain safe_load silently keeps the last)."""
-
-    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
-        seen: set[Any] = set()
-        for key_node, _ in node.value:
-            key = self.construct_object(key_node, deep=True)
-            try:
-                is_duplicate = key in seen
-            except TypeError:  # unhashable key, e.g. a list used as a key
-                raise yaml.constructor.ConstructorError(
-                    None, None, "mapping keys must be plain scalars", key_node.start_mark
-                ) from None
-            if is_duplicate:
-                raise yaml.constructor.ConstructorError(
-                    None, None, f"duplicate key '{key}'", key_node.start_mark
-                )
-            seen.add(key)
-        return super().construct_mapping(node, deep)
+from engine.yaml_io import load_yaml
 
 
 class ConfigError(ValueError):
@@ -312,11 +293,9 @@ def load_config(path: str | Path) -> tuple[StudyConfig, list[str]]:
     """Read a study YAML file. Returns (config, warnings); raises ConfigError on errors."""
     path = Path(path)
     try:
-        text = path.read_text(encoding="utf-8")
+        data = load_yaml(path)
     except OSError as exc:
         raise ConfigError(f"{path}: cannot read file: {exc.strerror}") from exc
-    try:
-        data = yaml.load(text, Loader=_UniqueKeyLoader)  # a SafeLoader subclass: plain data only
     except yaml.YAMLError as exc:
         raise ConfigError(f"{path}: invalid YAML: {exc}") from exc
     return validate_config(data, source=str(path))
