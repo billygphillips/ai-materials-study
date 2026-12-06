@@ -242,11 +242,14 @@ def _convert_legacy_state(stored: dict) -> dict:
     """Old frozen aids had `author_type` and a run id in `source`; map them to the new fields.
 
     `author_type` ai or human becomes `source`; the old `source` becomes `source_run`. An
-    aid with `mixed` or no author type has no honest new value, so the session is refused.
+    aid with `mixed` or no author type has no honest new value, so the session is refused. Earlier
+    responses get `aid_source` null (unknown).
     """
     aids = stored.get("aids") or []
     if not any("author_type" in a for a in aids):
         return stored
+    # Earlier responses were recorded before aid sources existed: unknown (null), not "none".
+    responses = [{**r, "aid_source": r.get("aid_source")} for r in stored.get("responses") or []]
     converted = []
     for aid in aids:
         if "author_type" not in aid:
@@ -259,7 +262,7 @@ def _convert_legacy_state(stored: dict) -> dict:
         new["source_run"] = aid.get("source")
         new["source"] = kind
         converted.append(new)
-    return {**stored, "aids": converted}
+    return {**stored, "aids": converted, "responses": responses}
 
 
 def save_advanced_session(

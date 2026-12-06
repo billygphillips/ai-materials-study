@@ -648,12 +648,27 @@ def make_legacy(api: Api, author_type: str | None) -> None:
 def test_legacy_frozen_session_resumes_and_advances(api: Api) -> None:
     started = api.start("strategy_demo").json()
     token = started["token"]
+    config = api.app.state.studies["strategy_demo"].config
+    state, revision = started["state"], started["revision"]
+    for _ in range(3):  # a few responses recorded by the "old version"
+        step = api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": revision, "payload": payload_for(state, config)},
+        ).json()
+        state, revision = step["state"], step["revision"]
+    with api.db() as db, db.begin():  # the old version had no aid_source anywhere
+        row = db.scalars(select(StudySession)).one()
+        stored = json.loads(json.dumps(row.state))
+        for response in stored["responses"]:
+            del response["aid_source"]
+        row.state = stored
+        for r in db.scalars(select(ResponseRow)):
+            r.aid_source = None
     make_legacy(api, "ai")
     resumed = api.client.get("/api/session", headers=auth(token))
     assert resumed.status_code == 200
     assert "source" not in json.dumps(resumed.json())
-    state, revision = started["state"], started["revision"]
-    config = api.app.state.studies["strategy_demo"].config
     advanced = api.client.post(
         "/api/session/advance",
         headers=auth(token),
@@ -664,6 +679,10 @@ def test_legacy_frozen_session_resumes_and_advances(api: Api) -> None:
         stored = repo.session_state(db.scalars(select(StudySession)).one())
         assert {a.source for a in stored.aids} == {"ai"}  # converted and saved in the new form
         assert all(a.source_run for a in stored.aids)
+        assert [r.aid_source for r in stored.responses[:3]] == [None, None, None]
+        assert [r.aid_source for r in stored.responses[3:]] == ["none"]  # real value, no aid yet
+        rows = db.scalars(select(ResponseRow).order_by(ResponseRow.step_index)).all()
+        assert [r.aid_source for r in rows] == [None, None, None, "none"]
 
 
 @pytest.mark.parametrize("author_type", ["mixed", None])

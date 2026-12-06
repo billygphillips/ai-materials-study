@@ -169,11 +169,11 @@ class Response(FrozenModel):
         "belongs to no task type.",
     )
     aided: bool | None = Field(default=None, description="Whether the item's block was aided.")
-    aid_source: AidSource = Field(
-        default="none",
+    aid_source: AidSource | None = Field(
         description="Source (ai, human, generic, none) of the aid shown with this step, frozen "
         "from the aid library. none when no aid was shown (unaided, practice, attention and "
-        "non-item steps).",
+        "non-item steps). Null means unknown: recorded before aid sources existed (only in "
+        "sessions started by an older version). Always set explicitly for new responses.",
     )
     chosen_option: str | None = Field(default=None, description="Option id chosen, if any.")
     correct: bool | None = Field(
