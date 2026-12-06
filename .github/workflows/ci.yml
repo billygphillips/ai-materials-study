@@ -13,7 +13,7 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # uv reads Python 3.12 from .python-version during `uv sync`.
       - uses: astral-sh/setup-uv@v10.4.2
         with:
