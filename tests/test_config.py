@@ -219,7 +219,9 @@ def test_between_requires_conditions(tmp_path: Path) -> None:
         load_config(
             write(tmp_path, between.replace("task_types:", "conditions: [x, x]\n  task_types:"))
         )
-    ok = between.replace("task_types:", "conditions: [hint, no_hint]\n  task_types:")
+    ok = between.replace(
+        "task_types:", "conditions: [hint, no_hint]\n  aided_condition: hint\n  task_types:"
+    )
     assert load_config(write(tmp_path, ok))[0].design.conditions == ("hint", "no_hint")
 
 

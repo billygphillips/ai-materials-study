@@ -167,9 +167,7 @@ def test_launch_guard_with_only_aids_fake(tmp_path: Path) -> None:
         tmp_path,
         edits={DEMOS[0]: LIVE, ITEMS: ("is_fake: true", "is_fake: false")},
     )
-    # the replace above only changes the first item; make every item real
-    items = tmp_path / ITEMS
-    items.write_text(items.read_text().replace("is_fake: true", "is_fake: false"))
+    # make_root replaces every occurrence, so all items are real; only the aids stay fake
     errors = validate_study(path, root=tmp_path).errors
     assert len(errors) == 1 and AIDS in errors[0] and "launch guard" in errors[0]
 
@@ -222,3 +220,12 @@ def test_missing_file_error_suggests_root(tmp_path: Path) -> None:
     path = variant(tmp_path, DEMOS[0], "materials/puzzles.yaml", "materials/nope.yaml")
     errors = validate_study(path, root=tmp_path).errors
     assert any("--root" in e for e in errors)
+
+
+def test_unsupported_design_is_a_validation_error(tmp_path: Path) -> None:
+    path = make_root(
+        tmp_path,
+        edits={DEMOS[0]: ("starting_condition: balanced", "starting_condition: aided")},
+    )
+    errors = validate_study(path, root=tmp_path).errors
+    assert len(errors) == 1 and "starting_condition" in errors[0]

@@ -177,6 +177,19 @@
     "Design": {
       "additionalProperties": false,
       "properties": {
+        "aided_condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Between designs: which of the conditions gets the aid, for example hint. Required for between designs; not allowed for within designs.",
+          "title": "Aided Condition"
+        },
         "blocks": {
           "const": "one_per_task_type",
           "default": "one_per_task_type",

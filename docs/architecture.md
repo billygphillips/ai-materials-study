@@ -4,6 +4,12 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ## Decisions
 
+### 2026-12-06: Counterbalancing and assignment
+- **Decision:** within-design cells are Latin-square task orders (cyclic rotations) x aid patterns that have at least one aided and at least one unaided task type: 18 cells for 3 task types. The starting condition follows from order and pattern and is not crossed in again. Cells are interleaved (each aid pattern next to its complement, orders rotated per run of 6) so that every run of 6 consecutive cells is balanced: each pattern once, each order twice, each task aided 3 of 6, first block aided 3 of 6. A between design must name `design.aided_condition`; its cell gets all task types as `aided`, the other conditions none. A demo visitor may choose a condition only in `mode: demo` and only in a between design; the session is marked `demo_chosen`; `mode: live` refuses any choice. `assign(cells, counter, ...)` returns `cells[counter % len(cells)]`, where `counter` is the number of sessions already allocated, incomplete ones included; it refuses once `counter` reaches `caps.max_sessions`.
+- **Why:** a within comparison needs aided and unaided tasks in every participant; interleaving keeps partial cycles balanced (studies stop early and participants drop out); an explicit `aided_condition` avoids guessing from condition names; free condition choice would break random assignment in a real study.
+- **Unsupported combinations (raise `DesignError`, also reported by `cli validate`):** within with `condition_assignment: balanced`; within with `starting_condition: aided` or `unaided`; within with fewer than 2 task types; between with `condition_assignment: balanced_per_task`; between with `starting_condition` other than `balanced`; between with `task_order: latin_square` and several task types.
+- **Alternatives:** all 3! = 6 orders (36 cells); crossing the starting condition in (more cells, same information); pattern-major cell order (partial cycles skewed).
+
 ### 2026-12-06: Config paths are relative to the repo root
 - **Decision:** paths inside a study config (`materials.problems`, `materials.aid_library`) are relative to the repo root, which is the current directory by default. `cli validate --root DIR` overrides it.
 - **Why:** one stable base for the CLI, CI and Docker; a config can be moved between folders without editing its paths; several configs share the same material files.

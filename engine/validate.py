@@ -17,6 +17,7 @@ from pathlib import Path
 
 from engine.aids import Aid, load_aids
 from engine.config import ConfigError, StudyConfig, config_hash, load_config
+from engine.design import DesignError, build_cells
 from engine.materials import Item, MaterialsError, load_items
 
 
@@ -43,6 +44,10 @@ def validate_study(config_path: str | Path, root: str | Path | None = None) -> V
         return ValidationReport(None, None, tuple(str(exc).splitlines()), ())
 
     errors: list[str] = []
+    try:
+        build_cells(config)
+    except DesignError as exc:
+        errors.append(f"{config_path}: design: {exc}")
     items = _load_or_report(load_items, root_dir / config.materials.problems, errors)
     aids: tuple[Aid, ...] | None = None
     aid_path = None
