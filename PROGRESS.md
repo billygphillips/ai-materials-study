@@ -50,6 +50,7 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 
 ## Decisions since last update
 (Also recorded in `docs/architecture.md` under "Decisions".)
+- Billy authorised the Architect session to run Engineer and Reviewer subagents and to merge phase A PRs for #2 to #6 after the Reviewer's APPROVE and green CI (2026-12-06).
 - Hosting: Render (Starter API, Basic Postgres, free static site, Frankfurt), about $13/month.
 - Frontend in plain JavaScript; fonts self-hosted; Playwright as a dev dependency.
 - STYLE.md and mockups gate phase C screens.
