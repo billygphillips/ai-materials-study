@@ -3,13 +3,13 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-A. Setup (see `private/design.md` section 14). In progress: #2 (A1) and #3 (A2) are merged (PRs #10, #11); #4 (A3) is open as a pull request; #5 to #8 not started.
+A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2) and #4 (A3) are merged (PRs #10, #11, #12); #5 (A4) is open as a pull request; #6 to #8 not started.
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5)
-- Done: PR #11 (#3, A2) is merged; CI now runs on every pull request. Implemented #4 (A3) on `feat/api-health`: `api/settings.py`, `api/db.py`, `api/main.py` (`/health`, `/health/db`, CORS from `CORS_ORIGINS`), Alembic under `api/migrations/` with an empty baseline revision, tests in `tests/test_api_health.py`. Also: uv version pinned in CI, standing go-ahead line moved in `WORKFLOW.md`, API note in `private/LEARNING_NOTES.md`.
-- Branches open: `feat/api-health`
-- Pull requests open: A3 FastAPI hello world (closes #4)
+- Done: PR #12 (#4, A3) is merged. Implemented #5 (A4) on `feat/web-hello`: `web/` Vite React app in plain JavaScript (`src/App.jsx` fetches `/health` from `VITE_API_URL` and shows "API: ok (commit abc1234)" or an error), prettier config and scripts, `web/.env.example`, CI job `web` in `.github/workflows/ci.yml`. Removed the template's oxlint and `@types/*` packages. Vite, React and prettier note added to `private/LEARNING_NOTES.md`.
+- Branches open: `feat/web-hello`
+- Pull requests open: A4 React hello world (closes #5)
 
 ## Phase A plan
 Every issue is labelled `phase-A`. Work them in order; dependencies are in the table.
@@ -38,9 +38,9 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at desktop and phone widths; Engineers check screenshots against STYLE.md and the mockups after UI changes.
 
 ## Next steps (in order)
-1. Reviewer reviews the A3 pull request; merge after APPROVE and green CI.
-2. Engineer (Sonnet 5.5) starts #5 (A4, React hello world).
-3. Continue #6 and #7 in order; Billy does the Render steps in #7 and the ruleset step in #8.
+1. Reviewer reviews the A4 pull request; merge after APPROVE and green CI (`python` and `web`).
+2. Engineer (Sonnet 5.5) starts #6 (A5, Docker Compose).
+3. Continue #7; Billy does the Render steps in #7 and the ruleset step in #8 (add `python` and `web`).
 
 ## Blockers and open questions for Billy
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
@@ -62,4 +62,4 @@ Every issue is labelled `phase-A`. Work them in order; dependencies are in the t
 ## Phase status
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
-| A | 2 / 7 | no | #4 in review |
+| A | 3 / 7 | no | #5 in review |
