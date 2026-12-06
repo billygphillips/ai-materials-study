@@ -56,6 +56,8 @@ from engine.validate import validate_loaded_study
 PLACEHOLDER_TEXT = "TODO(Billy): text"
 MAX_SCRATCH_CHARS = 5000  # scratch pad text above this is an error, not silently cut
 MAX_TEXT_CHARS = 1000  # recall and final question answers
+MAX_EVENTS_PER_STEP = 200  # browser events kept per submit; extras are counted, not stored
+MAX_HONEYPOT_CHARS = 100  # stored honeypot text is cut here (only "is it filled" matters)
 
 StepKind = Literal[
     "consent",
@@ -140,6 +142,13 @@ class ComprehensionAttempt(FrozenModel):
     )
 
 
+class RecordedEvent(FrozenModel):
+    """One browser event the client reported (paste, copy, blur, visibility)."""
+
+    kind: Literal["paste", "copy", "blur", "visibility"] = Field(description="What happened.")
+    at: AwareDatetime = Field(description="When the browser saw it (UTC, client clock).")
+
+
 class Response(FrozenModel):
     """What the participant submitted for one step."""
 
@@ -178,6 +187,20 @@ class Response(FrozenModel):
         default=None,
         description="Scratch pad working. Stored only if flow.scratch_pad.record; never scored.",
     )
+    events: tuple[RecordedEvent, ...] = Field(
+        default=(),
+        description="Browser events reported with this submit, only the kinds in "
+        "checks.log_events, at most MAX_EVENTS_PER_STEP. Never shown to the participant.",
+    )
+    events_dropped: int = Field(
+        default=0, ge=0, description="Events not stored because of the cap on events per step."
+    )
+    honeypot: str | None = Field(
+        default=None,
+        description="Value of the hidden honeypot field on item steps (cut to "
+        "MAX_HONEYPOT_CHARS); null if it was not sent or checks.honeypot_field is off. Real "
+        "participants never see the field, so any text in it points to a bot.",
+    )
     timestamp: AwareDatetime = Field(description="When the server received the submit (UTC).")
 
 
@@ -189,6 +212,11 @@ class SessionState(FrozenModel):
     problems_sha256: str = Field(description="SHA-256 of the problems file at session start.")
     aid_library_sha256: str = Field(description="SHA-256 of the aid library at session start.")
     seed: int = Field(description="Seed that produced the selection.")
+    demo_chosen: bool = Field(
+        default=False,
+        description="True if a demo visitor chose the condition (from `assign`). Such sessions "
+        "are always excluded from analysis.",
+    )
     cell: Cell = Field(description="Counterbalancing cell of the session.")
     selection: Selection = Field(description="The ids chosen for the session (no answer keys).")
     items: tuple[Item, ...] = Field(description="Frozen items used (answer keys included).")
@@ -308,6 +336,7 @@ def make_state(
     *,
     root: str | Path,
     now: datetime,
+    demo_chosen: bool = False,
 ) -> SessionState:
     """Start a session: validate the study, select, resolve and freeze everything.
 
@@ -354,6 +383,7 @@ def make_state(
         problems_sha256=hashlib.sha256(problems_bytes).hexdigest(),
         aid_library_sha256=hashlib.sha256(aid_bytes).hexdigest(),
         seed=seed,
+        demo_chosen=demo_chosen,
         cell=cell,
         selection=selection,
         items=frozen_items,
@@ -383,9 +413,22 @@ class _ConsentPayload(_Payload):
     consent: Literal[True]
 
 
+class _ClientEvent(_Payload):
+    kind: Literal["paste", "copy", "blur", "visibility"]
+    # strict=False so an ISO string from JSON is accepted; AwareDatetime still refuses
+    # a time without a timezone.
+    at: AwareDatetime = Field(strict=False)
+
+
 class _AnswerPayload(_Payload):
     option: str
     scratch: str | None = None
+    events: list[_ClientEvent] = Field(default_factory=list)
+
+
+class _ItemPayload(_AnswerPayload):
+    # The honeypot is a hidden form field; practice items do not have it.
+    honeypot: str | None = None
 
 
 class _ComprehensionPayload(_Payload):
@@ -405,7 +448,7 @@ _PAYLOADS: dict[str, type[_Payload]] = {
     "comprehension": _ComprehensionPayload,
     "aid": _Empty,
     "example": _Empty,
-    "item": _AnswerPayload,
+    "item": _ItemPayload,
     "recall": _TextPayload,
     "feedback": _Empty,
     "final": _TextPayload,
@@ -434,7 +477,9 @@ def _payload_hash(payload: Any, pad: ScratchPad) -> str | None:
     if isinstance(payload, dict) and not (pad.enabled and pad.record):
         payload = {k: v for k, v in payload.items() if k != "scratch"}
     try:
-        text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        # default=str: in-process callers may pass datetime objects (event times); a JSON
+        # caller's strings hash the same way a second time, so a retry is still recognised.
+        text = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
     except (TypeError, ValueError):
         return None
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -570,9 +615,19 @@ def _answer(
     if parsed.scratch is not None and len(parsed.scratch) > MAX_SCRATCH_CHARS:
         raise PayloadError(f"scratch pad text is longer than {MAX_SCRATCH_CHARS} characters")
     pad = state.config.flow.scratch_pad
+    checks = state.config.checks
+    kept = [e for e in parsed.events if e.kind in checks.log_events]
+    honeypot = getattr(parsed, "honeypot", None)  # practice payloads have no such field
     update: dict[str, Any] = {
         "chosen_option": parsed.option,
         "scratch_text": parsed.scratch if pad.enabled and pad.record else None,
+        "events": tuple(
+            RecordedEvent(kind=e.kind, at=e.at.astimezone(UTC)) for e in kept[:MAX_EVENTS_PER_STEP]
+        ),
+        "events_dropped": max(0, len(kept) - MAX_EVENTS_PER_STEP),
+        "honeypot": honeypot[:MAX_HONEYPOT_CHARS]
+        if honeypot is not None and checks.honeypot_field
+        else None,
     }
     feedback: PracticeFeedback | None = None
     try:

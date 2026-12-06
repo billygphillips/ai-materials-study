@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Issues: #18 to #24, #28, #33, #37, #38 and #41. Merged: #18 (PR #29), #19 (PR #30), #20 (PR #31), #21 (PR #32), #22 (PR #34), #28 (PR #35), #23 (PR #36), #37 (PR #39), #38 (PR #40). #41 in review (B11). Open: #24, #33. Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Issues: #18 to #24, #28, #33, #37, #38 and #41. Merged: #18 (PR #29), #19 (PR #30), #20 (PR #31), #21 (PR #32), #22 (PR #34), #28 (PR #35), #23 (PR #36), #37 (PR #39), #38 (PR #40), #41 (PR #42). #24 in review (B7). Open: #33. Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,12 +13,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done (B11, #41, branch `feat/comprehension-feedback`): `flow.comprehension_check.show_wrong_questions` (default false; hidden: the public state has `comprehension_failed: true` and no wrong ids, shown: it lists them); validation warning (naming the field) when the switch is on and `max_attempts` >= the fewest options of any question; both demo configs now 4 options per question, `max_attempts: 2`, switch set to false with a comment; config hashes changed; schema regenerated; whitespace-only `aid_label`, comprehension `prompt` and option `text` rejected; `cli validate` no longer counts item-specific aids as aids for a task type under `random_within_task`; test rename and answer-key scan follow-ups from the #38 review. PR #40 (#38, B10) is merged.
-- Branches open: `feat/comprehension-feedback`
-- Pull requests open: B11 (#41), awaiting Reviewer.
-- Notes for #24: responses carry step kind, item id, block, task type, aided, chosen option, `correct` (scored items only; null for practice and attention), response time, flags and scratch text. The attention item's answer key is in `state.items`; #24 checks the attention response against it. Recording events (paste, copy, blur, visibility) and the honeypot is in issue #24 (first acceptance criterion); the state machine does not record them. `public_state` items carry `aid_text` / `aid_label` when `materials.aid_display` attaches aids to items (never practice, unaided or attention items). A response with `clock_skew: true` has `response_ms` null: do not count it as too fast. `ended_at` is set for complete and screened-out sessions.
+- Done (B7, #24, branch `feat/quality`): `advance` records `events` (paste, copy, blur, visibility; filtered by `checks.log_events`, max 200 per submit, UTC) on practice and item steps and the `honeypot` value on item steps (cut to 100 chars; null if `checks.honeypot_field` is off); never in `public_state`. `engine/quality.py`: `assess(state)` gives flags with reasons and `bot_flag_score` (sum of weights) under `LENIENT` (demo) or `STRICT` (live) `QualityProfile`, chosen from the frozen mode; timing flags skip `clock_skew` responses and the one after; `apply_exclusions(sessions, config=None)` applies exactly each session's own frozen `exclusions` (a passed config must match the sessions' hash; mixed hashes are an error) and returns excluded plus reasons; `demo_chosen` sessions are always excluded; `fraction_fast` is null below `min_timed_items`. `engine/provenance.py`: hashes, aid library version (its SHA-256: aid files have no version field), caller-supplied git commit, seed, cell, mode, `is_demo`, `engine.__version__`. Test helper `tests/session_builders.py` (`play`). PR #42 (#41, B11) is merged.
+- Branches open: `feat/quality`
+- Pull requests open: B7 (#24), awaiting Reviewer.
+- Notes for the API (phase C): `make_state` takes `demo_chosen` and the API must pass `Assignment.demo_chosen` from `assign` (it is stored in the state and provenance). The API needs a request body size limit (the engine parses the whole `events` list before capping it). pass `GIT_COMMIT` / `RENDER_GIT_COMMIT` to `provenance(state, git_commit)`; the client sends `events` (`[{kind, at}]` with timezone, ISO strings accepted) with practice and item submits and `honeypot` (a hidden field) with item submits. The honeypot and events are not in the retry-hash exemption: a retry must repeat them exactly.
 - Notes for #33: the `example` step is skipped in `build_steps` (TODO(#33)).
-- Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow. The comprehension step's public state has `comprehension_failed` and (only if the switch is on) `comprehension_wrong_question_ids`.
+- Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow. Quality thresholds are unvalidated guesses: revisit after a pilot.
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -32,11 +32,11 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 | #22 | B5: Counterbalancing cells (18 for `strategy_demo`, each with aided and unaided tasks), balance report, assignment (condition choice refused in live) | B1, B4 |
 | #28 | B5b: Seeded item and aid selection, attention item placement | B2, B3, B5 |
 | #23 | B6: Session state machine with `practice` phase, and scoring (answer keys never public) | B2, B4, B5, B5b |
-| #24 | B7: Quality flags (lenient demo / strict live profiles), exclusions, provenance | B6 |
+| #24 | B7: Quality flags (lenient demo / strict live profiles), exclusions, provenance (in review) | B6 |
 | #33 | B8: Worked examples (then set `flow.worked_example: true` in `strategy_demo.yaml`) | #19, #20, #23 |
 | #37 | B9: Server-side comprehension check, questions in config (merged, PR #39) | B6 |
 | #38 | B10: Generic aids: configurable `aid_display`, one `aid_text` + `aid_label`, optional `generation` / `score`, `author_type` (merged, PR #40) | B9 |
-| #41 | B11: Comprehension feedback: `show_wrong_questions` switch (default hidden); demo configs with 4 options and 2 attempts (in review) | B9, B10 |
+| #41 | B11: Comprehension feedback: `show_wrong_questions` switch (default hidden); demo configs with 4 options and 2 attempts (merged, PR #42) | B9, B10 |
 
 **Live-mode safeguards are tested in:** #18 (explain mode forced off), #21 (fake materials refused), #22 (condition choice refused), #24 (strict bot-flag profile).
 
@@ -60,9 +60,9 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #41 pull request; Architect merges after APPROVE and green CI.
-2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #24, #33 and #41 close).
-3. Engineer continues in the order #41 -> #24 -> #33 (the comprehension question wording is Billy's: replace the `TODO(Billy)` placeholders in both demo configs) (Architect orchestrates, merges on APPROVE + green CI).
+1. Reviewer reviews the #24 pull request; Architect merges after APPROVE and green CI.
+2. Engineer does #33 (worked examples; the comprehension question wording is Billy's: replace the `TODO(Billy)` placeholders in both demo configs).
+3. Phase B checkpoint, then the Architect writes `private/explainers/phase-B.md` (not complete until #24 and #33 close).
 4. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
@@ -89,4 +89,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 9 / 12 | no | #18 to #23, #28, #37 and #38 merged (checkpoint met); #41 in review; #24, #33 planned |
+| B | 10 / 12 | no | #18 to #23, #28, #37, #38 and #41 merged (checkpoint met); #24 in review; #33 planned |
