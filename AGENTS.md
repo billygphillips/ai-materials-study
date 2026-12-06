@@ -48,7 +48,7 @@ uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 2. Add problems to `materials/` and an aid library to `strategies/` (or point to existing ones).
 3. Run `cli validate`; fix any errors it reports.
 4. Run `cli bots` and check the flow and the balance report.
-5. Run `cli simulate`, then open the researcher walkthrough to check the analysis and power.
+5. Run `cli simulate`, then open the researcher workspace (guided tour) to check the analysis and power.
 6. Before any real use: replace fake materials, set `mode: live` (the launch guard refuses live mode while any material is flagged fake), and complete the checklist in `docs/data_governance.md`. Real studies run on the researcher's own deployment, never on the public demo site.
 
 ## Private specs and learning material

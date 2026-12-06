@@ -78,14 +78,15 @@ Commits made by Claude Code end with the attribution lines the tool adds.
 - Squash-merge, so `main` has one commit per pull request with a clean message.
 
 ## UI changes
-After any change to `web/` that affects what is shown, the Engineer runs the Playwright screenshot script (from phase C), takes screenshots at 1440px and 390px width, checks them against `docs/STYLE.md` and the approved mockups, fixes differences, and attaches them to the pull request before showing Billy.
+After any change to `web/` that affects what is shown, the Engineer runs the Playwright screenshot script (from phase C), takes screenshots at 1440px and 390px width, checks them against `private/STYLE.md` and the approved mockups in `private/mockups/`, fixes differences, and attaches them to the pull request before showing Billy.
 
-Participant-facing and walkthrough text (consent, instructions, walkthrough, explain mode, debrief) is written by Billy. Agents use clearly marked `TODO(Billy): text` placeholders and never generate this copy. Invented study materials (puzzles, strategies, hints) are synthetic demo content and are drafted by agents.
+Participant-facing, landing-page and guided-tour text (consent, instructions, practice feedback, landing page, guided tour, explain mode, debrief) is written by Billy. Agents use clearly marked `TODO(Billy): text` placeholders and never generate this copy. Invented study materials (puzzles, strategies, hints) are synthetic demo content and are drafted by agents.
 
 ## Learning material (private)
 All learning material for Billy is private and lives only in git-ignored `private/`:
 - `private/LEARNING_NOTES.md`: short notes per module (what it does, why it is built that way, one thing that could go wrong). Engineers add to it; it is never committed.
-- `private/explainers/phase-<X>.md`: at the end of each phase, the Architect writes a readable explainer of what was built and why: each library and what it does, the infrastructure and why it exists, how the pieces fit, and the code and technology choices with their alternatives.
+- `private/STYLE.md` (UI style guide) and `private/mockups/` (static HTML mockups): build aids for agents and Billy, kept private.
+- `private/explainers/phase-<X>.md`: at the end of each phase, the Architect writes an explainer for a total beginner of what was built and why: each library and what it does, the infrastructure and why it exists, how the pieces fit, and the code and technology choices with their alternatives.
 
 Never put learning material in tracked files, issues or pull requests.
 

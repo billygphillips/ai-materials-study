@@ -25,7 +25,7 @@
 
 ## Docs
 - [ ] `private/LEARNING_NOTES.md` updated for new modules (git-ignored, not in this PR)
-- [ ] UI changes: screenshots checked against `docs/STYLE.md` and mockups
+- [ ] UI changes: screenshots (1440px, 390px) checked against `private/STYLE.md` and the mockups, attached
 - [ ] Participant-facing text is `TODO(Billy)` placeholders only
 - [ ] README / CHANGELOG / data dictionary updated if relevant
 - [ ] Decisions recorded in `docs/architecture.md` if any were made
