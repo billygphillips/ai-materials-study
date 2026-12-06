@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 in review. Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Planned as issues #18 to #24 and #28; #18 merged (PR #29); #19 merged (PR #30); #20 merged (PR #31); #21 merged (PR #32); #22 in review (B5). Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,10 +13,10 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done: PR #31 (#20, B3) merged; it also added `engine/base.py` (`FrozenModel`, the shared base class). Implemented #21 (B4) on `feat/cli-validate`: `engine/validate.py` (`validate_study(config_path, root=None) -> ValidationReport`: cross-file checks and the launch guard), `cli/__main__.py` (`validate`, `schema`), `config/strategy_demo.yaml`, `config/hints_demo.yaml`, `docs/config.schema.json` (a test fails if stale), `flow.scratch_pad` is now `{enabled, record}`, `materials.aid_selection` gained `per_item`. Config paths are relative to the repo root. Learning note added to private notes.
-- Branches open: `feat/cli-validate`
-- Pull requests open: B4 (#21), awaiting Reviewer
-- Note for #28: `hints_demo` uses `aid_selection: per_item`; validation already requires a hint for every scored item, but the behaviour (choosing the hint for the shown item) is #28.
+- Done: PR #32 (#21, B4) merged: **the phase B checkpoint is met** (`cli validate` passes for both demo configs, all tests pass). Implemented #22 (B5) on `feat/design-assign`: `engine/design.py` (`Cell`, `build_cells`, `balance_report`: Latin-square orders x aid patterns, 18 cells for `strategy_demo`; between designs give one cell per condition), `engine/assign.py` (`assign(cells, counter, *, config, chosen_condition=None)` returns an `Assignment(cell, demo_chosen)`; caps check; condition choice demo-only and between-only), `tests/test_design.py`. Unsupported design settings raise `DesignError`. Small review follow-ups done (comment in `test_launch_guard_with_only_aids_fake`, worked examples issue #33). Learning note added to private notes.
+- Branches open: `feat/design-assign`
+- Pull requests open: B5 (#22), awaiting Reviewer
+- Note for #28 and #23: a between `Cell` has `aided=()`; the condition name (`hint` / `no_hint`) says what the participant gets. A within `Cell` has `task_order` and `aided` (task types shown with the aid). `assign` takes the count of sessions already allocated as `counter` (0 for the first).
 
 ## Phase B plan
 Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on Opus 5.5 per pull request; the Architect merges after APPROVE and green CI (standing permission).
@@ -31,10 +31,11 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 | #28 | B5b: Seeded item and aid selection, attention item placement | B2, B3, B5 |
 | #23 | B6: Session state machine with `practice` phase, and scoring (answer keys never public) | B2, B4, B5, B5b |
 | #24 | B7: Quality flags (lenient demo / strict live profiles), exclusions, provenance | B6 |
+| #33 | B8: Worked examples (then set `flow.worked_example: true` in `strategy_demo.yaml`) | #19, #20, #23 |
 
 **Live-mode safeguards are tested in:** #18 (explain mode forced off), #21 (fake materials refused), #22 (condition choice refused), #24 (strict bot-flag profile).
 
-**Phase B checkpoint:** `uv run python -m cli validate` passes for both demo configs; all tests pass. Then the Architect writes `private/explainers/phase-B.md` for a total beginner.
+**Phase B checkpoint (met 2026-12-06, PR #32):** `uv run python -m cli validate` passes for both demo configs; all tests pass. Then the Architect writes `private/explainers/phase-B.md` for a total beginner.
 
 ## Phase A (complete)
 Issues #2 to #8, all closed. See `private/explainers/phase-A.md`.
@@ -54,12 +55,12 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #21 pull request; Architect merges after APPROVE and green CI. **The phase B checkpoint is met when #21 merges** (`cli validate` passes for both demo configs, all tests pass); the Architect then writes `private/explainers/phase-B.md` (it is not complete until #22, #28, #23, #24 close, but the checkpoint is the validate/test milestone).
-2. Engineer continues with #22, #28, #23, #24 in that order (Architect orchestrates, merges on APPROVE + green CI).
-3. Billy reads the rewritten `private/explainers/phase-A.md`.
+1. Reviewer reviews the #22 pull request; Architect merges after APPROVE and green CI.
+2. The Architect writes `private/explainers/phase-B.md` (checkpoint met; not complete until #22, #28, #23, #24, #33 close).
+3. Engineer continues with #28, #23, #24, then #33 (Architect orchestrates, merges on APPROVE + green CI).
+4. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
-- Planned phase B follow-up: worked examples. `strategy_demo.yaml` keeps `flow.worked_example: false` until worked-example content exists; then set it to true.
 - The launch guard lives in `validate_study` but nothing calls it at session start yet. #23 (a check in `make_state`) or #25 (the API) must refuse a live study unless `validate_study` passes.
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
@@ -80,4 +81,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 3 / 8 | no | #18, #19, #20 merged; #21 in review; #22 to #24 and #28 planned |
+| B | 4 / 9 | no | #18 to #21 merged (checkpoint met); #22 in review; #23, #24, #28, #33 planned |

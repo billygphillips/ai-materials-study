@@ -167,9 +167,7 @@ def test_launch_guard_with_only_aids_fake(tmp_path: Path) -> None:
         tmp_path,
         edits={DEMOS[0]: LIVE, ITEMS: ("is_fake: true", "is_fake: false")},
     )
-    # the replace above only changes the first item; make every item real
-    items = tmp_path / ITEMS
-    items.write_text(items.read_text().replace("is_fake: true", "is_fake: false"))
+    # make_root replaces every occurrence, so all items are real; only the aids stay fake
     errors = validate_study(path, root=tmp_path).errors
     assert len(errors) == 1 and AIDS in errors[0] and "launch guard" in errors[0]
 
