@@ -49,4 +49,8 @@ databases:
   - name: ams-db
     plan: 0.1c-256mb # the $6/month tier (the old "Basic 256 MB")
     region: frankfurt
+    # 1 GB is the minimum; the default is 15 GB ($0.30/GB) and storage can never be reduced.
+    diskSizeGB: 1
+    # Pinned to match docker-compose.yml; cannot be changed after creation.
+    postgresMajorVersion: "16"
     ipAllowList: [] # private network only; ams-api connects over it
