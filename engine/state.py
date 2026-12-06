@@ -27,7 +27,10 @@ Design choices, in short:
 Comprehension check failure (documented decision): a failed attempt is recorded and the
 participant tries again until `max_attempts` is used up. If `must_pass` is true the session
 then ends with status `screened_out` and `advance` refuses further steps. If `must_pass` is
-false, a failed attempt is recorded but the participant continues. The server scores the
+false, a failed attempt is recorded but the participant continues. The public state of a
+failed attempt says only that not all answers were correct; it lists the wrong question ids
+only when `show_wrong_questions` is true (default false: with as many attempts as options,
+the ids would let a guesser pass by elimination). The server scores the
 attempt from the questions in the config; the client sends only chosen option ids.
 """
 
@@ -650,9 +653,15 @@ class PublicState(FrozenModel):
     practice_feedback: PublicPracticeFeedback | None = None
     comprehension_attempts_left: int | None = None
     comprehension_questions: tuple[PublicComprehensionQuestion, ...] | None = None
+    comprehension_failed: bool | None = Field(
+        default=None,
+        description="True after a failed attempt: not all answers were correct (says nothing "
+        "about which).",
+    )
     comprehension_wrong_question_ids: tuple[str, ...] | None = Field(
         default=None,
-        description="After a failed attempt: which questions were wrong (never the right answers).",
+        description="After a failed attempt, only when show_wrong_questions is true: which "
+        "questions were wrong (never the right answers).",
     )
 
 
@@ -725,6 +734,9 @@ def public_state(state: SessionState) -> PublicState:
             for q in check.questions
         )
         last = state.responses[-1] if state.responses else None
-        if last is not None and last.comprehension is not None:  # a failed attempt just made
+        shown = check.show_wrong_questions
+        failed = last is not None and last.comprehension is not None
+        fields["comprehension_failed"] = failed or None
+        if failed and shown:  # a failed attempt just made
             fields["comprehension_wrong_question_ids"] = last.comprehension.wrong_question_ids
     return PublicState(**fields)

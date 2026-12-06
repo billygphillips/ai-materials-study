@@ -14,10 +14,11 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import (
+    AfterValidator,
     Field,
     TypeAdapter,
     ValidationError,
@@ -33,6 +34,15 @@ from engine.yaml_io import load_yaml
 class ConfigError(ValueError):
     """The config could not be read or is invalid. The message names the file and fields."""
 
+
+def _not_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("must not be empty or only whitespace")
+    return value
+
+
+# Participant-facing text that must contain something visible (the stored text is not changed).
+NonBlankStr = Annotated[str, AfterValidator(_not_blank)]
 
 # Config blocks are frozen (see FrozenModel) so that a validated config cannot change after
 # its hash was taken.
@@ -123,7 +133,7 @@ class Materials(FrozenModel):
         "the block; with_each_item: the aid text is attached to each item; both: both. "
         "Required, no default. per_item aids need with_each_item."
     )
-    aid_label: str = Field(
+    aid_label: NonBlankStr = Field(
         min_length=1,
         description="Participant-facing label shown with the aid, for example the word the "
         "study uses for its aid. Participant-facing text: wording is the researcher's.",
@@ -151,12 +161,12 @@ class Materials(FrozenModel):
 
 class ComprehensionOption(FrozenModel):
     id: str = Field(min_length=1, description="Option id, for example A.")
-    text: str = Field(min_length=1, description="Option text shown to the participant.")
+    text: NonBlankStr = Field(min_length=1, description="Option text shown to the participant.")
 
 
 class ComprehensionQuestion(FrozenModel):
     id: str = Field(min_length=1, description="Question id, unique within the check.")
-    prompt: str = Field(min_length=1, description="Question text shown to the participant.")
+    prompt: NonBlankStr = Field(min_length=1, description="Question text shown to the participant.")
     options: tuple[ComprehensionOption, ...] = Field(
         min_length=2, description="Answer options (ids unique within the question)."
     )
@@ -178,6 +188,13 @@ class ComprehensionCheck(FrozenModel):
     must_pass: bool = Field(description="Participants must pass before the study continues.")
     max_attempts: int = Field(
         ge=1, description="Attempts allowed before the participant is stopped."
+    )
+    show_wrong_questions: bool = Field(
+        default=False,
+        description="After a failed attempt, tell the participant which questions were wrong. "
+        "Default false (hidden): with as many attempts as options, a guesser could pass by "
+        "elimination, because each wrong id rules out an option. Set true only when "
+        "max_attempts is below the smallest number of options of any question.",
     )
     questions: tuple[ComprehensionQuestion, ...] = Field(
         min_length=1,
@@ -379,6 +396,15 @@ def validate_config(data: Any, source: str = "<config>") -> tuple[StudyConfig, l
         warnings.append(
             f"{source}: explain_mode is true but mode is live; explain_mode was forced to false"
         )
+    check = config.flow.comprehension_check
+    if check is not None and check.show_wrong_questions:
+        fewest = min(len(q.options) for q in check.questions)
+        if check.max_attempts >= fewest:
+            warnings.append(
+                f"{source}: flow.comprehension_check.show_wrong_questions is true and "
+                f"max_attempts ({check.max_attempts}) is at least the smallest number of "
+                f"options ({fewest}): a guesser could pass by elimination"
+            )
     return config, warnings
 
 

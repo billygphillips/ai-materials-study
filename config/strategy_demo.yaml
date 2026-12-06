@@ -33,7 +33,10 @@ flow:
   consent: true
   comprehension_check:
     must_pass: true
-    max_attempts: 3
+    max_attempts: 2
+    # false: a failed attempt does not say which questions were wrong. With 4 options and 2
+    # attempts, a guesser cannot pass by elimination (see docs/architecture.md).
+    show_wrong_questions: false
     questions:  # TODO(Billy): the answer: values are placeholders; set the real answers with the wording
       - id: q1
         prompt: "TODO(Billy): comprehension question 1"
@@ -41,6 +44,7 @@ flow:
           - {id: A, text: "TODO(Billy): option A"}
           - {id: B, text: "TODO(Billy): option B"}
           - {id: C, text: "TODO(Billy): option C"}
+          - {id: D, text: "TODO(Billy): option D"}
         answer: B
       - id: q2
         prompt: "TODO(Billy): comprehension question 2"
@@ -48,6 +52,7 @@ flow:
           - {id: A, text: "TODO(Billy): option A"}
           - {id: B, text: "TODO(Billy): option B"}
           - {id: C, text: "TODO(Billy): option C"}
+          - {id: D, text: "TODO(Billy): option D"}
         answer: A
   worked_example: false  # worked examples are planned (see PROGRESS.md); set true once they exist
   scratch_pad: {enabled: true, record: true}  # record: store what participants type

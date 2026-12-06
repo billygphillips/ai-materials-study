@@ -362,3 +362,53 @@ def test_comprehension_empty_prompt_or_option_text_rejected(tmp_path: Path) -> N
     empty_option = QUESTION.replace('text: "a"', 'text: ""')
     with pytest.raises(ConfigError, match="text"):
         load_config(write(tmp_path, comprehension_text("    questions:\n" + empty_option)))
+
+
+def check_text(max_attempts: int, show: str, options: int) -> str:
+    opts = ", ".join(f'{{id: O{i}, text: "t"}}' for i in range(options))
+    return (
+        MINIMAL
+        + f"flow:\n  comprehension_check:\n    must_pass: true\n    max_attempts: {max_attempts}\n"
+        + show
+        + f'    questions:\n      - {{id: q1, prompt: "p", options: [{opts}], answer: O0}}\n'
+    )
+
+
+SHOWN = "    show_wrong_questions: true\n"
+
+
+def test_show_wrong_questions_defaults_to_false(tmp_path: Path) -> None:
+    config, warnings = load_config(write(tmp_path, check_text(3, "", 3)))
+    assert config.flow.comprehension_check.show_wrong_questions is False
+    assert warnings == []
+
+
+@pytest.mark.parametrize(
+    ("attempts", "show", "options", "warns"),
+    [
+        (3, SHOWN, 3, True),
+        (4, SHOWN, 3, True),
+        (2, SHOWN, 4, False),
+        (3, "    show_wrong_questions: false\n", 3, False),
+        (3, "", 3, False),
+    ],
+)
+def test_elimination_warning(
+    tmp_path: Path, attempts: int, show: str, options: int, warns: bool
+) -> None:
+    _, warnings = load_config(write(tmp_path, check_text(attempts, show, options)))
+    if warns:
+        assert len(warnings) == 1 and "show_wrong_questions" in warnings[0]
+    else:
+        assert warnings == []
+
+
+def test_whitespace_only_text_is_rejected(tmp_path: Path) -> None:
+    blank_prompt = QUESTION.replace('prompt: "p"', 'prompt: "   "')
+    with pytest.raises(ConfigError, match="prompt"):
+        load_config(write(tmp_path, comprehension_text("    questions:\n" + blank_prompt)))
+    blank_option = QUESTION.replace('text: "a"', 'text: " \\t "')
+    with pytest.raises(ConfigError, match="text"):
+        load_config(write(tmp_path, comprehension_text("    questions:\n" + blank_option)))
+    with pytest.raises(ConfigError, match="aid_label"):
+        load_config(write(tmp_path, MINIMAL.replace("aid_label: Aid", 'aid_label: "  "')))

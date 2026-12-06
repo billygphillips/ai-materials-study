@@ -109,3 +109,9 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ### 2026-12-06: strategy_demo practises one puzzle of each type
 - **Decision:** `practice_items: 3` in `config/strategy_demo.yaml` (Billy). The materials hold exactly one practice item per task type, so every participant practises all three types.
+
+### 2026-12-06: Comprehension feedback hides wrong questions by default
+- **Decision (Billy):** `flow.comprehension_check.show_wrong_questions` (default false). When false, a failed attempt's public state says only that not all answers were correct (`comprehension_failed`); the wrong question ids are still recorded on the response but not sent to the participant. When true, they are listed. The demo configs use 4 options per question, `max_attempts: 2` and the switch set to false. Config validation warns when the switch is true and `max_attempts` is at least the smallest number of options of any question.
+- **Why:** with as many attempts as options, showing which questions were wrong lets a guesser pass by elimination, so the check would not screen anyone.
+- **Also:** `aid_label`, comprehension `prompt` and option `text` reject whitespace-only values; under `random_within_task`, `cli validate` no longer counts aids that have an `item_id` as aids for a task type (they are never selected). The demo config hashes changed.
+
