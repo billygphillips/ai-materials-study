@@ -1,0 +1,88 @@
+# Invented worked examples, one per task type. Every example is fake (is_fake: true).
+# The puzzles come from `materials.generate.generate_example_puzzles()` (seed 9001); the
+# solutions are written by hand. Example ids (tc-ex, sw-ex, od-ex) differ from every item id.
+examples:
+- example_id: tc-ex
+  task_type: truth_chain
+  puzzle:
+    prompt: |-
+      Each person either always tells the truth or always lies.
+      Rosa always tells the truth.
+      Ben says: "Rosa lies."
+      Quin says: "Ben tells the truth."
+      Gus says: "Quin tells the truth."
+      Does Gus tell the truth?
+    options:
+    - id: A
+      text: Yes, Gus tells the truth.
+    - id: B
+      text: No, Gus lies.
+    answer: B
+  solution: |-
+    Strategy: start from the person whose type is stated, then follow the chain one person at a time.
+    1. Rosa always tells the truth.
+    2. Ben says Rosa lies. That is false, so Ben lies.
+    3. Quin says Ben tells the truth. Ben lies, so that is false and Quin lies.
+    4. Gus says Quin tells the truth. Quin lies, so that is false and Gus lies.
+    Each liar's claim is false and each truth-teller's claim is true, so one known person settles the next.
+    Answer: B (No, Gus lies.)
+  is_fake: true
+- example_id: sw-ex
+  task_type: swap_tracking
+  puzzle:
+    prompt: |-
+      Pia holds a jacket.
+      Quin holds a vase.
+      Omar holds a clock.
+      Then they swap objects, one pair at a time, in this order:
+      1. Pia and Omar swap.
+      2. Pia and Quin swap.
+      3. Pia and Omar swap.
+      What does Omar hold at the end?
+    options:
+    - id: A
+      text: clock
+    - id: B
+      text: vase
+    - id: C
+      text: jacket
+    answer: B
+  solution: |-
+    Strategy: write down who holds what, and update the list after every single swap.
+    Start: Pia jacket, Quin vase, Omar clock.
+    1. Pia and Omar swap: Pia clock, Quin vase, Omar jacket.
+    2. Pia and Quin swap: Pia vase, Quin clock, Omar jacket.
+    3. Pia and Omar swap: Pia jacket, Quin clock, Omar vase.
+    Only the last line matters for the question, but each earlier line is needed to get there. Omar ends with the vase.
+    Answer: B (vase)
+  is_fake: true
+- example_id: od-ex
+  task_type: order_deduction
+  puzzle:
+    prompt: |-
+      Four objects are in a row, in positions 1 to 4 counting from the left. Use the clues to work out the order.
+      The objects are: the spoon, the mug, the notebook and the basket.
+      - The spoon is somewhere to the left of the basket.
+      - The spoon is not in position 1.
+      - The basket is directly next to the notebook.
+      - The notebook is not in position 3.
+      Which object is in position 3?
+    options:
+    - id: A
+      text: basket
+    - id: B
+      text: mug
+    - id: C
+      text: spoon
+    - id: D
+      text: notebook
+    answer: A
+  solution: |-
+    Strategy: use the clues that rule positions out first, then place the rest.
+    1. The basket is right of the spoon, and the spoon is not in position 1, so the basket is not in 1 either.
+    2. The notebook is not in position 3. It cannot be in 1 either: the basket would then be in 2, and the spoon would need position 1.
+    3. So position 1 is the mug, and the notebook is in 2 or 4.
+    4. If the notebook were in 2, the basket would be in 3 and the spoon would have no place left of it. So the notebook is in 4, the basket in 3 and the spoon in 2.
+    The row is mug, spoon, basket, notebook. Position 3 holds the basket.
+    Answer: A (basket)
+  is_fake: true

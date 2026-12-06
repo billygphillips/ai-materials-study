@@ -18,6 +18,7 @@ from pathlib import Path
 from engine.aids import Aid, load_aids
 from engine.config import ConfigError, StudyConfig, config_hash, load_config
 from engine.design import DesignError, build_cells
+from engine.examples import WorkedExample, load_worked_examples
 from engine.materials import Item, MaterialsError, load_items
 
 
@@ -76,7 +77,20 @@ def validate_loaded_study(
         errors += _check_items(config, items, config.materials.problems)
     if items is not None and aids is not None:
         errors += _check_aids(config, items, aids, config.materials.aid_library or "")
-    errors += _launch_guard(config, items, aids)
+    examples: tuple[WorkedExample, ...] | None = None
+    if config.flow.worked_example:
+        if config.materials.worked_examples is None:
+            errors.append(
+                f"{source}: flow.worked_example is true but materials.worked_examples is not set "
+                "(point it at a worked examples file, or set flow.worked_example to false)"
+            )
+        else:
+            examples = _load_or_report(
+                load_worked_examples, root_dir / config.materials.worked_examples, errors
+            )
+            if examples is not None:
+                errors += _check_examples(config, examples, items, config.materials.worked_examples)
+    errors += _launch_guard(config, items, aids, examples)
     return ValidationReport(config.study_id, config_hash(config), tuple(errors), warnings)
 
 
@@ -172,8 +186,55 @@ def _check_aids(
     return errors
 
 
+def _check_examples(
+    config: StudyConfig,
+    examples: tuple[WorkedExample, ...],
+    items: tuple[Item, ...] | None,
+    name: str,
+) -> list[str]:
+    """Every task type of the design (each is aided in some cell) has exactly one example,
+    and no example is, or collides with, a puzzle item."""
+    errors: list[str] = []
+    per_type = Counter(example.task_type for example in examples)
+    for task_type in config.design.task_types:
+        if per_type[task_type] == 0:
+            errors.append(
+                f"{name}: flow.worked_example is true but there is no worked example for "
+                f"task_type '{task_type}'"
+            )
+        elif per_type[task_type] > 1:
+            errors.append(
+                f"{name}: task_type '{task_type}' has {per_type[task_type]} worked examples; "
+                "exactly one is needed"
+            )
+    for example in examples:
+        if example.task_type not in config.design.task_types:
+            errors.append(
+                f"{name}: example '{example.example_id}' has task_type '{example.task_type}', "
+                "which is not a task type of the design"
+            )
+    if items is not None:
+        item_ids = {item.item_id for item in items}
+        prompts = {item.prompt for item in items}
+        for example in examples:
+            if example.example_id in item_ids:
+                errors.append(
+                    f"{name}: example_id '{example.example_id}' is also an item_id in "
+                    f"{config.materials.problems}; example ids must be different"
+                )
+            if example.puzzle.prompt in prompts:
+                errors.append(
+                    f"{name}: example '{example.example_id}' has the same puzzle as an item in "
+                    f"{config.materials.problems}; an example must not be a study puzzle"
+                )
+    return errors
+
+
 def _launch_guard(
-    config: StudyConfig, items: tuple[Item, ...] | None, aids: tuple[Aid, ...] | None
+    config: StudyConfig,
+    items: tuple[Item, ...] | None,
+    aids: tuple[Aid, ...] | None,
+    examples: tuple[WorkedExample, ...] | None = None,
 ) -> list[str]:
     """A live study must not use invented materials."""
     if config.mode != "live":
@@ -188,5 +249,10 @@ def _launch_guard(
         errors.append(
             f"launch guard: mode is live but {config.materials.aid_library} contains fake "
             "aids (is_fake: true); replace them with real aids"
+        )
+    if examples is not None and any(example.is_fake for example in examples):
+        errors.append(
+            f"launch guard: mode is live but {config.materials.worked_examples} contains fake "
+            "worked examples (is_fake: true); replace them with real ones"
         )
     return errors

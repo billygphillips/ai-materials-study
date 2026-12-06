@@ -31,6 +31,19 @@ class Option(FrozenModel):
     text: str = Field(min_length=1, description="Text of the option.")
 
 
+def check_options_and_answer(options: tuple[Option, ...], answer: str) -> None:
+    """Options are A, B, C, ... in order with distinct texts, and the answer is one of them.
+    Shared with the worked example model. Raises ValueError."""
+    ids = [option.id for option in options]
+    expected = list(string.ascii_uppercase[: len(ids)])
+    if ids != expected:
+        raise ValueError(f"option ids must be {expected} in order, got {ids}")
+    if len({option.text for option in options}) != len(ids):
+        raise ValueError("option texts must be distinct")
+    if answer not in ids:
+        raise ValueError(f"answer '{answer}' is not one of the option ids {ids}")
+
+
 class Item(FrozenModel):
     item_id: str = Field(min_length=1, description="Unique identifier of the item in its file.")
     task_type: str = Field(
@@ -57,14 +70,7 @@ class Item(FrozenModel):
 
     @model_validator(mode="after")
     def _options_and_answer_are_consistent(self) -> Item:
-        ids = [option.id for option in self.options]
-        expected = list(string.ascii_uppercase[: len(ids)])
-        if ids != expected:
-            raise ValueError(f"option ids must be {expected} in order, got {ids}")
-        if len({option.text for option in self.options}) != len(ids):
-            raise ValueError("option texts must be distinct")
-        if self.answer not in ids:
-            raise ValueError(f"answer '{self.answer}' is not one of the option ids {ids}")
+        check_options_and_answer(self.options, self.answer)
         if self.is_practice and self.is_attention:
             raise ValueError("an item cannot be both practice and attention")
         return self

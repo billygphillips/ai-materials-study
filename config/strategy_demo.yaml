@@ -24,6 +24,7 @@ design:
 materials:
   problems: materials/puzzles.yaml                # invented puzzles
   aid_library: strategies/demo_strategies_v1.jsonl  # invented strategies
+  worked_examples: materials/worked_examples.yaml  # invented solved examples, one per task type
   aid_kind: strategy_text
   aid_display: both                    # an aid step before each aided block, and the text beside each puzzle
   aid_label: "TODO(Billy): text"       # participant-facing; in this demo it means "Strategy"
@@ -54,7 +55,7 @@ flow:
           - {id: C, text: "TODO(Billy): option C"}
           - {id: D, text: "TODO(Billy): option D"}
         answer: A
-  worked_example: false  # worked examples are planned (see PROGRESS.md); set true once they exist
+  worked_example: true  # an aided block shows a solved example of its task type (materials.worked_examples)
   scratch_pad: {enabled: true, record: true}  # record: store what participants type
   recall_question_per_block: true
   feedback_after_block: true

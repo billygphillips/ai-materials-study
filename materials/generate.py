@@ -463,6 +463,38 @@ def generate_puzzles(seed: int) -> list[Puzzle]:
     return puzzles
 
 
+EXAMPLE_SEED = 9001  # a seed of its own: worked-example puzzles are never scored items
+
+
+def generate_example_puzzles(seed: int = EXAMPLE_SEED) -> list[Puzzle]:
+    """One small puzzle per task type for the worked examples (ids tc-ex, sw-ex, od-ex).
+
+    The ids and the seed differ from `generate_puzzles`, and a puzzle whose prompt is one of
+    the study puzzles (seed 1, the demo file) is drawn again, so an example is never a scored
+    or practice item. The worked solutions are written by hand (materials/worked_examples.yaml).
+    """
+    taken = {p.item.prompt for p in generate_puzzles(1)}
+    puzzles: list[Puzzle] = []
+    for task_type in TASK_TYPES:
+        item_id = f"{_PREFIX[task_type]}-ex"
+        for attempt in range(50):
+            rng = random.Random(f"{seed}/{item_id}/{attempt}")
+            meta = {"item_id": item_id, "seed": seed, "is_practice": True}
+            counts: Counter[str] = Counter()
+            if task_type == "truth_chain":
+                puzzle = _make_truth_chain(rng, 4, rng.random() < 0.5, counts, **meta)
+            elif task_type == "swap_tracking":
+                puzzle = _make_swap(rng, 3, 3, counts, **meta)
+            else:
+                puzzle = _make_order(rng, 4, counts, **meta)
+            if puzzle.item.prompt not in taken:
+                puzzles.append(puzzle)
+                break
+        else:
+            raise PuzzleError(f"could not build a distinct example puzzle for {item_id}")
+    return puzzles
+
+
 # ---------------------------------------------------------------- writing the file
 
 

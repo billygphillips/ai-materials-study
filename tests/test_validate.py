@@ -141,12 +141,17 @@ def make_root(
 
 def _materials_of(demo: str) -> list[str]:
     if demo == DEMOS[0]:
-        return ["materials/puzzles.yaml", "strategies/demo_strategies_v1.jsonl"]
+        return [
+            "materials/puzzles.yaml",
+            "strategies/demo_strategies_v1.jsonl",
+            "materials/worked_examples.yaml",
+        ]
     return ["materials/hints_puzzles.yaml", "strategies/demo_hints_v1.jsonl"]
 
 
 LIVE = ("mode: demo ", "mode: live ")
 ITEMS, AIDS = "materials/puzzles.yaml", "strategies/demo_strategies_v1.jsonl"
+EXAMPLES = "materials/worked_examples.yaml"
 
 
 def test_items_per_block_shortfall(tmp_path: Path) -> None:
@@ -165,7 +170,11 @@ def test_practice_items_shortfall(tmp_path: Path) -> None:
 def test_launch_guard_with_only_aids_fake(tmp_path: Path) -> None:
     path = make_root(
         tmp_path,
-        edits={DEMOS[0]: LIVE, ITEMS: ("is_fake: true", "is_fake: false")},
+        edits={
+            DEMOS[0]: LIVE,
+            ITEMS: ("is_fake: true", "is_fake: false"),
+            EXAMPLES: ("is_fake: true", "is_fake: false"),
+        },
     )
     # make_root replaces every occurrence, so all items are real; only the aids stay fake
     errors = validate_study(path, root=tmp_path).errors
@@ -173,7 +182,9 @@ def test_launch_guard_with_only_aids_fake(tmp_path: Path) -> None:
 
 
 def test_launch_guard_with_only_items_fake(tmp_path: Path) -> None:
-    path = make_root(tmp_path, edits={DEMOS[0]: LIVE})
+    path = make_root(
+        tmp_path, edits={DEMOS[0]: LIVE, EXAMPLES: ("is_fake: true", "is_fake: false")}
+    )
     aids = tmp_path / AIDS
     aids.write_text(aids.read_text().replace('"is_fake": true', '"is_fake": false'))
     errors = validate_study(path, root=tmp_path).errors
@@ -183,7 +194,9 @@ def test_launch_guard_with_only_items_fake(tmp_path: Path) -> None:
 def test_live_config_with_all_real_materials_passes(tmp_path: Path) -> None:
     path = make_root(tmp_path, edits={DEMOS[0]: LIVE})
     items, aids = tmp_path / ITEMS, tmp_path / AIDS
-    items.write_text(items.read_text().replace("is_fake: true", "is_fake: false"))
+    examples = tmp_path / EXAMPLES
+    for file in (items, examples):
+        file.write_text(file.read_text().replace("is_fake: true", "is_fake: false"))
     aids.write_text(aids.read_text().replace('"is_fake": true', '"is_fake": false'))
     assert validate_study(path, root=tmp_path).errors == ()
 
@@ -214,6 +227,14 @@ def test_per_item_aid_without_item_id_is_named(tmp_path: Path) -> None:
     aids.write_text("\n".join([json.dumps(record), *rest]) + "\n")
     errors = validate_study(path, root=tmp_path).errors
     assert any("hint-an-01" in e and "no item_id" in e for e in errors)
+
+
+def test_launch_guard_with_only_examples_fake(tmp_path: Path) -> None:
+    path = make_root(tmp_path, edits={DEMOS[0]: LIVE, ITEMS: ("is_fake: true", "is_fake: false")})
+    aids = tmp_path / AIDS
+    aids.write_text(aids.read_text().replace('"is_fake": true', '"is_fake": false'))
+    errors = validate_study(path, root=tmp_path).errors
+    assert len(errors) == 1 and EXAMPLES in errors[0] and "launch guard" in errors[0]
 
 
 def test_missing_file_error_suggests_root(tmp_path: Path) -> None:
