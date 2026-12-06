@@ -13,9 +13,9 @@ Work in one role at a time. Say which role you are in at the start of a session.
 
 | Role | File | Does | Does not |
 |---|---|---|---|
-| Architect | `docs/agents/ARCHITECT.md` | Plans a phase, writes issues and acceptance criteria, updates the design doc | Write feature code |
+| Architect | `docs/agents/ARCHITECT.md` | Plans a phase, writes issues and acceptance criteria, updates the design doc, writes the private phase explainer | Write feature code |
 | Engineer | `docs/agents/ENGINEER.md` | Implements one issue on a branch with tests, opens a pull request | Change the design or scope without asking |
-| Reviewer | `docs/agents/REVIEWER.md` | Reviews a pull request against the design and checklists, runs tests, writes explain-back questions | Fix code in the same pass (it requests changes) |
+| Reviewer | `docs/agents/REVIEWER.md` | Reviews a pull request against the design and checklists, runs tests, posts the verdict as a PR comment | Fix code in the same pass (it requests changes) |
 
 The Reviewer should be a fresh session (or subagent) that did not write the code.
 
@@ -51,5 +51,6 @@ uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 5. Run `cli simulate`, then open the researcher walkthrough to check the analysis and power.
 6. Before any real use: replace fake materials, set `demo: false`, and complete the checklist in `docs/data_governance.md`.
 
-## Private specs
-`private/design.md` (the build spec) and `private/LEARNING_PLAN.md` are git-ignored but are working instructions: read and follow them. Public docs (README, docs/architecture.md) may describe the app's design in your own words, but never include private notes or anything about other studies.
+## Private specs and learning material
+`private/design.md` (the build spec) and `private/LEARNING_PLAN.md` are git-ignored but are working instructions: read and follow them.
+All learning material for Billy is private: `private/LEARNING_NOTES.md` (per-module notes) and `private/explainers/phase-<X>.md` (one explainer per phase, written by the Architect at the end of each phase). Never commit it. See `docs/agents/WORKFLOW.md` "Learning material". Public docs (README, docs/architecture.md) may describe the app's design in your own words, but never include private notes or anything about other studies.

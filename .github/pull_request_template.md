@@ -23,7 +23,9 @@
 - [ ] Config-driven (no hard-coded study constants)
 
 ## Docs
-- [ ] LEARNING_NOTES updated for new modules
+- [ ] `private/LEARNING_NOTES.md` updated for new modules (git-ignored, not in this PR)
+- [ ] UI changes: screenshots checked against `docs/STYLE.md` and mockups
+- [ ] Participant-facing text is `TODO(Billy)` placeholders only
 - [ ] README / CHANGELOG / data dictionary updated if relevant
 
 ## Out of scope / follow-ups
