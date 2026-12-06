@@ -22,6 +22,7 @@ from pydantic import (
     Field,
     TypeAdapter,
     ValidationError,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -34,7 +35,13 @@ class _UniqueKeyLoader(yaml.SafeLoader):
         seen: set[Any] = set()
         for key_node, _ in node.value:
             key = self.construct_object(key_node, deep=True)
-            if key in seen:
+            try:
+                is_duplicate = key in seen
+            except TypeError:  # unhashable key, e.g. a list used as a key
+                raise yaml.constructor.ConstructorError(
+                    None, None, "mapping keys must be plain scalars", key_node.start_mark
+                ) from None
+            if is_duplicate:
                 raise yaml.constructor.ConstructorError(
                     None, None, f"duplicate key '{key}'", key_node.start_mark
                 )
@@ -60,7 +67,7 @@ class Design(_Model):
     type: Literal["within", "between"] = Field(
         description="within: every participant sees both conditions; between: one condition each."
     )
-    task_types: list[str] = Field(
+    task_types: tuple[str, ...] = Field(
         min_length=1, description="Puzzle or task types used in the study, one block each."
     )
     blocks: Literal["one_per_task_type"] = Field(
@@ -78,14 +85,14 @@ class Design(_Model):
     starting_condition: Literal["balanced", "aided", "unaided"] = Field(
         default="balanced", description="Whether the first block is aided, unaided or balanced."
     )
-    conditions: list[str] | None = Field(
+    conditions: tuple[str, ...] | None = Field(
         default=None,
         description="Condition names for between designs, for example [hint, no_hint].",
     )
 
     @field_validator("task_types")
     @classmethod
-    def _task_types_unique(cls, value: list[str]) -> list[str]:
+    def _task_types_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         if len(set(value)) != len(value):
             raise ValueError("task_types must not contain duplicates")
         return value
@@ -136,8 +143,8 @@ class Flow(_Model):
         default=False, description="Ask a recall question after each block."
     )
     feedback_after_block: bool = Field(default=False, description="Show feedback after each block.")
-    final_questions: list[str] = Field(
-        default_factory=list, description="Names of questions asked at the end."
+    final_questions: tuple[str, ...] = Field(
+        default_factory=tuple, description="Names of questions asked at the end."
     )
 
 
@@ -149,8 +156,8 @@ class Checks(_Model):
     honeypot_field: bool = Field(
         default=True, description="Add a hidden field that only bots fill in."
     )
-    log_events: list[Literal["paste", "copy", "blur", "visibility"]] = Field(
-        default_factory=list, description="Browser events recorded for quality flags."
+    log_events: tuple[Literal["paste", "copy", "blur", "visibility"], ...] = Field(
+        default_factory=tuple, description="Browser events recorded for quality flags."
     )
 
 
@@ -185,7 +192,7 @@ class Participants(_Model):
     experiment_param: str = Field(
         default="experiment_id", description="URL parameter with the experiment ID."
     )
-    allowlist: list[str] | None = Field(
+    allowlist: tuple[str, ...] | None = Field(
         default=None, description="Recruited participant IDs allowed in; null means open."
     )
     completion: Completion = Field(
@@ -220,7 +227,7 @@ ExclusionRule = (
 
 class Analysis(_Model):
     primary: str = Field(description="Name of the pre-planned primary analysis.")
-    secondary: list[str] = Field(default_factory=list, description="Secondary analyses.")
+    secondary: tuple[str, ...] = Field(default_factory=tuple, description="Secondary analyses.")
     planned_n: int = Field(ge=1, description="Planned sample size, justified by the power curve.")
 
 
@@ -250,26 +257,26 @@ class StudyConfig(_Model):
     participants: Participants = Field(
         default_factory=Participants, description="Participant identification and completion."
     )
-    exclusions: list[ExclusionRule] = Field(
-        default_factory=list, description="Exclusion rules, fixed before data are collected."
+    exclusions: tuple[ExclusionRule, ...] = Field(
+        default_factory=tuple, description="Exclusion rules, fixed before data are collected."
     )
     analysis: Analysis = Field(description="Planned analyses.")
 
-    @model_validator(mode="before")
+    @field_validator("explain_mode")
     @classmethod
-    def _live_mode_forces_explain_mode_off(cls, data: Any) -> Any:
-        # The rule runs on the input, before the (frozen) model exists, so the constructor,
-        # model_validate and load_config all enforce it. The warning is produced by
-        # validate_config below. model_copy is re-validated (next method). The only way
-        # around this is model_construct, which skips validation by design; never use it
-        # for configs.
-        if isinstance(data, dict) and data.get("mode") == "live":
-            return {**data, "explain_mode": False}
-        return data
+    def _live_mode_forces_explain_mode_off(cls, value: bool, info: ValidationInfo) -> bool:
+        # Fields are validated in declaration order, so `mode` must be declared before
+        # `explain_mode` for info.data["mode"] to exist here. Do not reorder them.
+        # An invalid explain_mode (e.g. "maybe") fails before this runs, so it is still
+        # reported as an error. The warning is produced by validate_config below.
+        # model_copy is re-validated (next method). The only way around this is
+        # model_construct, which skips validation by design; never use it for configs.
+        return False if info.data.get("mode") == "live" else value
 
     def model_copy(self, *, update: dict[str, Any] | None = None, deep: bool = False):
         # Plain model_copy(update=...) skips validation, which would let a copy become
         # live with explain_mode on. Re-validate so every copy obeys the same rules.
+        # `deep` is ignored: a re-validated copy is always a fresh object.
         return type(self).model_validate({**self.model_dump(), **(update or {})})
 
 

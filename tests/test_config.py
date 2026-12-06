@@ -129,6 +129,7 @@ def test_hash_changes_when_a_value_changes(tmp_path: Path) -> None:
         ("mode: staging\n", "mode"),
         ("practice_items: -1\n", "practice_items"),
         ("explain_mode: maybe\n", "explain_mode"),
+        ("mode: live\nexplain_mode: maybe\n", "explain_mode"),
         ("exclusions: [made_up_rule]\n", "exclusions"),
         (
             "exclusions:\n  - fraction_fast_above: 0.5\n    bot_flag_score_at_least: 2\n",
@@ -219,7 +220,7 @@ def test_between_requires_conditions(tmp_path: Path) -> None:
             write(tmp_path, between.replace("task_types:", "conditions: [x, x]\n  task_types:"))
         )
     ok = between.replace("task_types:", "conditions: [hint, no_hint]\n  task_types:")
-    assert load_config(write(tmp_path, ok))[0].design.conditions == ["hint", "no_hint"]
+    assert load_config(write(tmp_path, ok))[0].design.conditions == ("hint", "no_hint")
 
 
 def test_within_must_not_set_conditions(tmp_path: Path) -> None:
@@ -238,3 +239,15 @@ def test_duplicate_yaml_key_rejected_naming_key_and_file(tmp_path: Path) -> None
         load_config(write(tmp_path, MINIMAL + "mode: demo\nmode: live\n", "dup.yaml"))
     assert "mode" in str(exc.value)
     assert "dup.yaml" in str(exc.value)
+
+
+def test_unhashable_yaml_key_is_a_config_error(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="keys.yaml"):
+        load_config(write(tmp_path, MINIMAL + "? [a, b]\n: 1\n", "keys.yaml"))
+
+
+def test_list_fields_are_immutable(tmp_path: Path) -> None:
+    config = _demo_config(tmp_path, "exclusions: [failed_attention_item]\n")
+    for items in (config.design.task_types, config.exclusions, config.checks.log_events):
+        assert isinstance(items, tuple)
+        assert not hasattr(items, "append")
