@@ -1,0 +1,4 @@
+/* Plain CSS only. Real styling waits for docs/STYLE.md (phase C). */
+.error {
+  color: #b00020;
+}
