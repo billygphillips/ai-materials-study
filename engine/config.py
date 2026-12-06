@@ -112,15 +112,38 @@ class Materials(FrozenModel):
         description="Path to the aid library (JSONL), relative to the repo root like problems; "
         "null if the study has no aids.",
     )
-    aid_kind: Literal["strategy_text", "hint_text"] = Field(
-        default="strategy_text", description="Kind of aid shown to participants."
+    aid_kind: Literal["strategy_text", "hint_text", "text"] = Field(
+        default="text",
+        description="Researcher-facing description of the kind of aid (strategy_text and "
+        "hint_text are the demos' kinds; text is any other written aid). Not shown to "
+        "participants and does not change behaviour.",
+    )
+    aid_display: Literal["before_block", "with_each_item", "both"] = Field(
+        description="Where the aid appears in an aided block. before_block: an aid step before "
+        "the block; with_each_item: the aid text is attached to each item; both: both. "
+        "Required, no default. per_item aids need with_each_item."
+    )
+    aid_label: str = Field(
+        min_length=1,
+        description="Participant-facing label shown with the aid, for example the word the "
+        "study uses for its aid. Participant-facing text: wording is the researcher's.",
     )
     aid_selection: Literal["random_within_task", "per_item"] = Field(
         default="random_within_task",
         description="How an aid is picked for an aided block. random_within_task: one random "
-        "aid of the task type (strategies); per_item: the aid whose item_id is the item "
-        "being shown (hints).",
+        "aid of the task type (for general aids such as strategies); per_item: the aid whose "
+        "item_id is the item being shown (for item-specific aids such as hints).",
     )
+
+    @model_validator(mode="after")
+    def _per_item_aids_show_with_each_item(self) -> Materials:
+        if self.aid_selection == "per_item" and self.aid_display != "with_each_item":
+            raise ValueError(
+                f"aid_selection per_item needs aid_display with_each_item, not "
+                f"{self.aid_display} (a per-item aid belongs to one item, so there is no "
+                "block-level aid to show before the block)"
+            )
+        return self
 
 
 # ---------------------------------------------------------------- flow, checks, caps
@@ -128,12 +151,12 @@ class Materials(FrozenModel):
 
 class ComprehensionOption(FrozenModel):
     id: str = Field(min_length=1, description="Option id, for example A.")
-    text: str = Field(description="Option text shown to the participant.")
+    text: str = Field(min_length=1, description="Option text shown to the participant.")
 
 
 class ComprehensionQuestion(FrozenModel):
     id: str = Field(min_length=1, description="Question id, unique within the check.")
-    prompt: str = Field(description="Question text shown to the participant.")
+    prompt: str = Field(min_length=1, description="Question text shown to the participant.")
     options: tuple[ComprehensionOption, ...] = Field(
         min_length=2, description="Answer options (ids unique within the question)."
     )

@@ -195,6 +195,7 @@
         },
         "text": {
           "description": "Option text shown to the participant.",
+          "minLength": 1,
           "title": "Text",
           "type": "string"
         }
@@ -231,6 +232,7 @@
         },
         "prompt": {
           "description": "Question text shown to the participant.",
+          "minLength": 1,
           "title": "Prompt",
           "type": "string"
         }
@@ -422,14 +424,31 @@
     "Materials": {
       "additionalProperties": false,
       "properties": {
+        "aid_display": {
+          "description": "Where the aid appears in an aided block. before_block: an aid step before the block; with_each_item: the aid text is attached to each item; both: both. Required, no default. per_item aids need with_each_item.",
+          "enum": [
+            "before_block",
+            "with_each_item",
+            "both"
+          ],
+          "title": "Aid Display",
+          "type": "string"
+        },
         "aid_kind": {
-          "default": "strategy_text",
-          "description": "Kind of aid shown to participants.",
+          "default": "text",
+          "description": "Researcher-facing description of the kind of aid (strategy_text and hint_text are the demos' kinds; text is any other written aid). Not shown to participants and does not change behaviour.",
           "enum": [
             "strategy_text",
-            "hint_text"
+            "hint_text",
+            "text"
           ],
           "title": "Aid Kind",
+          "type": "string"
+        },
+        "aid_label": {
+          "description": "Participant-facing label shown with the aid, for example the word the study uses for its aid. Participant-facing text: wording is the researcher's.",
+          "minLength": 1,
+          "title": "Aid Label",
           "type": "string"
         },
         "aid_library": {
@@ -447,7 +466,7 @@
         },
         "aid_selection": {
           "default": "random_within_task",
-          "description": "How an aid is picked for an aided block. random_within_task: one random aid of the task type (strategies); per_item: the aid whose item_id is the item being shown (hints).",
+          "description": "How an aid is picked for an aided block. random_within_task: one random aid of the task type (for general aids such as strategies); per_item: the aid whose item_id is the item being shown (for item-specific aids such as hints).",
           "enum": [
             "random_within_task",
             "per_item"
@@ -462,7 +481,9 @@
         }
       },
       "required": [
-        "problems"
+        "problems",
+        "aid_display",
+        "aid_label"
       ],
       "title": "Materials",
       "type": "object"

@@ -111,9 +111,9 @@ class Step(FrozenModel):
     item_id: str | None = Field(default=None, description="Item shown (practice and item steps).")
     aid_id: str | None = Field(
         default=None,
-        description="Aid shown: the block's strategy (aid steps, and the item steps of aided "
-        "strategy blocks, for the strategy box beside the puzzle) or the item's hint (item "
-        "steps with hints). Never set for the attention item.",
+        description="Aid shown: the block's aid (aid steps, and item steps when aid_display "
+        "attaches it to each item) or the item's own aid (per_item selection). Never set for "
+        "practice, unaided or attention items.",
     )
     name: str | None = Field(default=None, description="Question name for final steps.")
     is_practice: bool = Field(default=False, description="True for practice items.")
@@ -257,24 +257,28 @@ def build_steps(config: StudyConfig, selection: Selection) -> tuple[Step, ...]:
         steps.append(Step(kind="comprehension"))
 
     per_item_aids = config.materials.aid_selection == "per_item"
+    # Validation guarantees per_item aids use with_each_item, so they never get an aid step.
+    display = config.materials.aid_display
+    aid_step = display in ("before_block", "both")
+    aid_on_items = display in ("with_each_item", "both")
     for b, block in enumerate(selection.blocks):
         common: dict[str, Any] = {"block_index": b, "aided": block.aided}
-        if block.aided and not per_item_aids:
+        if block.aided and aid_step:
             steps.append(Step(kind="aid", aid_id=block.aid_ids[0], **common))
         if block.aided and flow.worked_example:
             # TODO(#33): worked examples. Until they exist the example step is skipped.
             pass
 
-        # Displayed items: scored items (each with its hint if hints) plus the attention
-        # item, inserted before the scored item at its position (or last).
+        # Displayed items: scored items (each with its aid if aid_display says so) plus the
+        # attention item, inserted before the scored item at its position (or last).
         shown: list[Step] = []
         for i, item_id in enumerate(block.item_ids):
-            if not block.aided:
+            if not block.aided or not aid_on_items:
                 aid_id = None
             elif per_item_aids:
-                aid_id = block.aid_ids[i]  # this item's hint
+                aid_id = block.aid_ids[i]  # this item's own aid
             else:
-                aid_id = block.aid_ids[0]  # the block's strategy, shown beside each puzzle
+                aid_id = block.aid_ids[0]  # the block's aid, shown with each puzzle
             shown.append(Step(kind="item", item_id=item_id, aid_id=aid_id, **common))
         attention = selection.attention
         if attention is not None and attention.block_index == b:
@@ -592,11 +596,13 @@ class PublicItem(FrozenModel):
 
     prompt: str
     options: tuple[PublicOption, ...]
-    hint_text: str | None = Field(default=None, description="The item's hint, if hints are used.")
-    strategy_text: str | None = Field(
+    aid_text: str | None = Field(
         default=None,
-        description="The block's strategy, for the strategy box beside the puzzle. Only items of "
-        "aided strategy blocks; never the attention item.",
+        description="The aid shown with this item, when aid_display attaches aids to items. "
+        "Only scored items of aided blocks; never practice, unaided or attention items.",
+    )
+    aid_label: str | None = Field(
+        default=None, description="Participant-facing label for the aid; set with aid_text."
     )
 
 
@@ -634,7 +640,10 @@ class PublicState(FrozenModel):
     explain_mode: bool
     text: str | None = Field(default=None, description="Placeholder for Billy's wording.")
     item: PublicItem | None = None
-    aid_text: str | None = Field(default=None, description="Strategy text on aid steps.")
+    aid_text: str | None = Field(default=None, description="Aid text on aid steps.")
+    aid_label: str | None = Field(
+        default=None, description="Participant-facing label for the aid; set with aid_text."
+    )
     question_name: str | None = Field(default=None, description="Name of a final question.")
     scratch_pad: PublicScratchPad | None = None
     progress: PublicProgress | None = None
@@ -681,12 +690,11 @@ def public_state(state: SessionState) -> PublicState:
         assert step.item_id is not None
         item = state.item(step.item_id)
         aid_text = state.aid(step.aid_id).text if step.aid_id else None
-        per_item = config.materials.aid_selection == "per_item"
         fields["item"] = PublicItem(
             prompt=item.prompt,
             options=tuple(PublicOption(id=o.id, text=o.text) for o in item.options),
-            hint_text=aid_text if per_item else None,
-            strategy_text=None if per_item else aid_text,
+            aid_text=aid_text,
+            aid_label=config.materials.aid_label if aid_text is not None else None,
         )
         fields["scratch_pad"] = PublicScratchPad(
             enabled=config.flow.scratch_pad.enabled,
@@ -695,6 +703,7 @@ def public_state(state: SessionState) -> PublicState:
         fields["progress"] = _progress(state)
     if step.kind == "aid" and step.aid_id:
         fields["aid_text"] = state.aid(step.aid_id).text
+        fields["aid_label"] = config.materials.aid_label
     if step.kind == "final":
         fields["question_name"] = step.name
     if state.practice_feedback is not None:

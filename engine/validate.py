@@ -148,10 +148,10 @@ def _check_aids(
         if task_type not in have_aids:
             errors.append(f"{name}: no aids for task_type '{task_type}'")
     if config.materials.aid_selection == "per_item":
-        hinted = {aid.item_id for aid in aids if aid.item_id is not None}
+        with_item_aid = {aid.item_id for aid in aids if aid.item_id is not None}
         for item in items:
             scored = not (item.is_practice or item.is_attention)
-            missing = item.item_id not in hinted
+            missing = item.item_id not in with_item_aid
             if item.task_type in config.design.task_types and scored and missing:
                 errors.append(
                     f"{name}: aid_selection is per_item but no aid has item_id '{item.item_id}'"

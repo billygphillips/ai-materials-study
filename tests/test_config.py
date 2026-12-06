@@ -22,6 +22,8 @@ design:
   task_types: [truth_chain]
 materials:
   problems: materials/puzzles.yaml
+  aid_display: both
+  aid_label: Aid
 caps: {max_sessions: 10, starts_per_ip_per_hour: 5}
 analysis: {primary: p, planned_n: 20}
 """
@@ -111,6 +113,8 @@ caps: {starts_per_ip_per_hour: 5, max_sessions: 10}
 
 materials:
     problems: materials/puzzles.yaml
+    aid_label: Aid
+    aid_display: both
 design:
     task_types: [truth_chain]
     type: within
@@ -273,9 +277,39 @@ def test_scratch_pad_is_a_model_with_defaults_and_rejects_a_bare_bool(tmp_path: 
 
 def test_aid_selection_accepts_per_item(tmp_path: Path) -> None:
     text = MINIMAL.replace(
-        "problems: materials/puzzles.yaml", "problems: x.yaml\n  aid_selection: per_item"
-    )
+        "problems: materials/puzzles.yaml",
+        "problems: x.yaml\n  aid_selection: per_item\n  aid_display: with_each_item",
+    ).replace("  aid_display: both\n", "")
     assert load_config(write(tmp_path, text))[0].materials.aid_selection == "per_item"
+
+
+@pytest.mark.parametrize("display", ["before_block", "both"])
+def test_per_item_aids_reject_other_displays(tmp_path: Path, display: str) -> None:
+    text = MINIMAL.replace(
+        "aid_display: both", f"aid_display: {display}\n  aid_selection: per_item"
+    )
+    with pytest.raises(ConfigError, match="per_item needs aid_display with_each_item"):
+        load_config(write(tmp_path, text))
+
+
+@pytest.mark.parametrize("display", ["before_block", "with_each_item", "both"])
+def test_each_aid_display_loads_for_general_aids(tmp_path: Path, display: str) -> None:
+    text = MINIMAL.replace("aid_display: both", f"aid_display: {display}")
+    assert load_config(write(tmp_path, text))[0].materials.aid_display == display
+
+
+def test_aid_display_and_label_are_required_and_checked(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="materials.aid_display"):
+        load_config(write(tmp_path, MINIMAL.replace("  aid_display: both\n", "")))
+    with pytest.raises(ConfigError, match="materials.aid_label"):
+        load_config(write(tmp_path, MINIMAL.replace("  aid_label: Aid\n", "")))
+    with pytest.raises(ConfigError, match="materials.aid_display"):
+        load_config(write(tmp_path, MINIMAL.replace("aid_display: both", "aid_display: always")))
+
+
+def test_aid_kind_accepts_generic_text(tmp_path: Path) -> None:
+    text = MINIMAL.replace("aid_display: both", "aid_display: both\n  aid_kind: text")
+    assert load_config(write(tmp_path, text))[0].materials.aid_kind == "text"
 
 
 def comprehension_text(questions: str) -> str:
@@ -319,3 +353,12 @@ def test_enabled_comprehension_check_needs_a_question(tmp_path: Path) -> None:
         load_config(write(tmp_path, comprehension_text("    questions: []\n")))
     with pytest.raises(ConfigError, match="questions"):
         load_config(write(tmp_path, comprehension_text("")))
+
+
+def test_comprehension_empty_prompt_or_option_text_rejected(tmp_path: Path) -> None:
+    empty_prompt = QUESTION.replace('prompt: "p"', 'prompt: ""')
+    with pytest.raises(ConfigError, match="prompt"):
+        load_config(write(tmp_path, comprehension_text("    questions:\n" + empty_prompt)))
+    empty_option = QUESTION.replace('text: "a"', 'text: ""')
+    with pytest.raises(ConfigError, match="text"):
+        load_config(write(tmp_path, comprehension_text("    questions:\n" + empty_option)))

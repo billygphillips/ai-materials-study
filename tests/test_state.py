@@ -78,6 +78,42 @@ def walk(state: SessionState, *, correct: bool = True) -> tuple[SessionState, li
     return state, seen
 
 
+def with_materials(config: StudyConfig, **updates: object) -> StudyConfig:
+    return config.model_copy(update={"materials": {**config.materials.model_dump(), **updates}})
+
+
+def check_aid_fields(config: StudyConfig, state: SessionState, seen: list) -> None:
+    """Leak scan for a finished session: `seen[i]` is the public state of `state.steps[i]`.
+
+    Public states use only aid_text / aid_label (never the old per-demo names), aid text
+    appears only where the config says, and never on practice, unaided or attention items.
+    """
+    assert len(seen) == len(state.steps)
+    texts = {a.aid_id: a.text for a in state.aids}
+    label = config.materials.aid_label
+    for step, public in zip(state.steps, seen, strict=True):
+        dumped = public.model_dump_json()
+        assert "strategy_text" not in dumped and "hint_text" not in dumped
+        if step.kind in ("practice", "item"):
+            item = public.item
+            assert (item.aid_text is None) == (item.aid_label is None)
+            plain = step.is_practice or step.is_attention or not step.aided
+            if plain or step.aid_id is None:
+                assert item.aid_text is None and item.aid_label is None
+            else:
+                assert item.aid_text == texts[step.aid_id] and item.aid_label == label
+            assert public.aid_text is None
+        elif step.kind == "aid":
+            assert public.aid_text == texts[step.aid_id] and public.aid_label == label
+            assert public.item is None
+        else:
+            assert public.aid_text is None and public.aid_label is None and public.item is None
+    # an aid text never appears in a public state that is not allowed to carry one
+    for step, public in zip(state.steps, seen, strict=True):
+        if step.kind not in ("aid", "item") or step.is_attention or not step.aided:
+            assert not any(t in public.model_dump_json() for t in texts.values())
+
+
 def keys_in(value: object) -> set[str]:
     if isinstance(value, dict):
         return set(value) | {k for v in value.values() for k in keys_in(v)}
@@ -219,6 +255,7 @@ def test_full_strategy_demo_session_for_every_cell(index: int) -> None:
     assert len([r for r in state.responses if r.is_practice]) == 3  # one per task type
     assert len([r for r in state.responses if r.is_attention]) == 1
     assert sum(1 for s in state.steps if s.kind == "aid") == len(state.cell.aided)
+    check_aid_fields(config, state, seen)
     comprehension = [r for r in state.responses if r.step_kind == "comprehension"]
     assert len(comprehension) == 1 and comprehension[0].correct is None  # not a scored item
     assert comprehension[0].comprehension.wrong_question_ids == ()
@@ -239,7 +276,7 @@ def test_full_hints_demo_session(condition: str) -> None:
     assert state.status == "complete"
     scored = [r for r in state.responses if r.correct is not None]
     assert len(scored) == 8
-    hints_shown = [p.item.hint_text for p in seen if p.item and p.kind == "item"]
+    hints_shown = [p.item.aid_text for p in seen if p.item and p.kind == "item"]
     if condition == "hint":
         # every scored item has its hint; the attention item has none
         assert sum(h is not None for h in hints_shown) == 8
@@ -247,6 +284,7 @@ def test_full_hints_demo_session(condition: str) -> None:
     else:
         assert all(h is None for h in hints_shown)
     assert not any(p.kind == "aid" for p in seen)  # hints come with the item, no aid step
+    check_aid_fields(config, state, seen)
 
 
 def test_public_state_for_attention_item_looks_like_any_item() -> None:
@@ -611,28 +649,56 @@ def test_aided_items_show_the_blocks_strategy_and_unaided_and_attention_do_not()
         if step.kind == "item":
             item = public_state(state).item
             shown.append((step, item))
-            assert item.hint_text is None
         state = advance(state, payload_for(state), revision=state.revision, now=T0)
     assert any(s.block_index in aided_blocks for s, _ in shown)
     strategies = {a.aid_id: a.text for a in state.aids}
     for step, item in shown:
         if step.is_attention or not step.aided:
-            assert item.strategy_text is None
+            assert item.aid_text is None
         else:
-            assert item.strategy_text == strategies[step.aid_id]
+            assert item.aid_text == strategies[step.aid_id]
     # the aid step still shows it, and no public state anywhere carries an answer key
     assert any(p.kind == "aid" and p.aid_text for p in seen)
     for p in seen:
         assert '"answer"' not in p.model_dump_json()
 
 
-def test_hints_demo_items_keep_hint_text_and_have_no_strategy_text() -> None:
+def test_hints_demo_items_carry_aid_text_and_label() -> None:
     config, cells = load("hints_demo")
     cell = next(c for c in cells if c.condition == "hint")
-    _, seen = walk(start(config, cell, 7))
+    state, seen = walk(start(config, cell, 7))
     items = [p.item for p in seen if p.kind == "item"]
-    assert all(i.strategy_text is None for i in items)
-    assert sum(i.hint_text is not None for i in items) == 8
+    assert sum(i.aid_text is not None for i in items) == 8
+    assert all(i.aid_label == config.materials.aid_label for i in items if i.aid_text)
+    check_aid_fields(config, state, seen)
+
+
+@pytest.mark.parametrize(
+    ("display", "aid_steps", "aided_items_with_text"),
+    [("before_block", 1, 0), ("with_each_item", 0, 2), ("both", 1, 2)],
+)
+def test_each_aid_display_gives_the_expected_steps_and_item_aid_text(
+    display: str, aid_steps: int, aided_items_with_text: int
+) -> None:
+    config, cells = load("strategy_demo")
+    config = with_materials(config, aid_display=display)
+    cell = next(c for c in cells if len(c.aided) == 1)
+    state, seen = walk(start(config, cell, 5))
+    assert sum(s.kind == "aid" for s in state.steps) == aid_steps
+    aided_scored = [
+        p
+        for s, p in zip(state.steps, seen, strict=True)
+        if s.kind == "item" and s.aided and not s.is_attention
+    ]
+    assert len(aided_scored) == 2
+    assert sum(p.item.aid_text is not None for p in aided_scored) == aided_items_with_text
+    check_aid_fields(config, state, seen)
+
+
+def test_per_item_aids_with_before_block_are_refused_at_start() -> None:
+    config, cells = load("hints_demo")
+    with pytest.raises(ValueError, match="per_item needs aid_display with_each_item"):
+        with_materials(config, aid_display="before_block")
 
 
 def test_clock_going_backwards_gives_null_time_and_a_flag() -> None:
