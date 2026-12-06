@@ -21,12 +21,14 @@
 - [ ] No answer keys sent to the client
 - [ ] No secrets or personal data
 - [ ] Config-driven (no hard-coded study constants)
+- [ ] Nothing from `private/` or Billy's private notes copied into tracked files, the issue or this pull request
 
 ## Docs
 - [ ] `private/LEARNING_NOTES.md` updated for new modules (git-ignored, not in this PR)
 - [ ] UI changes: screenshots checked against `docs/STYLE.md` and mockups
 - [ ] Participant-facing text is `TODO(Billy)` placeholders only
 - [ ] README / CHANGELOG / data dictionary updated if relevant
+- [ ] Decisions recorded in `docs/architecture.md` if any were made
 
 ## Out of scope / follow-ups
 - 

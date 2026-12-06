@@ -12,7 +12,7 @@ A. Setup (see `private/design.md` section 14). Planned; no issue started yet.
 - Pull requests open: this docs pull request (phase A plan)
 
 ## Phase A plan
-Every issue is labelled `phase-A`. Work them in order; each depends on the ones before it.
+Every issue is labelled `phase-A`. Work them in order; dependencies are in the table.
 
 | # | Issue | Depends on | Who |
 |---|---|---|---|
@@ -38,12 +38,13 @@ Every issue is labelled `phase-A`. Work them in order; each depends on the ones 
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at desktop and phone widths; Engineers check screenshots against STYLE.md and the mockups after UI changes.
 
 ## Next steps (in order)
-1. Billy reviews and merges this docs pull request.
+1. Merge this docs pull request once the Reviewer approves (Billy has given the go-ahead).
 2. Engineer (Sonnet 5.5) starts #2 (A1).
 3. Continue #3 to #7 in order; Billy does the Render steps in #7 and the ruleset step in #8.
 
 ## Blockers and open questions for Billy
-- Billy to add `~/Projects/private-notes/strategy_style_brief.md` before phase B strategy work.
+- Billy to add the strategy style brief, example questions and example strategies to `~/Projects/private-notes/` before phase B strategy work. They are private background only: the generator writes original puzzles, synthetic strategies copy form not content, and the Reviewer's local overlap check runs against everything in that folder.
+- Billy sets up Render payment at issue #7 (A6), after #2 to #6 are merged.
 - Billy to add reference screenshots and notes to `~/Projects/private-notes/ui-references/` before phase C mockups.
 - The ruleset has `require_extra_approval_for_unattributed_changes` enabled. If the first `gh pr merge` is blocked, check this setting.
 
@@ -57,6 +58,6 @@ Every issue is labelled `phase-A`. Work them in order; each depends on the ones 
 - Agents draft invented demo materials; Billy writes participant-facing and walkthrough text.
 
 ## Phase status
-| Phase | Issues merged | Explainer written | Notes |
+| Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 0 / 7 | no | |

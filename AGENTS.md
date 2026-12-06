@@ -25,9 +25,9 @@ The Reviewer should be a fresh session (or subagent) that did not write the code
 - Answer keys never reach the browser.
 - No secrets, no real participant data, no real study materials, no institutional branding. All demo content is invented and flagged `is_fake` / `is_demo`.
 - **Private material:** anything in `private/` (git-ignored) or outside this repo that Billy points you to (for example his research paper or private notes) is background only. Never copy its text, data, items, strategies, numbers or wording into tracked files, commits, issues or pull requests. If you are unsure whether something came from private material, ask.
-- Small commits; one issue per branch; tests with every change; CI must pass before merge.
+- Small commits; one issue per branch; tests with every change. Merge only after the Reviewer's APPROVE, green CI and Billy's go-ahead (`docs/agents/WORKFLOW.md`).
 - Plain, readable code. Billy must be able to explain every module.
-- At the end of every session, update `PROGRESS.md` (see its template).
+- At the end of every session, update `PROGRESS.md` (keep its section structure).
 
 ## Common commands
 ```

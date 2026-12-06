@@ -36,7 +36,7 @@ If an Engineer session fails the same thing twice, stop and hand the issue to Op
 3. Post the review as a PR comment (`gh pr review <n> --comment -F review.md` or `gh pr comment <n> -F review.md`). The last line is exactly **APPROVE** or **REQUEST CHANGES**.
 
 ### Merge
-Only when all three hold: the Reviewer's APPROVE, green CI, and Billy's go-ahead to merge. Then the agent:
+Only when all three hold: the Reviewer's APPROVE, green CI, and Billy's go-ahead to merge. Until the CI workflow exists (issue #3, A2), the Reviewer's local checks stand in for green CI. Then the agent Billy asks to merge (usually the Architect or the Engineer who opened the pull request, never in the same session as the review):
 1. `gh pr merge <n> --squash --delete-branch`
 2. `git switch main && git pull`
 3. Closes the issue (`Closes #<n>` usually does this; check it and close it by hand if not).
@@ -51,7 +51,7 @@ Only when all three hold: the Reviewer's APPROVE, green CI, and Billy's go-ahead
 Commit and push work in progress on its branch (`wip:` commits are fine), and update `PROGRESS.md`.
 
 ## Branches
-- `main` is always deployable. No direct commits to `main` (the "protect main" ruleset requires a pull request and passing CI).
+- `main` is always deployable. No direct commits to `main`: the "protect main" ruleset requires a pull request. Passing CI becomes a required status check once issue #8 (A7) is done.
 - Branch names: `feat/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `chore/<short-name>`, `test/<short-name>`.
 - Branch from an up-to-date `main`; keep branches short-lived (merge within a day).
 

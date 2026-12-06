@@ -32,6 +32,19 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Decision:** `materials/generate.py` generates the invented puzzles from a seed and uses a brute-force solver to keep only puzzles with exactly one correct answer.
 - **Why:** server-side scoring needs one unambiguous answer key per item; seeding makes the materials reproducible.
 
+### 2026-12-06: Implied dependencies for phase A approved
+- **Decision:** `uvicorn` (ASGI server), `httpx` (dev, for FastAPI's TestClient), `psycopg[binary]` (Postgres driver) and `pydantic-settings` (settings from environment variables) may be added without asking again.
+- **Why:** each is required to run or test the approved stack (FastAPI, SQLAlchemy, Postgres).
+
+### 2026-12-06: Learning material is private
+- **Decision:** no explain-back per pull request. At the end of each phase the Architect writes an explainer in git-ignored `private/explainers/`; per-module notes live in git-ignored `private/LEARNING_NOTES.md`.
+- **Why:** Billy wants learning material kept private; one explainer per phase is easier to read than scattered questions.
+- **Alternatives:** explain-back questions per pull request committed to `docs/` (the previous plan).
+
+### 2026-12-06: Who writes which text
+- **Decision:** Billy writes participant-facing and walkthrough text (consent, instructions, walkthrough, explain mode, debrief); agents use `TODO(Billy): text` placeholders. Agents draft the invented demo materials (puzzles, strategies, hints), which are synthetic and flagged `is_fake`.
+- **Why:** the copy carries the app's voice and must be Billy's; the demo materials are synthetic and only demonstrate the pipeline.
+
 ### 2026-12-06: Model allocation and Git responsibilities for agents
 - **Decision:** see `docs/agents/WORKFLOW.md` sections "Models" and "Git responsibilities".
 - **Why:** match model strength to the risk of the work; make every merge go through review, green CI and Billy's go-ahead.
