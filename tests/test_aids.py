@@ -146,3 +146,19 @@ def test_loader_rejects_bad_json_and_duplicates(tmp_path: Path) -> None:
 def test_loader_missing_file(tmp_path: Path) -> None:
     with pytest.raises(MaterialsError, match="cannot read file"):
         load_aids(tmp_path / "nope.jsonl")
+
+
+def test_every_anagram_has_a_near_miss_option() -> None:
+    """A wrong option of the same length that shares all but one letter with the scramble."""
+    for item in load_items(HINT_PUZZLES):
+        if item.task_type != "anagram":
+            continue
+        scrambled = Counter(item.prompt.split(":")[-1].strip().lower())
+        near = [
+            o.id
+            for o in item.options
+            if o.id != item.answer
+            and sum(len(o.text) for _ in [0]) == sum(scrambled.values())
+            and sum((Counter(o.text.lower()) & scrambled).values()) == sum(scrambled.values()) - 1
+        ]
+        assert near, item.item_id

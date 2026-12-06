@@ -16,10 +16,11 @@ from pathlib import Path
 
 from pydantic import Field, ValidationError
 
-from engine.materials import MaterialsError, _Model
+from engine.base import FrozenModel
+from engine.materials import MaterialsError
 
 
-class Aid(_Model):
+class Aid(FrozenModel):
     aid_id: str = Field(min_length=1, description="Unique identifier of the aid in its file.")
     text: str = Field(
         min_length=1, description="The strategy or hint text shown to the participant."

@@ -6,7 +6,7 @@ items:
   prompt: 'Unscramble these letters to make an everyday word: SEUMO'
   options:
   - id: A
-    text: table
+    text: house
   - id: B
     text: mouse
   - id: C
@@ -27,7 +27,7 @@ items:
   - id: A
     text: plate
   - id: B
-    text: chair
+    text: plane
   - id: C
     text: spoon
   - id: D
@@ -44,7 +44,7 @@ items:
   prompt: 'Unscramble these letters to make an everyday word: HCAIR'
   options:
   - id: A
-    text: bread
+    text: chain
   - id: B
     text: river
   - id: C
@@ -63,7 +63,7 @@ items:
   prompt: 'Unscramble these letters to make an everyday word: DREAB'
   options:
   - id: A
-    text: table
+    text: break
   - id: B
     text: plate
   - id: C
@@ -82,7 +82,7 @@ items:
   prompt: 'Unscramble these letters to make an everyday word: ELBAT'
   options:
   - id: A
-    text: spoon
+    text: cable
   - id: B
     text: table
   - id: C
@@ -103,7 +103,7 @@ items:
   - id: A
     text: spoon
   - id: B
-    text: river
+    text: spool
   - id: C
     text: bread
   - id: D
@@ -120,7 +120,7 @@ items:
   prompt: 'Unscramble these letters to make an everyday word: MNOLE'
   options:
   - id: A
-    text: plate
+    text: money
   - id: B
     text: table
   - id: C
@@ -139,7 +139,7 @@ items:
   prompt: 'Unscramble these letters to make an everyday word: VRIER'
   options:
   - id: A
-    text: grape
+    text: rider
   - id: B
     text: chair
   - id: C
@@ -158,7 +158,7 @@ items:
   prompt: 'Unscramble these letters to make an everyday word: PEGAR'
   options:
   - id: A
-    text: lemon
+    text: grade
   - id: B
     text: grape
   - id: C

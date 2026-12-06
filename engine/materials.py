@@ -16,8 +16,9 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import Field, ValidationError, model_validator
 
+from engine.base import FrozenModel
 from engine.yaml_io import load_yaml
 
 
@@ -25,18 +26,12 @@ class MaterialsError(ValueError):
     """A materials file could not be read or is invalid. The message names file and fields."""
 
 
-class _Model(BaseModel):
-    """Unknown fields are errors; items are read-only once loaded."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class Option(_Model):
+class Option(FrozenModel):
     id: str = Field(description="Option letter shown to the participant: A, B, C, ...")
     text: str = Field(min_length=1, description="Text of the option.")
 
 
-class Item(_Model):
+class Item(FrozenModel):
     item_id: str = Field(min_length=1, description="Unique identifier of the item in its file.")
     task_type: str = Field(
         min_length=1, description="Task type, for example truth_chain, or attention_check."
@@ -49,7 +44,7 @@ class Item(_Model):
     difficulty: int = Field(
         ge=1,
         description="Size of the puzzle. Its scale depends on the task type: people for "
-        "truth_chain, swaps for swap_tracking, clues for order_deduction.",
+        "truth_chain, swaps for swap_tracking, clues for order_deduction, letters for anagram.",
     )
     seed: int = Field(
         description="Seed of the generator run that produced this item (hand-written items "
