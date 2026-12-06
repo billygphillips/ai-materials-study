@@ -1,9 +1,18 @@
 """Tests for engine/quality.py: flags, profiles and the bot flag score."""
 
-from session_builders import load, play
+import pytest
+from session_builders import ROOT, T0, load, play
 
 from engine.config import BotFlagScoreAtLeast, FractionFastAbove
-from engine.quality import LENIENT, STRICT, apply_exclusions, assess, profile_for_mode
+from engine.quality import (
+    LENIENT,
+    STRICT,
+    ExclusionError,
+    apply_exclusions,
+    assess,
+    profile_for_mode,
+)
+from engine.state import make_state
 
 
 def names(report) -> set[str]:
@@ -130,25 +139,79 @@ def test_each_rule_excludes_with_its_reason() -> None:
         assert any(r.startswith(rule) for r in result.reasons), (rule, result.reasons)
 
 
+def with_rules(*rules):
+    config, cells = load()
+    return config.model_copy(update={"exclusions": rules}), cells
+
+
 def test_changing_the_config_changes_the_result() -> None:
-    config, _ = load()
-    state = make(honeypot="x")  # score 2, nothing else wrong
-    assert apply_exclusions([state], with_exclusions(config))[0].excluded is False
-    only_attention = with_exclusions(config, "failed_attention_item")
-    assert apply_exclusions([state], only_attention)[0].excluded is False
-    score = with_exclusions(config, BotFlagScoreAtLeast(bot_flag_score_at_least=2))
-    assert apply_exclusions([state], score)[0].excluded is True
-    lenient = with_exclusions(config, BotFlagScoreAtLeast(bot_flag_score_at_least=3))
-    assert apply_exclusions([state], lenient)[0].excluded is False
+    # The same suspicious behaviour, judged by the rules each session was frozen with.
+    none, cells = with_rules()
+    only_attention, _ = with_rules("failed_attention_item")
+    score2, _ = with_rules(BotFlagScoreAtLeast(bot_flag_score_at_least=2))
+    score3, _ = with_rules(BotFlagScoreAtLeast(bot_flag_score_at_least=3))
+    excluded = {}
+    for name, config in (("none", none), ("att", only_attention), ("s2", score2), ("s3", score3)):
+        state = play(config, cells[0], honeypot="x")  # score 2, attention right
+        excluded[name] = apply_exclusions([state])[0].excluded
+    assert excluded == {"none": False, "att": False, "s2": True, "s3": False}
 
 
 def test_thresholds_in_rules_are_used_exactly() -> None:
-    config, _ = load()
-    state = make(seconds=[1.0, 1.0, 30.0, 45.0, 20.0, 38.0, 25.0])  # 2 of 6 fast
-    below = with_exclusions(config, FractionFastAbove(fraction_fast_above=0.3))
-    above = with_exclusions(config, FractionFastAbove(fraction_fast_above=0.4))
-    assert apply_exclusions([state], below)[0].excluded is True
-    assert apply_exclusions([state], above)[0].excluded is False
+    below, cells = with_rules(FractionFastAbove(fraction_fast_above=0.3))
+    above, _ = with_rules(FractionFastAbove(fraction_fast_above=0.4))
+    seconds = [1.0, 1.0, 30.0, 45.0, 20.0, 38.0, 25.0]  # 2 of 6 fast
+    assert apply_exclusions([play(below, cells[0], seconds=seconds)])[0].excluded is True
+    assert apply_exclusions([play(above, cells[0], seconds=seconds)])[0].excluded is False
+
+
+def test_a_passed_config_must_match_the_sessions_config() -> None:
+    config, cells = load()
+    state = play(config, cells[0], honeypot="x")
+    assert apply_exclusions([state], config)[0].excluded is True  # same config: fine
+    other = config.model_copy(update={"exclusions": ()})
+    with pytest.raises(ExclusionError, match="cannot be replaced"):
+        apply_exclusions([state], other)
+
+
+def test_sessions_with_different_configs_in_one_call_are_refused() -> None:
+    a, cells = with_rules("incomplete_session")
+    b, _ = with_rules()
+    with pytest.raises(ExclusionError, match="2 different configs"):
+        apply_exclusions([play(a, cells[0]), play(b, cells[0])])
+
+
+def test_demo_chosen_sessions_are_always_excluded_even_without_rules() -> None:
+    config, cells = with_rules()
+    chosen = play(
+        config, cells[0], state=make_state(config, cells[0], 1, root=ROOT, now=T0, demo_chosen=True)
+    )
+    plain = play(config, cells[0])
+    assert chosen.demo_chosen and not plain.demo_chosen
+    first, second = apply_exclusions([chosen]), apply_exclusions([plain])
+    assert first[0].excluded and first[0].reasons[0].startswith("demo_chosen")
+    assert not second[0].excluded
+
+
+def test_too_few_timed_items_never_trigger_the_fast_rule() -> None:
+    config, cells = load()
+    # Alternate scored items skewed: the skewed ones and the ones after them are untimed.
+    state = play(config, cells[0], seconds=1.0, skew_items=frozenset({0, 2, 4}))
+    report = assess(state)
+    assert report.timed_items < LENIENT.min_timed_items
+    assert report.fraction_fast is None
+    assert "too_fast" not in names(report)
+    result = apply_exclusions([state])[0]
+    assert not any(r.startswith("fraction_fast_above") for r in result.reasons)
+
+
+def test_attention_failure_is_one_flag_per_session() -> None:
+    report = assess(make(attention_correct=False))
+    assert [f.name for f in report.flags].count("attention_failed") == 1
+
+
+def test_clean_session_has_no_flags_under_strict_either() -> None:
+    assert assess(make(), STRICT).flags == ()
 
 
 def test_without_a_config_the_sessions_own_frozen_rules_apply_and_order_is_kept() -> None:

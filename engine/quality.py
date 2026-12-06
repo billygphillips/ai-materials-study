@@ -15,6 +15,9 @@ Timing flags look only at scored items with a known response time. A response wi
 the skewed submit), so neither counts as fast or uniform.
 
 The bot flag score is the sum of the weights of the flags that fired.
+
+The thresholds and weights are unvalidated defaults, not measured on real participants:
+revisit them after a pilot.
 """
 
 from __future__ import annotations
@@ -26,7 +29,7 @@ from typing import Literal
 from pydantic import Field
 
 from engine.base import FrozenModel
-from engine.config import BotFlagScoreAtLeast, FractionFastAbove, StudyConfig
+from engine.config import BotFlagScoreAtLeast, FractionFastAbove, StudyConfig, config_hash
 from engine.state import Response, SessionState
 
 FlagName = Literal[
@@ -56,7 +59,7 @@ class QualityProfile(FrozenModel):
     # users switch apps often, so lenient tolerates more.
     tab_switch_events_at_least: int = Field(ge=1)
     # Weights added to bot_flag_score when a flag fires. The honeypot is the strongest signal:
-    # a person cannot see the field, so one filled field alone reaches the demo's exclusion
+    # a person cannot see the field, so one filled field alone reaches a typical exclusion
     # score of 2. The others are weak on their own and only add up together.
     weight_honeypot: int = Field(ge=0)
     weight_attention: int = Field(ge=0)
@@ -118,7 +121,8 @@ class QualityReport(FrozenModel):
     scored_items: int = Field(ge=0, description="Scored items answered.")
     timed_items: int = Field(ge=0, description="Scored items with a trustworthy response time.")
     fraction_fast: float | None = Field(
-        description="Share of timed items under min_seconds_per_item; null with no timed items."
+        description="Share of timed items under min_seconds_per_item; null with fewer timed "
+        "items than the profile's min_timed_items (too little evidence)."
     )
 
 
@@ -154,28 +158,29 @@ def assess(state: SessionState, profile: QualityProfile | None = None) -> Qualit
     scored = [r for r in item_responses if not r.is_attention]
     flags: list[QualityFlag] = []
 
-    attention_failed = False
-    for r in item_responses:
-        if r.is_attention and r.chosen_option != state.item(r.item_id).answer:
-            attention_failed = True
-            flags.append(
-                QualityFlag(
-                    name="attention_failed",
-                    reason="the attention item was answered wrongly",
-                    weight=profile.weight_attention,
-                )
+    wrong_attention = [
+        r
+        for r in item_responses
+        if r.is_attention and r.chosen_option != state.item(r.item_id).answer
+    ]
+    attention_failed = bool(wrong_attention)
+    if attention_failed:  # one flag per session, whatever the number of attention items
+        flags.append(
+            QualityFlag(
+                name="attention_failed",
+                reason=f"{len(wrong_attention)} attention item(s) answered wrongly",
+                weight=profile.weight_attention,
             )
+        )
 
     timed = timed_scored_responses(responses)
     ms = [r.response_ms for r in timed if r.response_ms is not None]
     limit_ms = checks.min_seconds_per_item * 1000
     fast = sum(1 for t in ms if t < limit_ms)
-    fraction_fast = fast / len(ms) if ms else None
-    if (
-        fraction_fast is not None
-        and len(ms) >= profile.min_timed_items
-        and fraction_fast > profile.fast_fraction_above
-    ):
+    # Below min_timed_items the fraction is null, so neither the flag nor the exclusion rule
+    # `fraction_fast_above` can fire on one or two lucky timings (1 of 1 is 100%).
+    fraction_fast = fast / len(ms) if len(ms) >= profile.min_timed_items else None
+    if fraction_fast is not None and fraction_fast > profile.fast_fraction_above:
         flags.append(
             QualityFlag(
                 name="too_fast",
@@ -243,6 +248,10 @@ def assess(state: SessionState, profile: QualityProfile | None = None) -> Qualit
 # ---------------------------------------------------------------- exclusions
 
 
+class ExclusionError(ValueError):
+    """The sessions or config passed to `apply_exclusions` do not belong together."""
+
+
 class ExclusionResult(FrozenModel):
     excluded: bool = Field(description="True if any rule matched.")
     reasons: tuple[str, ...] = Field(description="One short reason per matching rule.")
@@ -254,23 +263,42 @@ def apply_exclusions(
 ) -> tuple[ExclusionResult, ...]:
     """Apply the exclusion rules, one result per session, in the same order.
 
-    The rules are exactly those in `config.exclusions`, and nothing else. If `config` is
-    omitted, each session's own frozen config supplies the rules (a session started under
-    one config is judged by what that config promised). The quality report of each session
-    always uses the session's own frozen mode and `checks`, never the passed config's, so
-    a session is never judged by thresholds it was not run under.
+    The rules are exactly those in `exclusions` of the config the sessions were frozen with;
+    nothing else. Rules are fixed before data collection, so a caller cannot swap in other
+    rules afterwards. `config` is optional and only a safety check: if given, its hash must
+    equal every session's `config_hash`. All sessions in one call must share one config hash;
+    both mismatches raise `ExclusionError`. (To judge sessions from different configs, call
+    this once per config.) The quality report uses the session's own frozen mode and `checks`.
 
     Rules: `failed_attention_item` (wrong answer on the attention item; a session without one
     is not excluded by it), `incomplete_session` (status is not complete, screened-out
-    included), `fraction_fast_above` (fraction of too-fast scored items is above the value),
+    included), `fraction_fast_above` (fraction of too-fast scored items is above the value;
+    never fires with fewer timed items than the profile's `min_timed_items`),
     `bot_flag_score_at_least` (score reaches the value).
+
+    One more exclusion is not a config rule but fixed by the design: a session whose
+    condition was chosen by a demo visitor (`demo_chosen`) is always excluded, reason
+    `demo_chosen`, because its condition was not randomised.
     """
+    hashes = {state.config_hash for state in sessions}
+    if len(hashes) > 1:
+        raise ExclusionError(
+            f"the sessions were started with {len(hashes)} different configs "
+            f"({', '.join(sorted(h[:12] for h in hashes))}); judge each config separately"
+        )
+    if config is not None and hashes and hashes != {config_hash(config)}:
+        raise ExclusionError(
+            f"the given config (hash {config_hash(config)[:12]}) is not the config the sessions "
+            f"were started with (hash {sorted(hashes)[0][:12]}); exclusion rules are fixed with "
+            "the session's config and cannot be replaced"
+        )
     results: list[ExclusionResult] = []
     for state in sessions:
-        rules = (config or state.config).exclusions
         report = assess(state)
         reasons: list[str] = []
-        for rule in rules:
+        if state.demo_chosen:
+            reasons.append("demo_chosen: a demo visitor chose the condition")
+        for rule in state.config.exclusions:
             if rule == "failed_attention_item" and report.attention_failed:
                 reasons.append("failed_attention_item: the attention item was answered wrongly")
             elif rule == "incomplete_session" and not report.complete:

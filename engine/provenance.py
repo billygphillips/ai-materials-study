@@ -32,6 +32,7 @@ class Provenance(FrozenModel):
     cell_id: str = Field(description="Counterbalancing cell of the session.")
     mode: str = Field(description="demo or live, frozen at session start.")
     is_demo: bool = Field(description="True in demo mode: the data are not real study data.")
+    demo_chosen: bool = Field(description="True if a demo visitor chose the condition.")
     engine_version: str = Field(description="Version of the engine package.")
 
 
@@ -47,5 +48,6 @@ def provenance(state: SessionState, git_commit: str | None = None) -> Provenance
         cell_id=state.cell.id,
         mode=state.mode,
         is_demo=state.mode == "demo",
+        demo_chosen=state.demo_chosen,
         engine_version=engine.__version__,
     )

@@ -40,3 +40,10 @@ def test_is_demo_follows_the_mode() -> None:
 def test_engine_version_matches_pyproject() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     assert engine.__version__ == project["version"]
+
+
+def test_demo_chosen_is_in_provenance() -> None:
+    config, cells = load()
+    state = make_state(config, cells[0], 1, root=ROOT, now=T0, demo_chosen=True)
+    assert provenance(state).demo_chosen is True
+    assert provenance(make_state(config, cells[0], 1, root=ROOT, now=T0)).demo_chosen is False

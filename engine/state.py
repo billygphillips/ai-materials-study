@@ -212,6 +212,11 @@ class SessionState(FrozenModel):
     problems_sha256: str = Field(description="SHA-256 of the problems file at session start.")
     aid_library_sha256: str = Field(description="SHA-256 of the aid library at session start.")
     seed: int = Field(description="Seed that produced the selection.")
+    demo_chosen: bool = Field(
+        default=False,
+        description="True if a demo visitor chose the condition (from `assign`). Such sessions "
+        "are always excluded from analysis.",
+    )
     cell: Cell = Field(description="Counterbalancing cell of the session.")
     selection: Selection = Field(description="The ids chosen for the session (no answer keys).")
     items: tuple[Item, ...] = Field(description="Frozen items used (answer keys included).")
@@ -331,6 +336,7 @@ def make_state(
     *,
     root: str | Path,
     now: datetime,
+    demo_chosen: bool = False,
 ) -> SessionState:
     """Start a session: validate the study, select, resolve and freeze everything.
 
@@ -377,6 +383,7 @@ def make_state(
         problems_sha256=hashlib.sha256(problems_bytes).hexdigest(),
         aid_library_sha256=hashlib.sha256(aid_bytes).hexdigest(),
         seed=seed,
+        demo_chosen=demo_chosen,
         cell=cell,
         selection=selection,
         items=frozen_items,
@@ -470,7 +477,9 @@ def _payload_hash(payload: Any, pad: ScratchPad) -> str | None:
     if isinstance(payload, dict) and not (pad.enabled and pad.record):
         payload = {k: v for k, v in payload.items() if k != "scratch"}
     try:
-        text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        # default=str: in-process callers may pass datetime objects (event times); a JSON
+        # caller's strings hash the same way a second time, so a retry is still recognised.
+        text = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
     except (TypeError, ValueError):
         return None
     return hashlib.sha256(text.encode("utf-8")).hexdigest()

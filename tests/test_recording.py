@@ -111,3 +111,14 @@ def test_events_and_honeypot_never_appear_in_public_state() -> None:
         assert "paste" not in dumped
         assert "honeypot" not in dumped
         assert "events" not in dumped
+
+
+def test_retry_with_datetime_events_is_recognised() -> None:
+    config, cells = load()
+    state = at_first_item(config, cells[0])
+    item = state.item(state.current_step.item_id)
+    payload = {"option": item.answer, "events": [event("paste")], "honeypot": ""}
+    now = T0 + timedelta(minutes=5)
+    done = advance(state, payload, revision=state.revision, now=now)
+    again = advance(done, payload, revision=state.revision, now=now)
+    assert again is done
