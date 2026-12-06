@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 
 // Set at build/dev time (see .env.example). Not a secret: it ends up in the bundle.
-const API_URL = import.meta.env.VITE_API_URL
+// A trailing slash is stripped because Render URLs may be pasted with one, which would
+// make the request go to "//health".
+const API_URL = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
 
 export default function App() {
   // One state object: { kind: 'loading' | 'ok' | 'error', ... }

@@ -7,7 +7,7 @@ A. Setup (see `private/design.md` section 14). In progress: #2 (A1), #3 (A2) and
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5)
-- Done: PR #12 (#4, A3) is merged. Implemented #5 (A4) on `feat/web-hello`: `web/` Vite React app in plain JavaScript (`src/App.jsx` fetches `/health` from `VITE_API_URL` and shows "API: ok (commit abc1234)" or an error), prettier config and scripts, `web/.env.example`, CI job `web` in `.github/workflows/ci.yml`. Kept the template's oxlint (`npm run lint`, not run in CI). Vite, React and prettier note added to `private/LEARNING_NOTES.md`.
+- Done: PR #12 (#4, A3) is merged. Implemented #5 (A4) on `feat/web-hello`: `web/` Vite React app in plain JavaScript (`src/App.jsx` fetches `/health` from `VITE_API_URL` and shows "API: ok (commit abc1234)" or an error), prettier config and scripts, `web/.env.example`, CI job `web` in `.github/workflows/ci.yml`. Removed the template's oxlint and `@types/*` packages. Vite, React and prettier note added to `private/LEARNING_NOTES.md`.
 - Branches open: `feat/web-hello`
 - Pull requests open: A4 React hello world (closes #5)
 
