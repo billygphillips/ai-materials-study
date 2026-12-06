@@ -18,6 +18,8 @@ At the start of each phase in `private/design.md` section 14, or when a design q
 5. Update `PROGRESS.md` with the plan.
 6. **At the end of each phase**, write the private phase explainer `private/explainers/phase-<X>.md` (git-ignored, never committed): what was built and why, what each new library does, why each piece of infrastructure exists, how the pieces fit together, and the code and technology choices with the alternatives considered. Write it for Billy to read and be able to explain in an interview. See `WORKFLOW.md` "Learning material".
 
+Merging a pull request follows the "Merge" rules in `WORKFLOW.md` "Git responsibilities".
+
 ## Checks before handing over
 - Every issue traces to the design.
 - No new technology outside section 4.

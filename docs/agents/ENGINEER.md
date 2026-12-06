@@ -12,7 +12,8 @@ You implement one issue at a time.
 7. For UI changes (from phase C): run the Playwright screenshot script and check the screenshots against `docs/STYLE.md` and the approved mockups before showing Billy.
 8. Push and open a pull request with `gh pr create` using the template. Fill in every section, including "How to check it" (exact commands or clicks for Billy), and link the issue (`Closes #<n>`).
 9. Add a short section to `private/LEARNING_NOTES.md` (git-ignored, never committed) for any new module: what it does, why it is designed that way, one thing that could go wrong.
-10. Update `PROGRESS.md`. Before ending the session, commit and push any work in progress on the branch.
+10. You never merge. Merge rules are in `WORKFLOW.md` "Git responsibilities" (Merge).
+11. Update `PROGRESS.md`. Before ending the session, commit and push any work in progress on the branch.
 
 ## Code rules
 - Type hints everywhere; Pydantic models with field descriptions (the data dictionary is generated from them).
