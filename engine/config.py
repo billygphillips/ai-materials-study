@@ -122,6 +122,11 @@ class Materials(FrozenModel):
         description="Path to the aid library (JSONL), relative to the repo root like problems; "
         "null if the study has no aids.",
     )
+    worked_examples: str | None = Field(
+        default=None,
+        description="Path to the worked examples file (YAML), relative to the repo root like "
+        "problems. Required when flow.worked_example is true: one example per task type.",
+    )
     aid_kind: Literal["strategy_text", "hint_text", "text"] = Field(
         default="text",
         description="Researcher-facing description of the kind of aid (strategy_text and "
@@ -226,7 +231,11 @@ class Flow(FrozenModel):
     comprehension_check: ComprehensionCheck | None = Field(
         default=None, description="Comprehension check settings; null to skip the check."
     )
-    worked_example: bool = Field(default=False, description="Show a worked example in aid blocks.")
+    worked_example: bool = Field(
+        default=False,
+        description="Show a worked example (a solved puzzle of the block's task type) in aided "
+        "blocks, after the aid and before the items. Needs materials.worked_examples.",
+    )
     scratch_pad: ScratchPad = Field(
         default_factory=ScratchPad, description="Scratch pad settings while solving."
     )

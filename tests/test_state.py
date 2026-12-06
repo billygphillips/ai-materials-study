@@ -182,7 +182,7 @@ def test_pinned_selection_and_state_summary() -> None:
         ],
         "attention": {"item_id": "attn-01", "block_index": 1, "position": 2},
     }
-    summary = [(s.kind, s.item_id or s.aid_id or s.name) for s in state.steps]
+    summary = [(s.kind, s.item_id or s.aid_id or s.example_id or s.name) for s in state.steps]
     assert summary == [
         ("consent", None),
         ("instructions", None),
@@ -200,6 +200,7 @@ def test_pinned_selection_and_state_summary() -> None:
         ("recall", None),
         ("feedback", None),
         ("aid", "strat-tc-02"),
+        ("example", "tc-ex"),
         ("item", "tc-03"),
         ("item", "tc-09"),
         ("recall", None),
@@ -231,7 +232,11 @@ def test_naive_timestamp_is_refused() -> None:
 
 def test_items_are_frozen_so_later_file_changes_do_not_matter(tmp_path: Path) -> None:
     config, cells = load("strategy_demo")
-    for rel in (config.materials.problems, config.materials.aid_library):
+    for rel in (
+        config.materials.problems,
+        config.materials.aid_library,
+        config.materials.worked_examples,
+    ):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, tmp_path / rel)
     state = start(config, cells[0], 3, root=tmp_path)
@@ -262,7 +267,10 @@ def test_full_strategy_demo_session_for_every_cell(index: int) -> None:
     # No public state at any step may carry an answer key.
     for public in seen:
         dumped = json.loads(public.model_dump_json())
-        banned = keys_in({k: v for k, v in dumped.items() if k != "practice_feedback"}) & (
+        # practice feedback and the worked example show an answer on purpose (see
+        # test_worked_example_step_is_public_and_leaks_no_scored_key for the example).
+        skip = {"practice_feedback", "worked_example"}
+        banned = keys_in({k: v for k, v in dumped.items() if k not in skip}) & (
             ANSWER_KEYS | {"correct_option", "was_correct"}
         )
         assert banned == set(), (public.kind, banned)
@@ -768,3 +776,125 @@ def test_discarded_scratch_text_is_not_in_the_retry_hash() -> None:
     c = advance(s, {"option": "A", "scratch": "one"}, revision=s.revision, now=T0)
     d = advance(s, {"option": "A", "scratch": "two"}, revision=s.revision, now=T0)
     assert c.last_payload_sha256 != d.last_payload_sha256
+
+
+# ---------------------------------------------------------------- worked examples
+
+
+@pytest.mark.parametrize("index", range(18))
+def test_example_steps_appear_only_in_aided_blocks_after_the_aid(index: int) -> None:
+    config, cells = load("strategy_demo")
+    state = start(config, cells[index], 100 + index)
+    final, seen = walk(state)
+    kinds = [s.kind for s in state.steps]
+    examples = [s for s in state.steps if s.kind == "example"]
+    aided_blocks = {b for b, block in enumerate(state.selection.blocks) if block.aided}
+    assert {s.block_index for s in examples} == aided_blocks and len(examples) == len(aided_blocks)
+    assert all(s.aided is True for s in examples)
+    for i, step in enumerate(state.steps):
+        if step.kind == "example":
+            # the aid step comes right before the example, and the block's first item right after
+            assert (
+                state.steps[i - 1].kind == "aid"
+                and state.steps[i - 1].block_index == step.block_index
+            )
+            assert (
+                state.steps[i + 1].kind == "item"
+                and state.steps[i + 1].block_index == step.block_index
+            )
+            # the example is the one for the block's task type
+            task_type = state.selection.blocks[step.block_index].task_type
+            assert state.worked_example(step.example_id).task_type == task_type
+    assert len(state.worked_examples) == len(aided_blocks)  # only those that can be shown
+    # never scored, and the example responses carry no correctness
+    responses = [r for r in final.responses if r.step_kind == "example"]
+    assert len(responses) == len(examples) and all(r.correct is None for r in responses)
+    assert sum(r.correct is not None for r in final.responses) == 6
+    assert kinds.count("example") == len(aided_blocks)
+    # the example is public on its step and nowhere else
+    for step, public in zip(state.steps, seen, strict=True):
+        assert (public.worked_example is not None) == (step.kind == "example")
+
+
+def test_worked_example_step_is_public_and_leaks_no_scored_key() -> None:
+    config, cells = load("strategy_demo")
+    state = start(config, cells[0], 5)
+    scored_prompts = {i.prompt for i in state.items}
+    _, seen = walk(state)
+    shown = [p for p in seen if p.kind == "example"]
+    assert shown
+    for public in shown:
+        example = public.worked_example
+        keys = {k for k in keys_in(json.loads(public.model_dump_json()))}
+        assert "answer" not in keys  # the field is correct_option, as for practice feedback
+        match = next(e for e in state.worked_examples if e.puzzle.prompt == example.prompt)
+        assert example.correct_option == match.puzzle.answer
+        assert example.solution == match.solution
+        assert public.item is None and public.aid_text is None
+        # the example puzzle is not one of the session's items (scored, practice or attention)
+        assert example.prompt not in scored_prompts
+        assert match.example_id not in {i.item_id for i in state.items}
+    # no other public state carries an example prompt or solution, and the example states
+    # carry no prompt of any item in the session
+    dumped_examples = [(e.puzzle.prompt, e.solution) for e in state.worked_examples]
+    for public in seen:
+        text = public.model_dump_json()
+        if public.kind != "example":
+            assert not any(p in text or s in text for p, s in dumped_examples)
+        else:
+            assert not any(json.dumps(p)[1:-1] in text for p in scored_prompts)
+
+
+def test_example_submit_takes_an_empty_payload_and_is_not_scored_or_flagged() -> None:
+    from engine.quality import assess
+
+    config, cells = load("strategy_demo")
+    state = start(config, cells[0], 5)
+    clock = T0
+    item_no = 0
+    while state.status == "in_progress":
+        step = state.current_step
+        if step.kind == "example":
+            with pytest.raises(PayloadError):
+                advance(state, {"option": "A"}, revision=state.revision, now=clock)
+            dt = timedelta(0)  # an instant click through the example
+        elif step.kind == "item":
+            dt = timedelta(seconds=[12, 25, 8, 40, 15, 31, 19][item_no % 7])
+            item_no += 1
+        else:
+            dt = timedelta(seconds=5)
+        clock += dt
+        state = advance(state, payload_for(state), revision=state.revision, now=clock)
+    report = assess(state)
+    assert report.flags == () and report.scored_items == 6 and report.timed_items == 6
+    example = next(r for r in state.responses if r.step_kind == "example")
+    assert example.response_ms == 0 and example.correct is None and example.chosen_option is None
+
+
+def test_no_example_steps_when_the_flow_switch_is_off_or_unaided() -> None:
+    config, cells = load("strategy_demo")
+    off = config.model_copy(update={"flow": {**config.flow.model_dump(), "worked_example": False}})
+    state = start(off, cells[0], 5)
+    assert not any(s.kind == "example" for s in state.steps)
+    assert state.worked_examples == () and state.worked_examples_sha256 is None
+    hints, hint_cells = load("hints_demo")
+    for cell in hint_cells:
+        assert not any(s.kind == "example" for s in start(hints, cell, 5).steps)
+
+
+def test_worked_examples_are_frozen_with_a_hash(tmp_path: Path) -> None:
+    config, cells = load("strategy_demo")
+    rels = (
+        config.materials.problems,
+        config.materials.aid_library,
+        config.materials.worked_examples,
+    )
+    for rel in rels:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / rel, tmp_path / rel)
+    state = start(config, cells[0], 3, root=tmp_path)
+    expected = hashlib.sha256((ROOT / config.materials.worked_examples).read_bytes()).hexdigest()
+    assert state.worked_examples_sha256 == expected
+    (tmp_path / config.materials.worked_examples).write_text("examples: []\n")  # changed later
+    final, _ = walk(state)  # the frozen copies are still used
+    assert final.status == "complete"

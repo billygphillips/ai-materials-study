@@ -11,8 +11,9 @@ Design choices, in short:
   new state and leaves the old one untouched, so a stored state is never half-updated and a
   test can keep the "before" state to compare.
 * **Frozen content.** `make_state` resolves every selected item and aid (answer keys
-  included) into the state and records SHA-256 hashes of the problems file and the aid
-  library. Scoring uses the frozen items and never re-reads files that may have changed.
+  included) and the worked examples of the aided blocks into the state and records SHA-256
+  hashes of the problems file, the aid library and the worked examples file.
+  Scoring uses the frozen items and never re-reads files that may have changed.
   The global random state is never stored: all randomness came from the seed (`engine/select.py`).
 * **Revisions.** Each state has a revision number. The client sends the revision it saw.
   A different revision is rejected, except a retry of the submit that was just applied
@@ -20,7 +21,9 @@ Design choices, in short:
   double click or a network retry harmless.
 * **Answer keys never reach the client.** `public_state` builds the client's view from
   separate public models that have no field for an answer key (see `PublicItem`). The one
-  exception is `PracticeFeedback`, shown for a practice item right after it was answered.
+  exceptions are `PracticeFeedback`, shown for a practice item right after it was answered,
+  and the worked example step, which shows a solved example and its answer on purpose (an
+  example is teaching, not a test; its puzzle is never a scored item).
 * **Server-side time.** Response times are measured from when the server showed the step to
   when it received the submit, using the `now` the caller passes in (timezone-aware).
 
@@ -48,6 +51,7 @@ from engine.aids import Aid, parse_aids
 from engine.base import FrozenModel
 from engine.config import ComprehensionCheck, ScratchPad, StudyConfig, config_hash
 from engine.design import Cell, build_cells
+from engine.examples import WorkedExample, parse_worked_examples
 from engine.materials import Item, parse_items
 from engine.scoring import PracticeFeedback, ScoringError, practice_feedback, score
 from engine.select import Selection, select
@@ -119,6 +123,9 @@ class Step(FrozenModel):
         description="Aid shown: the block's aid (aid steps, and item steps when aid_display "
         "attaches it to each item) or the item's own aid (per_item selection). Never set for "
         "practice, unaided or attention items.",
+    )
+    example_id: str | None = Field(
+        default=None, description="Worked example shown (example steps)."
     )
     name: str | None = Field(default=None, description="Question name for final steps.")
     is_practice: bool = Field(default=False, description="True for practice items.")
@@ -211,6 +218,11 @@ class SessionState(FrozenModel):
     config_hash: str = Field(description="SHA-256 of the normalised config.")
     problems_sha256: str = Field(description="SHA-256 of the problems file at session start.")
     aid_library_sha256: str = Field(description="SHA-256 of the aid library at session start.")
+    worked_examples_sha256: str | None = Field(
+        default=None,
+        description="SHA-256 of the worked examples file at session start; null if the study "
+        "has no worked examples.",
+    )
     seed: int = Field(description="Seed that produced the selection.")
     demo_chosen: bool = Field(
         default=False,
@@ -221,6 +233,10 @@ class SessionState(FrozenModel):
     selection: Selection = Field(description="The ids chosen for the session (no answer keys).")
     items: tuple[Item, ...] = Field(description="Frozen items used (answer keys included).")
     aids: tuple[Aid, ...] = Field(description="Frozen aids used.")
+    worked_examples: tuple[WorkedExample, ...] = Field(
+        default=(),
+        description="Frozen worked examples shown in aided blocks (empty if the study has none).",
+    )
     steps: tuple[Step, ...] = Field(description="The whole ordered step list, built once.")
     current: int = Field(ge=0, description="Index of the current step.")
     revision: int = Field(ge=0, description="Increases by one on every applied submit.")
@@ -265,6 +281,12 @@ class SessionState(FrozenModel):
                 return aid
         raise StateError(f"aid '{aid_id}' is not in the frozen session")
 
+    def worked_example(self, example_id: str) -> WorkedExample:
+        for example in self.worked_examples:
+            if example.example_id == example_id:
+                return example
+        raise StateError(f"worked example '{example_id}' is not in the frozen session")
+
 
 # ---------------------------------------------------------------- starting a session
 
@@ -275,8 +297,15 @@ def _utc(now: datetime) -> datetime:
     return now.astimezone(UTC)
 
 
-def build_steps(config: StudyConfig, selection: Selection) -> tuple[Step, ...]:
-    """The ordered list of steps for one session. All flow decisions are made here."""
+def build_steps(
+    config: StudyConfig,
+    selection: Selection,
+    worked_examples: tuple[WorkedExample, ...] = (),
+) -> tuple[Step, ...]:
+    """The ordered list of steps for one session. All flow decisions are made here.
+
+    `worked_examples` are the frozen examples; an aided block gets the one of its task type."""
+    example_for = {example.task_type: example.example_id for example in worked_examples}
     flow = config.flow
     steps: list[Step] = []
     if flow.consent:
@@ -297,8 +326,8 @@ def build_steps(config: StudyConfig, selection: Selection) -> tuple[Step, ...]:
         if block.aided and aid_step:
             steps.append(Step(kind="aid", aid_id=block.aid_ids[0], **common))
         if block.aided and flow.worked_example:
-            # TODO(#33): worked examples. Until they exist the example step is skipped.
-            pass
+            # After the aid, before the items; only aided blocks, never scored.
+            steps.append(Step(kind="example", example_id=example_for[block.task_type], **common))
 
         # Displayed items: scored items (each with its aid if aid_display says so) plus the
         # attention item, inserted before the scored item at its position (or last).
@@ -361,6 +390,18 @@ def make_state(
     aids = parse_aids(aid_bytes.decode("utf-8"), config.materials.aid_library or "")
     selection = select(config, cell, items, aids, seed)
 
+    # Worked examples: one per task type, frozen for the aided blocks only.
+    examples_bytes: bytes | None = None
+    frozen_examples: tuple[WorkedExample, ...] = ()
+    if config.flow.worked_example:
+        assert config.materials.worked_examples is not None  # validation guarantees it
+        examples_bytes = (root_dir / config.materials.worked_examples).read_bytes()
+        examples = parse_worked_examples(
+            examples_bytes.decode("utf-8"), config.materials.worked_examples
+        )
+        aided_types = {b.task_type for b in selection.blocks if b.aided}
+        frozen_examples = tuple(e for e in examples if e.task_type in aided_types)
+
     # Freeze exactly the items and aids the selection names, in selection order.
     items_by_id = {item.item_id: item for item in items}
     aids_by_id = {aid.aid_id: aid for aid in aids}
@@ -382,13 +423,17 @@ def make_state(
         config_hash=config_hash(config),
         problems_sha256=hashlib.sha256(problems_bytes).hexdigest(),
         aid_library_sha256=hashlib.sha256(aid_bytes).hexdigest(),
+        worked_examples_sha256=hashlib.sha256(examples_bytes).hexdigest()
+        if examples_bytes is not None
+        else None,
         seed=seed,
         demo_chosen=demo_chosen,
         cell=cell,
         selection=selection,
         items=frozen_items,
         aids=frozen_aids,
-        steps=build_steps(config, selection),
+        worked_examples=frozen_examples,
+        steps=build_steps(config, selection, frozen_examples),
         current=0,
         revision=0,
         status="in_progress",
@@ -664,6 +709,17 @@ class PublicItem(FrozenModel):
     )
 
 
+class PublicWorkedExample(FrozenModel):
+    """A worked example as the participant sees it. Unlike a scored item it carries its
+    answer (`correct_option`) on purpose: an example is teaching, not a test. Its puzzle is
+    not a study puzzle, so this never reveals a scored item's key."""
+
+    prompt: str
+    options: tuple[PublicOption, ...]
+    solution: str = Field(description="The step-by-step worked solution.")
+    correct_option: str = Field(description="Id of the example puzzle's correct option.")
+
+
 class PublicPracticeFeedback(FrozenModel):
     chosen_option: str
     correct_option: str
@@ -698,6 +754,9 @@ class PublicState(FrozenModel):
     explain_mode: bool
     text: str | None = Field(default=None, description="Placeholder for Billy's wording.")
     item: PublicItem | None = None
+    worked_example: PublicWorkedExample | None = Field(
+        default=None, description="The worked example, on example steps only."
+    )
     aid_text: str | None = Field(default=None, description="Aid text on aid steps.")
     aid_label: str | None = Field(
         default=None, description="Participant-facing label for the aid; set with aid_text."
@@ -768,6 +827,15 @@ def public_state(state: SessionState) -> PublicState:
     if step.kind == "aid" and step.aid_id:
         fields["aid_text"] = state.aid(step.aid_id).text
         fields["aid_label"] = config.materials.aid_label
+    if step.kind == "example" and kind == "example":
+        assert step.example_id is not None
+        example = state.worked_example(step.example_id)
+        fields["worked_example"] = PublicWorkedExample(
+            prompt=example.puzzle.prompt,
+            options=tuple(PublicOption(id=o.id, text=o.text) for o in example.puzzle.options),
+            solution=example.solution,
+            correct_option=example.puzzle.answer,
+        )
     if step.kind == "final":
         fields["question_name"] = step.name
     if state.practice_feedback is not None:

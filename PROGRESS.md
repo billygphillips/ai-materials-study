@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**B. Engine** (see `private/design.md` section 14). Issues: #18 to #24, #28, #33, #37, #38 and #41. Merged: #18 (PR #29), #19 (PR #30), #20 (PR #31), #21 (PR #32), #22 (PR #34), #28 (PR #35), #23 (PR #36), #37 (PR #39), #38 (PR #40), #41 (PR #42). #24 in review (B7). Open: #33. Phase A is complete (2026-12-06).
+**B. Engine** (see `private/design.md` section 14). Issues: #18 to #24, #28, #33, #37, #38 and #41. Merged: #18 (PR #29), #19 (PR #30), #20 (PR #31), #21 (PR #32), #22 (PR #34), #28 (PR #35), #23 (PR #36), #37 (PR #39), #38 (PR #40), #41 (PR #42), #24 (PR #43). #33 in review (B8). This is the last phase B issue. Phase A is complete (2026-12-06).
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")
@@ -13,11 +13,10 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 
 ## Last session
 - Date / role / who: 2026-12-06 / Engineer / Claude (Sonnet 5.5), subagent of the Architect
-- Done (B7, #24, branch `feat/quality`): `advance` records `events` (paste, copy, blur, visibility; filtered by `checks.log_events`, max 200 per submit, UTC) on practice and item steps and the `honeypot` value on item steps (cut to 100 chars; null if `checks.honeypot_field` is off); never in `public_state`. `engine/quality.py`: `assess(state)` gives flags with reasons and `bot_flag_score` (sum of weights) under `LENIENT` (demo) or `STRICT` (live) `QualityProfile`, chosen from the frozen mode; timing flags skip `clock_skew` responses and the one after; `apply_exclusions(sessions, config=None)` applies exactly each session's own frozen `exclusions` (a passed config must match the sessions' hash; mixed hashes are an error) and returns excluded plus reasons; `demo_chosen` sessions are always excluded; `fraction_fast` is null below `min_timed_items`. `engine/provenance.py`: hashes, aid library version (its SHA-256: aid files have no version field), caller-supplied git commit, seed, cell, mode, `is_demo`, `engine.__version__`. Test helper `tests/session_builders.py` (`play`). PR #42 (#41, B11) is merged.
-- Branches open: `feat/quality`
-- Pull requests open: B7 (#24), awaiting Reviewer.
-- Notes for the API (phase C): `make_state` takes `demo_chosen` and the API must pass `Assignment.demo_chosen` from `assign` (it is stored in the state and provenance). The API needs a request body size limit (the engine parses the whole `events` list before capping it). pass `GIT_COMMIT` / `RENDER_GIT_COMMIT` to `provenance(state, git_commit)`; the client sends `events` (`[{kind, at}]` with timezone, ISO strings accepted) with practice and item submits and `honeypot` (a hidden field) with item submits. The honeypot and events are not in the retry-hash exemption: a retry must repeat them exactly.
-- Notes for #33: the `example` step is skipped in `build_steps` (TODO(#33)).
+- Done (B8, #33, branch `feat/worked-examples`): `materials/worked_examples.yaml` has one invented worked example per task type (puzzle from `generate_example_puzzles()`, seed 9001, ids `tc-ex`, `sw-ex`, `od-ex`; hand-written solution ending in `Answer: <option>`), validated by the frozen `WorkedExample` model in `engine/examples.py`. Config: `materials.worked_examples` (optional path; required when `flow.worked_example` is true). `cli validate` checks one example per design task type, no id or puzzle shared with the items, and the launch guard covers fake examples. State machine: the `example` step comes after the aid step and before the items, aided blocks only; its public state (`worked_example`: prompt, options, solution, `correct_option`) shows the answer on purpose; never scored, never in quality flags. The aided blocks' examples are frozen in the state (`worked_examples`, `worked_examples_sha256`) and the hash is in provenance. `strategy_demo.yaml` sets `worked_example: true`; hints_demo is unchanged apart from the new field default. The pinned-session test now lists the example step. PR #43 (#24, B7) is merged.
+- Branches open: `feat/worked-examples`
+- Pull requests open: B8 (#33), awaiting Reviewer.
+- Notes for the API (phase C): `make_state` takes `demo_chosen` and the API must pass `Assignment.demo_chosen` from `assign` (it is stored in the state and provenance). The Reviewer's note: `make_state` accepts `demo_chosen=True` in live mode; the API should refuse it (defence in depth). The API needs a request body size limit (the engine parses the whole `events` list before capping it). Pass `GIT_COMMIT` / `RENDER_GIT_COMMIT` to `provenance(state, git_commit)`; the client sends `events` (`[{kind, at}]` with timezone, ISO strings accepted) with practice and item submits and `honeypot` (a hidden field) with item submits. The honeypot and events are not in the retry-hash exemption: a retry must repeat them exactly. The `example` step is submitted with an empty payload `{}` like `aid`; the UI for it is phase C.
 - Note for phase C: `make_state` re-validates and re-reads the material files on every session start; cache the loaded materials if that is slow. Quality thresholds are unvalidated guesses: revisit after a pilot.
 
 ## Phase B plan
@@ -32,8 +31,8 @@ Every issue is labelled `phase-B`. Engineer on Sonnet 5.5; a fresh Reviewer on O
 | #22 | B5: Counterbalancing cells (18 for `strategy_demo`, each with aided and unaided tasks), balance report, assignment (condition choice refused in live) | B1, B4 |
 | #28 | B5b: Seeded item and aid selection, attention item placement | B2, B3, B5 |
 | #23 | B6: Session state machine with `practice` phase, and scoring (answer keys never public) | B2, B4, B5, B5b |
-| #24 | B7: Quality flags (lenient demo / strict live profiles), exclusions, provenance (in review) | B6 |
-| #33 | B8: Worked examples (then set `flow.worked_example: true` in `strategy_demo.yaml`) | #19, #20, #23 |
+| #24 | B7: Quality flags (lenient demo / strict live profiles), exclusions, provenance (merged, PR #43) | B6 |
+| #33 | B8: Worked examples (`worked_example: true` in `strategy_demo.yaml`; in review) | #19, #20, #23 |
 | #37 | B9: Server-side comprehension check, questions in config (merged, PR #39) | B6 |
 | #38 | B10: Generic aids: configurable `aid_display`, one `aid_text` + `aid_label`, optional `generation` / `score`, `author_type` (merged, PR #40) | B9 |
 | #41 | B11: Comprehension feedback: `show_wrong_questions` switch (default hidden); demo configs with 4 options and 2 attempts (merged, PR #42) | B9, B10 |
@@ -60,9 +59,9 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 - README section **"Self-hosting for a real study"**: deploy your own copy, set `mode: live`, replace fake materials, complete the governance checklist (from the two-modes decision).
 
 ## Next steps (in order)
-1. Reviewer reviews the #24 pull request; Architect merges after APPROVE and green CI.
-2. Engineer does #33 (worked examples; the comprehension question wording is Billy's: replace the `TODO(Billy)` placeholders in both demo configs).
-3. Phase B checkpoint, then the Architect writes `private/explainers/phase-B.md` (not complete until #24 and #33 close).
+1. Reviewer reviews the #33 pull request; Architect merges after APPROVE and green CI.
+2. Phase B checkpoint review, then the Architect writes `private/explainers/phase-B.md` (not complete until #33 closes).
+3. Billy replaces the `TODO(Billy)` comprehension wording and `aid_label` in both demo configs.
 4. Billy reads the rewritten `private/explainers/phase-A.md`.
 
 ## Blockers and open questions for Billy
@@ -89,4 +88,4 @@ Puzzle page (participant): a per-puzzle scratch pad plus option buttons, keyboar
 | Phase | Issues closed | Explainer written | Notes |
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
-| B | 10 / 12 | no | #18 to #23, #28, #37, #38 and #41 merged (checkpoint met); #24 in review; #33 planned |
+| B | 11 / 12 | no | #18 to #24, #28, #37, #38 and #41 merged (checkpoint met); #33 in review |
