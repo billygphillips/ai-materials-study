@@ -4,6 +4,32 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ## Decisions
 
+### 2026-12-06: A template for testing people or language models
+- **Decision:** the project is presented as a reusable experiment template. A study measures how well people, or language models, answer items that have one correct answer, in conditions with and without an aid (an AI-written strategy, for instance). The template covers the parts researchers would otherwise build themselves (design and counterbalancing, the screens participants use, storage, analysis), so that little programming is needed, and coding agents can assist with setup. Language models are full participants: a researcher can send any study to a model from their own installation, with the key for the model provider kept in their local `.env` (one provider in v0.1.0). Each session records which kind of participant took it; results are always split by that type and never combined, and comparing people with models is its own clearly named analysis. The public demo never contacts a model provider; it shows one small model run that was recorded in advance and is marked as such. Scripted bots remain for pilots and CI.
+- **Why:** a study of models uses the same items, scoring and analysis as a study of people, so the existing pipeline already supports it; stating this opens the template to more researchers without new machinery.
+- **Revises:** the earlier positioning in which agents were only a secondary path for piloting.
+- **Alternatives:** describing model studies in the docs without supporting them (rejected by Billy).
+
+### 2026-12-06: Docs home page, studies list and the study dashboard
+- **Decision:** the docs site opens on a home page with a short description and five links: the Overview, a guide to the researcher's screens, a guide to the participant's side, the agent guide, and the demo study; links for running a study of your own follow. The Overview is written as the questions a researcher asks before adopting the tool (does this site run my study, how much code is involved, can models take part, what gets stored, and so on), and every answer states its limits. In the app, the first page is the table of studies on that installation, with links to each study's dashboard and to a participant preview; the preview is meant for researchers. Under `mode: live`, anyone arriving without a study link sees a single neutral sentence, and the table and dashboards require the researcher token. Screens and docs call the researcher workspace the "study dashboard" and call the public copy the "demo", the same word as `mode: demo`. Visually the app follows the Material admin-console style: blue top bar, white panels, Roboto and Roboto Mono served from the app itself.
+- **Why:** tools used inside an institute open on the user's own work, and their manuals answer a scientist's practical questions. Two independent review agents checked the mockups for overlap, overclaiming and consistency before this was settled.
+- **Revises:** "A documentation site instead of a landing page" (start page, theme, minimum page list) and "Researcher workspace with a guided tour" (the name users see; tabs and tour are unchanged).
+- **Alternatives:** one explanatory start page (rejected: three rounds of mockups still read as a product page).
+
+### 2026-12-06: Agents draft all text
+- **Decision:** from now on agents write every piece of text, from participant screens and the tour to all docs pages, and Billy revises it afterwards. A docs page keeps the front-matter flag `draft_by_agent: true` until he has revised it; any string in the app or a config that an agent wrote goes on a single tracking issue (#69). Existing `TODO(Billy)` markers are replaced with drafts (#68).
+- **Why:** the markers held up screens and docs, and revising a draft takes less time than writing from a hint.
+- **Revises:** "Who writes the docs" and "Who writes which text".
+
+### 2026-12-06: An agent guide for setting up studies
+- **Decision:** the repository includes instructions for coding agents in `.agents/skills/study-setup/SKILL.md`, which the docs site also publishes, and a docs page with a prompt to start from and sample requests. Following them, an agent starts from the demo config, fills in items and aids (with each aid's `source`), validates its work with the CLI, uses the simulation to suggest a sample size once that exists, and gives the researcher the snippet for embedding. It must not switch a study to `mode: live` on its own, must not drop the markers on invented materials, should ask when a design choice is unclear, and shows the validator's output each time. Because configs are files in the researcher's own installation, no access token is involved.
+- **Why:** researchers who do not program can still set up a study, with files they can read and check.
+- **Alternatives:** a remote API with tokens for creating studies (more to build and secure, and unnecessary while configs are files).
+
+### 2026-12-06: Participant instructions built from the config
+- **Decision:** the instructions participants read are generated from the study's config (the tasks they will meet, the aid's label and when it is shown, the practice and comprehension steps), and a config may replace the generated text with its own.
+- **Why:** studies differ, so one fixed text would describe most of them wrongly.
+
 ### 2026-12-06: A documentation site instead of a landing page
 - **Decision:** the project's front door is a documentation site built with Docusaurus in `docs-site/`, deployed to GitHub Pages (https://billygphillips.github.io/ai-materials-study/) by a GitHub Actions workflow on every merge to `main`. A `docs` CI job builds it on every pull request and fails on broken links. The planned marketing-style landing page is dropped; its content moves into the docs Overview page. The app gets a minimal start page instead: the app name, one plain sentence, the demo-data note, a "Researcher demo" link (the workspace with the guided tour), a "Participant demo" link that opens a new demo session of `strategy_demo` (explain mode can be switched on there), and a way back to the documentation. The docs navbar has an "Open demo" link to the app, a GitHub link and a version badge. The docs use Docusaurus's default theme with the project's colours and self-hosted fonts, and read like documentation for an internal research toolkit: plain topic headings, full sentences, limits stated.
 - **Scope:** by the feature freeze the site must have Overview, Quick start, The demo study, Setting up a study from a config file, Designs and counterbalancing, Testing the analysis on simulated data, Embedding, Self-hosting, Config reference (generated from the config models) and Limitations. Every other page in the sidebar is a one-line stub. Two pages are not part of the docs track because the main track already owed them: data governance, and the dictionary of data fields generated from the code. They appear on the site when that work is done.
@@ -11,11 +37,13 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Why:** a product-style landing page (slogan, call-to-action buttons, feature cards) reads as commercial. Research tools used inside an institute are presented through their documentation, which also serves researchers who need to set up a real study.
 - **Alternatives:** keeping the landing page with documentation-style wording (rejected: the layout itself reads as a product page); hosting the docs as a second Render static site (no repository settings to change, but GitHub Pages keeps the docs next to the code at no cost); MkDocs (Python-based, but Docusaurus has versioned docs, admonitions and React components for the diagrams).
 
+- **Revised (2026-12-06):** see "Docs home page, studies list and the study dashboard": the app starts on the list of studies, the theme follows the Material style, and the minimum page list grew (home page, walkthroughs, agent guide, language models).
 ### 2026-12-06: Who writes the docs
 - **Decision:** Billy writes the Overview and The demo study pages (`TODO(Billy)` placeholders until then), the start page sentence, participant-facing text and the guided tour. Agents may draft the factual docs pages (Quick start, researcher and integration guides, reference) from the code; an agent-drafted page is marked with the front-matter flag `draft_by_agent: true`, which Billy removes once the page is in his own words. Docs pull requests need the Reviewer's APPROVE and a quick read by Billy; they get no learning note. Every engine, API and analysis issue (at least) still gets a beginner-level learning note.
 - **Why:** reference and setup pages must match the code exactly, which an agent can check; the pages that explain what the project is for carry Billy's voice.
 - **Revises:** "Who writes which text" (landing-page text is replaced by the Overview and demo study pages).
 
+- **Revised (2026-12-06):** see "Agents draft all text".
 ### 2026-12-06: Aid source recorded on every aid
 - **Decision:** each aid library entry has `source`: `ai`, `human`, `generic` (not specific to a task, for example "check each step") or `none` (an explicit empty aid). It replaces `author_type`; the value `mixed` is dropped. The earlier run identifier field, also called `source`, is renamed `source_run` and stays optional. When a participant answers without an aid, the response stores `aid_source` as `none`. The frozen session, its provenance record, the export and the results all keep this value, so a study can compare aids by origin.
 - **Why:** the app tests whether an aid helps, whatever its origin, and comparing AI-written with human-written aids is one of its main uses; that comparison needs the origin as a required, recorded field.
@@ -84,6 +112,7 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Revised (2026-12-06):** mockups come in two rounds. First, four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); Billy picks one. Then the remaining screens in the chosen style: a researcher workspace view, a participant puzzle page with the strategy box, and explain mode.
 - **Revised (2026-12-06):** the landing page is dropped (see "A documentation site instead of a landing page"), so the round-1 landing screens now only serve as font and accent samples. The start page and the docs site get no mockups; they are checked with screenshots in their pull requests. Round 2 covers three screens only: one workspace tab, the puzzle screen participants see (including the aid), and explain mode.
 
+- **Revised (2026-12-06):** the start page and the docs did get mockups after all (a second round in an internal-tool style, approved); round 2 now covers the participant puzzle page and explain mode.
 ### 2026-12-06: Puzzle generator with a uniqueness guarantee
 - **Decision:** `materials/generate.py` generates the invented puzzles from a seed and uses a brute-force solver to keep only puzzles with exactly one correct answer.
 - **Why:** server-side scoring needs one unambiguous answer key per item; seeding makes the materials reproducible.
@@ -101,8 +130,9 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Decision:** Billy writes participant-facing, landing-page and guided-tour text (consent, instructions, practice feedback, landing page, guided tour, explain mode, debrief); agents use `TODO(Billy): text` placeholders. Agents draft the invented demo materials (puzzles, strategies, hints), which are synthetic and flagged `is_fake`.
 - **Why:** the copy carries the app's voice and must be Billy's; the demo materials are synthetic and only demonstrate the pipeline.
 
+- **Revised (2026-12-06):** see "Agents draft all text".
 ### 2026-12-06: Two audiences, demo and live modes
-- **Decision:** a study config has `mode: demo | live`, `explain_mode` (forced off in live mode) and `practice_items` (unscored practice before the comprehension check). Demo mode allows the demo banner, explain mode, visitor-chosen conditions and fake materials, and its data is sandboxed (planned: deleted after 24 hours). Live mode has no banner, no explain mode and balanced assignment only; it applies strict bot checks; the launch guard refuses fake materials; and data is kept as described in the data governance doc. The public site is a demo; real studies run on the researcher's own deployment. Participants never see the landing page, docs or tour: everything they need is taught inside the study.
+- **Decision:** a study config has `mode: demo | live`, `explain_mode` (forced off in live mode) and `practice_items` (unscored practice before the comprehension check). Demo mode allows the demo banner, explain mode, visitor-chosen conditions and fake materials, and its data is sandboxed (planned: deleted after 24 hours). Live mode has no banner, no explain mode and balanced assignment only; it applies strict bot checks; the launch guard refuses fake materials; and data is kept as described in the data governance doc. The public site is a demo; real studies run on the researcher's own deployment. Participants never see the docs, the studies list or the tour: everything they need is taught inside the study.
 - **Why:** separates showing the tool from running a real study, so demo conveniences can never leak into real data collection.
 - **Alternatives:** a single `demo: true/false` flag (the previous plan), which mixed several behaviours into one switch.
 
@@ -130,6 +160,7 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 - **Why:** the workspace is what a researcher would actually use; the tour teaches it in place instead of in separate pages.
 - **Alternatives:** six standalone walkthrough pages (the previous plan).
 
+- **Revised (2026-12-06):** shown to users as the "study dashboard"; see "Docs home page, studies list and the study dashboard".
 ### 2026-12-06: PyYAML for configs and materials
 - **Decision:** PyYAML (`safe_load` only) is added to read study configs and materials.
 - **Why:** configs and materials are YAML files and the stack had no YAML parser; PyYAML is the standard one and has no further dependencies.

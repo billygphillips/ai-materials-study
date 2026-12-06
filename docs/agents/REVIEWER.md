@@ -27,7 +27,7 @@ You review a pull request. Use a fresh session that did not write the code. You 
 - [ ] Inputs validated; rate limits and caps where the design asks.
 - [ ] No real study materials, no institutional branding.
 - [ ] Nothing from `private/` or Billy's private notes copied into tracked files, issues or the pull request.
-- [ ] Billy's text (participant-facing screens, start page sentence, guided tour, Overview and The demo study) is `TODO(Billy): ...` placeholders, not generated copy; reference and guide pages an agent wrote are flagged `draft_by_agent: true`.
+- [ ] Drafted text is plain, accurate and states limits; docs pages carry `draft_by_agent: true`; new app and config strings are on tracking issue #69; no new `TODO(Billy)` placeholders.
 
 ## Checklist: maintainability
 - [ ] Readable names, small functions, comments explain why.
