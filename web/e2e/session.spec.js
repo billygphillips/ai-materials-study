@@ -255,7 +255,7 @@ test('events and the honeypot are sent as the study asks', async ({ page }) => {
 })
 
 // Fake API answers, for what a real study would need a special config to show.
-async function fakeApi(page, { state, onAdvance }) {
+async function fakeApi(page, { state, onAdvance, explainRequests, explainRoute }) {
   const json = (route, status, body) =>
     route.fulfill({
       status,
@@ -269,6 +269,11 @@ async function fakeApi(page, { state, onAdvance }) {
     if (url.pathname === '/api/about') return json(route, 200, { mode: 'live', version: 'x' })
     if (url.pathname === '/api/session')
       return json(route, 200, { revision: state.revision, state })
+    if (url.pathname === '/api/session/explain') {
+      explainRequests?.push(route.request().headers())
+      if (explainRoute) return explainRoute(route, json)
+      return json(route, 403, { detail: 'explain mode is not available in this study' })
+    }
     if (url.pathname === '/api/session/advance') return onAdvance(route, json)
     return json(route, 404, { detail: 'not found' })
   })
@@ -374,4 +379,214 @@ test('event kinds the study does not log are never collected or sent', async ({ 
   await page.getByRole('button', { name: 'Submit answer' }).click()
   await expect.poll(() => sent.length).toBe(1)
   expect(sent[0].payload.events.map((e) => e.kind)).toEqual(['paste'])
+})
+
+// Explain mode ------------------------------------------------------------------------------
+
+// Words that would give away an answer or a score. The route never sends them; neither may the
+// panel show them.
+// (The panel's fixed note says answers are not shown, and a purpose may say "not scored", so
+// the check is on field names and on the recorded data.)
+const GIVEAWAYS = /chosen_option|"correct"|"answer"|"score"|scratch_text/i
+
+test('explain mode: the switch, the panel at each step, and nothing about answers', async ({
+  page,
+}) => {
+  const explainCalls = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/session/explain')) explainCalls.push(request)
+  })
+  await begin(page, 'strategy_demo')
+  const toggle = page.getByRole('switch', { name: 'Explain mode' })
+  await expect(toggle).toBeVisible()
+  await expect(toggle).not.toBeChecked()
+  const panel = page.getByRole('complementary', { name: 'Explain mode' })
+  await expect(panel).toHaveCount(0)
+  expect(explainCalls).toHaveLength(0) // off: no request
+
+  // It works from the keyboard: focus, then Space.
+  await toggle.focus()
+  await page.keyboard.press('Space')
+  await expect(toggle).toBeChecked()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'What this step is for' })).toBeVisible()
+  await expect(panel).toContainText('Consent comes first') // the consent step's purpose
+  const request = explainCalls[0]
+  expect(request.url()).not.toContain('token')
+  expect(request.headers().authorization).toMatch(/^Bearer \S+/)
+  // The record preview is collapsed until opened.
+  const details = panel.locator('details')
+  await expect(details).not.toHaveAttribute('open', '')
+  await expect(panel.getByRole('heading', { name: 'What is recorded at this step' })).toBeVisible()
+  await expect(panel).toContainText('What is recorded at this step')
+  await noSideScroll(page)
+
+  // Walk on: the panel follows each step, never shows answers, and the record is only the
+  // latest of the current kind of step.
+  let sawRecord = false
+  let attentionLabelled = false
+  for (let guard = 0; guard < 60; guard += 1) {
+    const step = await stepOf(page)
+    if (step === 'complete' || step === 'screened_out') break
+    const purpose = await panel.locator('p').first().textContent()
+    expect(purpose.length).toBeGreaterThan(10)
+    // An open step has no record of its own: the box says so, and shows no data. (The local
+    // practice-feedback screen is the one exception: the practice answer was just stored.)
+    const box = panel.locator('details').first()
+    await box.locator('summary').click()
+    if (step === 'practice_feedback') {
+      await expect(box.locator('pre')).toHaveCount(1)
+    } else {
+      await expect(box.locator('pre')).toHaveCount(0)
+      await expect(box).toContainText('Nothing')
+    }
+    if (step === 'item' || step === 'practice') {
+      // An earlier record, if any, only under its own label.
+      const earlier = panel.getByRole('heading', { name: 'Last recorded answer (an earlier step)' })
+      if (await earlier.count()) {
+        sawRecord = true
+        const pre = panel.locator('pre')
+        await expect(pre).toHaveCount(1)
+        const shown = JSON.parse(await pre.textContent())
+        expect(shown.step_kind).toBe(step)
+        if (shown.step === 'attention') attentionLabelled = true
+        expect(
+          Object.keys(shown).every((k) =>
+            ['step_kind', 'step', 'task_type', 'aided', 'aid_source', 'response_ms'].includes(k),
+          ),
+        ).toBe(true)
+      }
+    } else {
+      await expect(panel.getByRole('heading', { name: /Last recorded/ })).toHaveCount(0)
+    }
+    expect(await panel.innerText()).not.toMatch(GIVEAWAYS)
+    const before = await position(page)
+    await answerStep(page, 'strategy_demo')
+    await waitForChange(page, before)
+    await expect(panel.locator('p').first()).not.toHaveText('Loading…')
+  }
+  expect(sawRecord).toBe(true)
+  // The answered attention item is named only under the earlier-step label.
+  expect(attentionLabelled).toBe(true)
+  // Every request carried the token in the header only.
+  for (const call of explainCalls) expect(call.url()).not.toMatch(/token|Bearer/i)
+  // Switching off removes the panel.
+  await toggle.uncheck()
+  await expect(panel).toHaveCount(0)
+})
+
+test('explain mode: the panel describes the practice-feedback screen, and is after the puzzle', async ({
+  page,
+}) => {
+  await begin(page, 'strategy_demo')
+  await page.getByRole('switch', { name: 'Explain mode' }).check()
+  const panel = page.getByRole('complementary', { name: 'Explain mode' })
+  await walk(page, 'strategy_demo', (step) => step === 'practice')
+  // After the panel is in the page after <main> (keyboard order), even though it shows on the right.
+  const order = await page.evaluate(() => {
+    const main = document.getElementById('main')
+    const aside = document.getElementById('explain')
+    return main.compareDocumentPosition(aside) & Node.DOCUMENT_POSITION_FOLLOWING
+  })
+  expect(order).toBeTruthy()
+  // Answer the practice puzzles until the feedback screen shows.
+  await page.getByRole('radio').first().check()
+  await page.getByRole('button', { name: 'Submit answer' }).click()
+  await expect(page.locator('main[data-step="practice_feedback"]')).toBeVisible()
+  await expect(panel).toContainText('Practice feedback')
+  await panel.locator('details').first().locator('summary').click()
+  await expect(panel).toContainText('never scored')
+  await expect(panel).toContainText('browser events') // kept from the practice step
+  await expect(panel).not.toContainText('Consent comes first')
+  // The record just stored for the practice puzzle is shown as this step's record.
+  await panel.locator('details').first().locator('summary').click()
+  const shown = JSON.parse(await panel.locator('pre').textContent())
+  expect(shown.step_kind).toBe('practice')
+  // On the next screen the box is closed again.
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.locator('main[data-step="practice"]')).toBeVisible()
+  await expect(panel.locator('details').first()).not.toHaveAttribute('open', '')
+  await panel.locator('details').first().locator('summary').click()
+  await expect(panel).toContainText('text you type in the scratch pad are stored too')
+})
+
+test('explain mode: browser events are mentioned only when the study logs them', async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    state: {
+      ...baseState,
+      mode: 'demo',
+      is_demo: true,
+      explain_mode: true,
+      text: 'Read this.',
+      log_events: [],
+    },
+    explainRoute: (route, json) =>
+      json(route, 200, { step_kind: 'instructions', purpose: 'Read first.', recorded: [] }),
+  })
+  await page.goto('/s/fake')
+  await page.getByRole('switch', { name: 'Explain mode' }).check()
+  await expect(page.getByText('Read first.')).toBeVisible()
+  await page.locator('aside summary').click()
+  await expect(page.locator('aside')).not.toContainText('browser events')
+})
+
+test.describe('explain mode on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('the panel is stacked above the content and nothing scrolls sideways', async ({ page }) => {
+    await begin(page, 'hints_demo')
+    await page.getByRole('switch', { name: 'Explain mode' }).check()
+    const panel = page.getByRole('complementary', { name: 'Explain mode' })
+    await expect(panel).toBeVisible()
+    const panelBox = await panel.boundingBox()
+    const mainBox = await page.locator('main').boundingBox()
+    expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(mainBox.y + 1)
+    await noSideScroll(page)
+  })
+})
+
+test('a live study has no explain switch and never asks the explain route', async ({ page }) => {
+  const explainRequests = []
+  await fakeApi(page, {
+    state: { ...baseState, mode: 'live', explain_mode: true, text: 'Read this.' }, // even if a state said so
+    explainRequests,
+  })
+  await page.goto('/s/fake')
+  await expect(page.getByText('Read this.')).toBeVisible()
+  await expect(page.getByRole('switch')).toHaveCount(0)
+  await expect(page.getByRole('complementary')).toHaveCount(0)
+  expect(explainRequests).toHaveLength(0)
+})
+
+test('a demo study with explain mode off has no switch and never asks the route', async ({
+  page,
+}) => {
+  const explainRequests = []
+  await fakeApi(page, {
+    state: { ...baseState, mode: 'demo', is_demo: true, explain_mode: false, text: 'Read this.' },
+    explainRequests,
+  })
+  await page.goto('/s/fake')
+  await expect(page.getByText('Read this.')).toBeVisible()
+  await expect(page.getByRole('switch')).toHaveCount(0)
+  expect(explainRequests).toHaveLength(0)
+})
+
+test('explain text from the server is shown as plain text', async ({ page }) => {
+  await fakeApi(page, {
+    state: { ...baseState, mode: 'demo', is_demo: true, explain_mode: true, text: 'Read this.' },
+    explainRoute: (route, json) =>
+      json(route, 200, {
+        step_kind: 'instructions',
+        purpose: '<img src=x onerror="window.pwned=3"><b>purpose</b>',
+        recorded: [],
+      }),
+  })
+  await page.goto('/s/fake')
+  await page.getByRole('switch', { name: 'Explain mode' }).check()
+  await expect(page.getByText('<b>purpose</b>', { exact: false })).toBeVisible()
+  await expect(page.locator('aside img, aside b')).toHaveCount(0)
+  expect(await page.evaluate(() => window.pwned)).toBeUndefined()
 })

@@ -1,3 +1,4 @@
+import { E } from '../explainStrings.js'
 import Tag from './Tag.jsx'
 
 // The participant's header: the study's neutral title only. The Demo tag and the explain
@@ -22,9 +23,10 @@ export default function ParticipantHeader({
             type="checkbox"
             role="switch"
             checked={explainOn}
+            aria-controls={explainOn ? 'explain' : undefined}
             onChange={(event) => onExplainChange?.(event.target.checked)}
           />
-          Explain mode
+          {E.switchLabel}
         </label>
       )}
     </header>

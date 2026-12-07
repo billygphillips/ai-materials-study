@@ -14,14 +14,21 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#89)
+- Done (branch `feat/explain-mode`, PR #106, review changes included): `ExplainPanel` and `web/src/session/explain.js`. The switch shows only for a demo with `explain_mode`; the route is fetched only while it is on. The panel describes the screen shown (including the local practice-feedback screen), says per step kind that nothing is recorded until the step is submitted, shows an earlier puzzle or practice record only under "Last recorded answer (an earlier step)", names browser events only when `log_events` is non-empty, sits after the content in tab order (above it on phones) and closes its record box on each new step. Unit and e2e tests; screenshots of consent and puzzle steps at 1440px and 390px in the session scratchpad.
+- Not done: the mockup's "Design decisions behind it" list (the route sends only a purpose and records; follow-up issue #107).
+- Next: the researcher dashboard.
+
+### Earlier session (#93)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#93)
 - Done (branch `feat/scripted-bots`): agent routes (`api/routes_agent.py`) with `AGENT_TOKEN` (header `X-Agent-Token`, same handling as `RESEARCHER_TOKEN`), sessions stored as `bot`, start and advance shared with the participant routes; `agents/scripted_bots.py` (attentive, inattentive, too fast, quitter, undeclared) and `agents/harness.py` (private app on SQLite, virtual clock, batch, flag report, demo dataset); `cli bots` and `cli demo-dataset`; `tests/test_scripted_bots.py` (the CI check, part of the `python` job); migration `0005` (participant type `simulated`); the app takes an optional clock; decision in `docs/architecture.md`; docs in `docs/deploy.md`; `.env.example`; CHANGELOG. Learning note D3. Strings listed on #69.
 - Not done: LLM agents (#70); loading the dataset file into the demo deployment (how the demo copy opens it is for the demo deployment issue); `render.yaml` does not declare `AGENT_TOKEN` (agent routes stay closed on Render until set).
 - Next: #58, #89, #90.
 
-
 ### Earlier session (#58 and #92)
 - Studies list (#58, branch `feat/studies-page`, Engineer, Claude Sonnet 5.5): the start page now shows the table from `GET /api/studies` plus docs links and "About this copy" from `GET /api/about`; live copies show one neutral sentence and a researcher token prompt (token in memory only, sent as `X-Researcher-Token`). Unit tests (`studiesView`, API client) and `web/e2e/studies.spec.js`. Learning note C12. Earlier session below.
+
+### Earlier session (#92)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#92)
 - Done (branch `feat/power-secondary`): `analysis/power.py` (simulation-based power over a grid of n, detection = 95% bootstrap CI excludes 0 in the effect's direction, smallest n for 80%, seeded), `analysis/secondary.py` (clustered logistic regression, odds ratios per participant type, notes instead of crashes), `cli power` and `cli analyze --secondary`, `tests/test_power_secondary.py`, decision in `docs/architecture.md`, `statsmodels` and `scipy` added with `uv add`. Learning note D2 in `private/LEARNING_NOTES.md`. strategy_demo at +10 pp (300 runs, 300 resamples, defaults otherwise): about 140 participants for 80% power (76% at 120).
 - Not done: response-time analysis; a mixed-effects model; power for bad-participant mixes beyond the `--inattentive` and similar options (they exist, not tested at length).
