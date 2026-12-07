@@ -161,6 +161,11 @@ export default function ResultsPage() {
             <p className="muted small">
               {design.design === 'within' ? D.effectWithin : D.effectBetween}
             </p>
+            {data?.arms_pooled && (
+              <p className="notice small" role="note" data-testid="arms-pooled-note">
+                {D.armsPooledNote}
+              </p>
+            )}
             {data ? <EffectResult data={data} /> : <p className="muted">{D.emptyResults}</p>}
           </section>
         </div>
@@ -177,6 +182,7 @@ export default function ResultsPage() {
       <section className={`box ${accuracyClass}`} aria-labelledby="accuracy-heading">
         <h2 id="accuracy-heading">{D.accuracyHeading}</h2>
         <p className="muted small">{D.accuracyLead}</p>
+        {data?.arms_pooled && <p className="notice small">{D.armsPooledNote}</p>}
         {data ? <AccuracyResult data={data} /> : <p className="muted">{D.emptyResults}</p>}
       </section>
     </>

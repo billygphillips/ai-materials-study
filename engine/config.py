@@ -93,18 +93,19 @@ class Design(FrozenModel):
 
     @model_validator(mode="after")
     def _conditions_match_design_type(self) -> Design:
+        # Whether a between design must name its conditions is decided by StudyConfig: a
+        # study with aid arms takes its conditions from the arms instead.
         if self.type == "between":
-            if self.conditions is None or len(self.conditions) < 2:
-                raise ValueError("a between design needs conditions with at least 2 names")
-            if len(set(self.conditions)) != len(self.conditions):
-                raise ValueError("conditions must be unique")
-            if self.aided_condition is None:
-                raise ValueError("a between design needs aided_condition (the condition with aids)")
-            if self.aided_condition not in self.conditions:
-                raise ValueError(
-                    f"aided_condition {self.aided_condition!r} is not one of the conditions "
-                    f"{list(self.conditions)}"
-                )
+            if self.conditions is not None:
+                if len(self.conditions) < 2:
+                    raise ValueError("a between design needs conditions with at least 2 names")
+                if len(set(self.conditions)) != len(self.conditions):
+                    raise ValueError("conditions must be unique")
+                if self.aided_condition is not None and self.aided_condition not in self.conditions:
+                    raise ValueError(
+                        f"aided_condition {self.aided_condition!r} is not one of the conditions "
+                        f"{list(self.conditions)}"
+                    )
         else:
             if self.conditions is not None:
                 raise ValueError("a within design must not set conditions")
@@ -118,10 +119,11 @@ class Materials(FrozenModel):
         description="Path to the puzzle items file, stored as written. Relative paths are "
         "relative to the repo root (the directory you run the command from)."
     )
-    aid_library: str = Field(
+    aid_library: str | None = Field(
+        default=None,
         description="Path to the aid library (JSONL), relative to the repo root like problems. "
-        "Required: every design compares an aided condition with an unaided one, so every "
-        "study needs aids."
+        "Required unless the study has aid arms (then each arm names its own library): every "
+        "design compares an aided condition with an unaided one, so every study needs aids.",
     )
     worked_examples: str | None = Field(
         default=None,
@@ -142,7 +144,8 @@ class Materials(FrozenModel):
     aid_label: NonBlankStr = Field(
         min_length=1,
         description="Participant-facing label shown with the aid, for example the word the "
-        "study uses for its aid. Participant-facing text: wording is the researcher's.",
+        "study uses for its aid. Participant-facing text: wording is the researcher's. With "
+        "aid arms this is the one label every arm shares unless an arm sets its own.",
     )
     aid_selection: Literal["random_within_task", "per_item"] = Field(
         default="random_within_task",
@@ -160,6 +163,120 @@ class Materials(FrozenModel):
                 "block-level aid to show before the block)"
             )
         return self
+
+
+# ---------------------------------------------------------------- aid arms
+
+NO_AID = "no_aid"  # reserved name of the arm without an aid
+_ARM_NAME = r"^[a-z][a-z0-9_]{0,29}$"
+
+
+class AidArm(FrozenModel):
+    name: str = Field(
+        pattern=_ARM_NAME,
+        description="Name of the arm: lowercase letters, digits and _, starting with a letter "
+        "(at most 30). Recorded with every response. `no_aid` is reserved for the arm "
+        "without an aid.",
+    )
+    aid_library: str = Field(
+        description="Path to this arm's aid library (JSONL), relative to the repo root. Aid ids "
+        "must be unique across all arms' libraries."
+    )
+    source: Literal["ai", "human", "generic"] = Field(
+        description="Who or what wrote this arm's aids. Every aid in the library must say the "
+        "same, so a label cannot disagree with the data. Hidden from participants."
+    )
+    label: NonBlankStr | None = Field(
+        default=None,
+        description="Participant-facing label shown with this arm's aid. Null (the default): "
+        "the shared materials.aid_label. Give arms different labels only on purpose: a "
+        "label that differs can tell participants where an aid came from.",
+    )
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_reserved(cls, value: str) -> str:
+        if value == NO_AID:
+            raise ValueError(f"{NO_AID!r} is reserved for the arm without an aid")
+        return value
+
+
+class Contrast(FrozenModel):
+    a: str = Field(description="Name of the first aid arm. The estimate is a minus b.")
+    b: str = Field(description="Name of the second aid arm.")
+
+
+class Arms(FrozenModel):
+    aid_arms: tuple[AidArm, ...] = Field(
+        min_length=1, description="The aid arms, each with its own aid library and source."
+    )
+    include_no_aid: bool = Field(
+        default=True,
+        description="Whether the study also has an arm without an aid (named `no_aid`). When it "
+        "does, each aid arm is compared with it by the planned analysis.",
+    )
+    contrasts: tuple[Contrast, ...] = Field(
+        default_factory=tuple,
+        description="Pairwise comparisons between aid arms, declared in advance, for example "
+        "ai_strategy against generic_tip. The planned analysis computes these, each aid arm "
+        "against no aid (when present), and nothing else. Holm's correction covers all of them.",
+    )
+
+    @model_validator(mode="after")
+    def _arms_consistent(self) -> Arms:
+        names = [arm.name for arm in self.aid_arms]
+        if len(set(names)) != len(names):
+            raise ValueError("arm names must be unique")
+        libraries = [arm.aid_library for arm in self.aid_arms]
+        if len(set(libraries)) != len(libraries):
+            raise ValueError("two arms share one aid library file; each arm needs its own")
+        if len(names) + self.include_no_aid < 2:
+            raise ValueError("a study with arms needs at least 2 arms (add an arm or a no-aid arm)")
+        seen: set[frozenset[str]] = set()
+        for c in self.contrasts:
+            for name in (c.a, c.b):
+                if name == NO_AID:
+                    raise ValueError(
+                        f"contrast {c.a} vs {c.b}: each arm against {NO_AID} is computed "
+                        "automatically; declare only comparisons between aid arms"
+                    )
+                if name not in names:
+                    raise ValueError(
+                        f"contrast {c.a} vs {c.b}: {name!r} is not an aid arm ({names})"
+                    )
+            if c.a == c.b:
+                raise ValueError(f"contrast {c.a} vs {c.b}: an arm cannot be compared with itself")
+            pair = frozenset((c.a, c.b))
+            if pair in seen:
+                raise ValueError(f"contrast {c.a} vs {c.b} is declared twice")
+            seen.add(pair)
+        if not self.include_no_aid and not self.contrasts:
+            raise ValueError(
+                "without a no-aid arm the planned analysis has nothing to compare: declare at "
+                "least one contrast"
+            )
+        return self
+
+    @property
+    def arm_names(self) -> tuple[str, ...]:
+        """All arm names in order: the aid arms, then no_aid when it is included."""
+        return (*(a.name for a in self.aid_arms), *((NO_AID,) if self.include_no_aid else ()))
+
+    def planned_contrasts(self) -> tuple[tuple[str, str, str], ...]:
+        """Every planned comparison as (kind, a, b), estimate a minus b: each aid arm against
+        no aid (kind arm_vs_no_aid, when present), then the declared contrasts (kind
+        declared). Nothing else is ever computed."""
+        planned: list[tuple[str, str, str]] = []
+        if self.include_no_aid:
+            planned += [("arm_vs_no_aid", a.name, NO_AID) for a in self.aid_arms]
+        planned += [("declared", c.a, c.b) for c in self.contrasts]
+        return tuple(planned)
+
+    def arm(self, name: str) -> AidArm:
+        for arm in self.aid_arms:
+            if arm.name == name:
+                return arm
+        raise KeyError(name)
 
 
 # ---------------------------------------------------------------- flow, checks, caps
@@ -514,6 +631,11 @@ class StudyConfig(FrozenModel):
     )
     design: Design = Field(description="Study design.")
     materials: Materials = Field(description="Where puzzles and aids come from.")
+    arms: Arms | None = Field(
+        default=None,
+        description="Optional: compare several aids (aid arms) in one study, randomised within "
+        "it, with comparisons declared in advance. Null: one aid against no aid, as before.",
+    )
     flow: Flow = Field(default_factory=Flow, description="Steps of the participant flow.")
     checks: Checks = Field(default_factory=Checks, description="Data quality checks.")
     caps: Caps = Field(description="Limits on sessions.")
@@ -524,6 +646,44 @@ class StudyConfig(FrozenModel):
         default_factory=tuple, description="Exclusion rules, fixed before data are collected."
     )
     analysis: Analysis = Field(description="Planned analyses.")
+
+    @model_validator(mode="after")
+    def _arms_rules(self) -> StudyConfig:
+        design, arms = self.design, self.arms
+        if arms is None:
+            if self.materials.aid_library is None:
+                raise ValueError(
+                    "materials.aid_library is required (or give the study aid arms, each with "
+                    "its own library)"
+                )
+            if design.type == "between":
+                if design.conditions is None or len(design.conditions) < 2:
+                    raise ValueError("a between design needs conditions with at least 2 names")
+                if design.aided_condition is None:
+                    raise ValueError(
+                        "a between design needs aided_condition (the condition with aids)"
+                    )
+            return self
+        if self.materials.aid_library is not None:
+            raise ValueError(
+                "materials.aid_library must be left out when the study has arms: each arm names "
+                "its own aid library"
+            )
+        if design.type == "between" and (design.conditions or design.aided_condition):
+            raise ValueError(
+                "a between design with arms takes its conditions from the arms: leave "
+                "design.conditions and design.aided_condition out"
+            )
+        n_arms = len(arms.arm_names)
+        if design.type == "within" and n_arms > len(design.task_types):
+            raise ValueError(
+                f"a within design with arms needs at least as many task types as arms, but there "
+                f"are {n_arms} arms ({list(arms.arm_names)}) and {len(design.task_types)} task "
+                "types. Each block uses one arm, and every participant must meet every arm to "
+                "compare arms within a person, so a study with more arms than blocks would "
+                "leave some arms unseen. Use fewer arms, add task types, or use a between design"
+            )
+        return self
 
     @field_validator("explain_mode")
     @classmethod
@@ -595,6 +755,14 @@ def validate_config(data: Any, source: str = "<config>") -> tuple[StudyConfig, l
                 f"max_attempts ({check.max_attempts}) is at least the smallest number of "
                 f"options ({fewest}): a guesser could pass by elimination"
             )
+    if config.arms is not None:
+        labels = {a.label or config.materials.aid_label for a in config.arms.aid_arms}
+        if len(labels) > 1:
+            warnings.append(
+                f"{source}: the aid arms show participants different labels ({sorted(labels)}); "
+                "a label that differs between arms can reveal where an aid came from. Leave "
+                "arms.aid_arms[].label out so all arms share materials.aid_label"
+            )
     return config, warnings
 
 
@@ -621,6 +789,9 @@ def config_hash(config: StudyConfig) -> str:
     # The same for the optional completion study code.
     if config.participants.completion.study_code is None:
         del data["participants"]["completion"]["study_code"]
+    # The same for the optional aid arms: a study without arms hashes as before.
+    if config.arms is None:
+        del data["arms"]
     # And for the optional allowlist file path.
     if config.participants.allowlist_file is None:
         del data["participants"]["allowlist_file"]

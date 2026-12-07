@@ -1,5 +1,51 @@
 {
   "$defs": {
+    "AidArm": {
+      "additionalProperties": false,
+      "properties": {
+        "aid_library": {
+          "description": "Path to this arm's aid library (JSONL), relative to the repo root. Aid ids must be unique across all arms' libraries.",
+          "title": "Aid Library",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Participant-facing label shown with this arm's aid. Null (the default): the shared materials.aid_label. Give arms different labels only on purpose: a label that differs can tell participants where an aid came from.",
+          "title": "Label"
+        },
+        "name": {
+          "description": "Name of the arm: lowercase letters, digits and _, starting with a letter (at most 30). Recorded with every response. `no_aid` is reserved for the arm without an aid.",
+          "pattern": "^[a-z][a-z0-9_]{0,29}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "description": "Who or what wrote this arm's aids. Every aid in the library must say the same, so a label cannot disagree with the data. Hidden from participants.",
+          "enum": [
+            "ai",
+            "human",
+            "generic"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "aid_library",
+        "source"
+      ],
+      "title": "AidArm",
+      "type": "object"
+    },
     "Analysis": {
       "additionalProperties": false,
       "properties": {
@@ -28,6 +74,39 @@
         "planned_n"
       ],
       "title": "Analysis",
+      "type": "object"
+    },
+    "Arms": {
+      "additionalProperties": false,
+      "properties": {
+        "aid_arms": {
+          "description": "The aid arms, each with its own aid library and source.",
+          "items": {
+            "$ref": "#/$defs/AidArm"
+          },
+          "minItems": 1,
+          "title": "Aid Arms",
+          "type": "array"
+        },
+        "contrasts": {
+          "description": "Pairwise comparisons between aid arms, declared in advance, for example ai_strategy against generic_tip. The planned analysis computes these, each aid arm against no aid (when present), and nothing else. Holm's correction covers all of them.",
+          "items": {
+            "$ref": "#/$defs/Contrast"
+          },
+          "title": "Contrasts",
+          "type": "array"
+        },
+        "include_no_aid": {
+          "default": true,
+          "description": "Whether the study also has an arm without an aid (named `no_aid`). When it does, each aid arm is compared with it by the planned analysis.",
+          "title": "Include No Aid",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "aid_arms"
+      ],
+      "title": "Arms",
       "type": "object"
     },
     "BotFlagScoreAtLeast": {
@@ -267,6 +346,27 @@
       "title": "ComprehensionQuestion",
       "type": "object"
     },
+    "Contrast": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "description": "Name of the first aid arm. The estimate is a minus b.",
+          "title": "A",
+          "type": "string"
+        },
+        "b": {
+          "description": "Name of the second aid arm.",
+          "title": "B",
+          "type": "string"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "title": "Contrast",
+      "type": "object"
+    },
     "Design": {
       "additionalProperties": false,
       "properties": {
@@ -486,15 +586,23 @@
           "type": "string"
         },
         "aid_label": {
-          "description": "Participant-facing label shown with the aid, for example the word the study uses for its aid. Participant-facing text: wording is the researcher's.",
+          "description": "Participant-facing label shown with the aid, for example the word the study uses for its aid. Participant-facing text: wording is the researcher's. With aid arms this is the one label every arm shares unless an arm sets its own.",
           "minLength": 1,
           "title": "Aid Label",
           "type": "string"
         },
         "aid_library": {
-          "description": "Path to the aid library (JSONL), relative to the repo root like problems. Required: every design compares an aided condition with an unaided one, so every study needs aids.",
-          "title": "Aid Library",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Path to the aid library (JSONL), relative to the repo root like problems. Required unless the study has aid arms (then each arm names its own library): every design compares an aided condition with an unaided one, so every study needs aids.",
+          "title": "Aid Library"
         },
         "aid_selection": {
           "default": "random_within_task",
@@ -527,7 +635,6 @@
       },
       "required": [
         "problems",
-        "aid_library",
         "aid_display",
         "aid_label"
       ],
@@ -721,6 +828,18 @@
     "analysis": {
       "$ref": "#/$defs/Analysis",
       "description": "Planned analyses."
+    },
+    "arms": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Arms"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optional: compare several aids (aid arms) in one study, randomised within it, with comparisons declared in advance. Null: one aid against no aid, as before."
     },
     "caps": {
       "$ref": "#/$defs/Caps",

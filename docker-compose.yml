@@ -26,7 +26,7 @@ services:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/study
       CORS_ORIGINS: http://localhost:5173
       GIT_COMMIT: local
-      STUDY_CONFIGS: config/strategy_demo.yaml,config/hints_demo.yaml
+      STUDY_CONFIGS: config/strategy_demo.yaml,config/hints_demo.yaml,config/arms_demo.yaml
     ports:
       - "8000:8000"
 

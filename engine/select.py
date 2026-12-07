@@ -29,12 +29,15 @@ Rules:
 * Item-specific aids (`aid_selection: per_item`; the hints demo): in an aided block every
   selected item gets the aid whose `item_id` is that item's id, listed in the same order as
   the block's `item_ids`.
+* Aid arms (`config.arms`): the cell names the arm of every block, and an aided block takes
+  its aid from that arm's own library (`arm_aids`, arm name to aids). The random streams are
+  the same ones, so a study without arms selects exactly as before.
 """
 
 from __future__ import annotations
 
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from pydantic import Field
 
@@ -58,6 +61,11 @@ class BlockSelection(FrozenModel):
     aid_ids: tuple[str, ...] = Field(
         description="Empty if unaided. General aids: one id for the whole block. Item-specific "
         "aids: one id per item, in the same order as item_ids."
+    )
+    arm: str | None = Field(
+        default=None,
+        description="Aid arm of the block (`no_aid` for an unaided block) in a study with aid "
+        "arms; null in a study without arms.",
     )
 
 
@@ -198,14 +206,19 @@ def select_aids(
     seed: int,
     *,
     block_item_ids: Sequence[Sequence[str]] | None = None,
+    arm_aids: Mapping[str, Sequence[Aid]] | None = None,
 ) -> tuple[tuple[str, ...], ...]:
     """Aid ids per block, in cell order (an empty tuple for an unaided block).
 
     `random_within_task`: one general aid per aided block.
     `per_item`: one item-specific aid per selected item; needs `block_item_ids` (from
     `select_items`).
+    With aid arms, `arm_aids` maps each aid arm to its library and an aided block draws from
+    the library of its cell's arm (`aids` is then ignored).
     """
     _check_cell(config, cell)
+    if config.arms is not None and arm_aids is None:
+        raise SelectionError("the study has aid arms: pass arm_aids (arm name to its aids)")
     by_id = sorted(aids, key=lambda aid: aid.aid_id)
     rng = random.Random(f"{seed}:aids")
     per_item = config.materials.aid_selection == "per_item"
@@ -216,6 +229,8 @@ def select_aids(
         if task_type not in cell.aided:
             result.append(())
             continue
+        if arm_aids is not None:
+            by_id = _arm_pool(arm_aids, cell, task_type)
         if per_item:
             assert block_item_ids is not None
             chosen: list[str] = []
@@ -237,6 +252,14 @@ def select_aids(
     return tuple(result)
 
 
+def _arm_pool(arm_aids: Mapping[str, Sequence[Aid]], cell: Cell, task_type: str) -> list[Aid]:
+    """The aids of the arm that the cell gives to this task type, sorted by id."""
+    arm = cell.arm_for(task_type)
+    if arm is None or arm not in arm_aids:
+        raise SelectionError(f"cell {cell.id} has no aid arm for task type '{task_type}'")
+    return sorted(arm_aids[arm], key=lambda aid: aid.aid_id)
+
+
 def _attention_aid_id(
     config: StudyConfig,
     block: BlockSelection,
@@ -244,7 +267,9 @@ def _attention_aid_id(
     aids: Sequence[Aid],
     seed: int,
 ) -> str | None:
-    """The aid that goes with the attention item, so it looks like the block's other items."""
+    """The aid that goes with the attention item, so it looks like the block's other items.
+
+    With aid arms `aids` must be the library of the block's arm."""
     if not block.aided:
         return None
     if config.materials.aid_selection != "per_item":
@@ -264,27 +289,32 @@ def select(
     items: Sequence[Item],
     aids: Sequence[Aid],
     seed: int,
+    *,
+    arm_aids: Mapping[str, Sequence[Aid]] | None = None,
 ) -> Selection:
-    """The whole selection for one session, ready for the state machine to freeze."""
+    """The whole selection for one session, ready for the state machine to freeze.
+
+    A study with aid arms passes `arm_aids` (arm name to that arm's aids)."""
     pick = select_items(config, cell, items, seed)
-    aid_ids = select_aids(config, cell, aids, seed, block_item_ids=pick.block_item_ids)
+    aid_ids = select_aids(
+        config, cell, aids, seed, block_item_ids=pick.block_item_ids, arm_aids=arm_aids
+    )
     blocks = tuple(
         BlockSelection(
             task_type=task_type,
             aided=task_type in cell.aided,
             item_ids=pick.block_item_ids[i],
             aid_ids=aid_ids[i],
+            arm=cell.arm_for(task_type),
         )
         for i, task_type in enumerate(cell.task_order)
     )
     attention = pick.attention
     if attention is not None:
+        block = blocks[attention.block_index]
+        pool = arm_aids[block.arm] if arm_aids is not None and block.aided else aids
         attention = attention.model_copy(
-            update={
-                "aid_id": _attention_aid_id(
-                    config, blocks[attention.block_index], attention, aids, seed
-                )
-            }
+            update={"aid_id": _attention_aid_id(config, block, attention, pool, seed)}
         )
     return Selection(
         cell_id=cell.id,

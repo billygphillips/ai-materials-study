@@ -42,6 +42,7 @@ uv run python -m cli simulate config/strategy_demo.yaml --n 200 --aid-effect-pp 
 uv run python -m cli analyze sim.csv                       # primary analysis, bootstrap CI, with and without exclusions
 uv run python -m cli analyze sim.csv --secondary           # plus the clustered logistic model (odds ratios, per participant type)
 uv run python -m cli power config/strategy_demo.yaml --effect-pp 10 --n-max 120 --step 20  # power curve and smallest n for 80% (quick: 40 runs; use --reps 500 for a planning number)
+uv run python -m cli power config/arms_demo.yaml --arm-effect ai_strategy=12 --arm-effect generic_tip=4 --ns 100,200,300 --reps 40  # studies with aid arms: power for the smallest declared contrast (cli simulate takes --arm-effect, cli analyze --config)
 uv run python -m cli bots config/strategy_demo.yaml --n 20 # scripted bots through the API on a private SQLite database; prints labels and flags
 uv run python -m cli demo-dataset --database-url sqlite:///demo_dataset.db  # shared demo dataset (simulated people + bot runs) into a NEW SQLite file; never the live database
 uv run python -m cli cleanup-demo --dry-run   # count (or, without --dry-run, delete) demo-visitor sessions older than 24 hours; never live data or the shared dataset

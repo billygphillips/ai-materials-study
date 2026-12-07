@@ -179,3 +179,9 @@ def test_the_dataset_does_not_use_up_a_demo_cap(loaded) -> None:
     with Session(api.app.state.engine) as db:
         assert repo.count_sessions(db, "strategy_demo") > 0
         assert repo.count_sessions(db, "strategy_demo", exclude_shared=True) == 0
+
+
+def test_building_never_changes_the_process_environment(tmp_path: Path) -> None:
+    before = dict(os.environ)
+    make_app(f"sqlite:///{tmp_path / 'env.db'}")
+    assert dict(os.environ) == before

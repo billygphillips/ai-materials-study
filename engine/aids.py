@@ -13,6 +13,7 @@ Later modules (selection, scoring) read libraries with `load_aids`.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Literal
@@ -20,6 +21,7 @@ from typing import Literal
 from pydantic import Field, ValidationError, model_validator
 
 from engine.base import FrozenModel
+from engine.config import StudyConfig
 from engine.materials import MaterialsError
 
 AidSource = Literal["ai", "human", "generic", "none"]
@@ -116,3 +118,32 @@ def parse_aids(text: str, path: str | Path) -> tuple[Aid, ...]:
     if problems:
         raise MaterialsError("\n".join(problems))
     return tuple(aids)
+
+
+def aid_libraries(config: StudyConfig) -> tuple[tuple[str | None, str], ...]:
+    """The aid library files of a study as (arm name, path) pairs. A study without arms has
+    one library and no arm name; a study with arms has one library per aid arm."""
+    if config.arms is None:
+        assert config.materials.aid_library is not None  # config validation guarantees it
+        return ((None, config.materials.aid_library),)
+    return tuple((arm.name, arm.aid_library) for arm in config.arms.aid_arms)
+
+
+def combined_aid_sha256(parts: dict[str | None, str]) -> str:
+    """One SHA-256 for a study's aid libraries, from the SHA-256 of each file by arm name.
+
+    A study without arms has the single entry `None`: its value is returned unchanged, so the
+    stored hash of every existing study is the hash of its file, as before. With arms, the
+    hash covers every library and the arm each belongs to."""
+    if set(parts) == {None}:
+        return parts[None]
+    lines = "".join(f"{name}:{digest}\n" for name, digest in parts.items())
+    return hashlib.sha256(lines.encode("utf-8")).hexdigest()
+
+
+def aid_library_hashes(config: StudyConfig, root: str | Path) -> dict[str | None, str]:
+    """SHA-256 of each aid library file, by arm name (`None` for a study without arms)."""
+    return {
+        name: hashlib.sha256((Path(root) / path).read_bytes()).hexdigest()
+        for name, path in aid_libraries(config)
+    }

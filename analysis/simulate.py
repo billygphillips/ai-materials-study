@@ -22,6 +22,11 @@ Everything is seeded: participant i gets its own random stream from `SeedSequenc
 so the same parameters and seed always give the same data, and changing `n` keeps the first
 participants the same. All are labelled `simulated`.
 
+Aid arms: with `arm_effects_pp` (arm name to true effect, in percentage points) each arm
+has its own true effect, `no_aid` has none, and an arm missing from the mapping gets
+`aid_effect_pp`. A person's own aid-effect deviation (`aid_effect_sd_pp`) is added to every
+aid arm alike.
+
 The true effect is `aid_effect_pp` added to the success probability of an aided item. It is the
 exact effect for a normal participant unless the probability hits the 2% / 98% limits, which
 the default parameters stay far from.
@@ -37,7 +42,7 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from analysis.analyze import SessionRecord
-from engine.config import StudyConfig, load_config
+from engine.config import NO_AID, StudyConfig, load_config
 from engine.design import build_cells
 from engine.materials import parse_items
 from engine.state import advance, make_state
@@ -66,6 +71,11 @@ class SimParams(BaseModel):
     person_sd_pp: float = Field(
         default=8.0, ge=0, description="Between-person standard deviation of accuracy (pp)."
     )
+    arm_effects_pp: dict[str, float] | None = Field(
+        default=None,
+        description="Studies with aid arms: the true effect of each arm in percentage points, "
+        "by arm name. An arm left out gets aid_effect_pp. Null: every arm gets aid_effect_pp.",
+    )
     aid_effect_sd_pp: float = Field(
         default=0.0, ge=0, description="Between-person standard deviation of the aid effect (pp)."
     )
@@ -87,6 +97,8 @@ class SimParams(BaseModel):
         values = self.baseline.values() if isinstance(self.baseline, dict) else [self.baseline]
         if any(not 0 <= v <= 1 for v in values):
             raise ValueError("baseline accuracy must be between 0 and 1")
+        if self.arm_effects_pp is not None and NO_AID in self.arm_effects_pp:
+            raise ValueError(f"{NO_AID} is the reference arm: its effect is 0 by definition")
         return self
 
 
@@ -99,6 +111,18 @@ class Simulation(BaseModel):
     study_id: str
     config_hash: str
     records: tuple[SessionRecord, ...]
+
+
+def arm_effects(config: StudyConfig, params: SimParams) -> dict[str | None, float]:
+    """True effect (pp) of the aid in each arm. A study without arms has one aid: the key is
+    None (a step's `arm` is None there)."""
+    if config.arms is None:
+        return {None: params.aid_effect_pp}
+    given = params.arm_effects_pp or {}
+    unknown = sorted(set(given) - set(config.arms.arm_names))
+    if unknown:
+        raise ValueError(f"arm_effects_pp names {unknown}, which are not arms of the study")
+    return {arm.name: given.get(arm.name, params.aid_effect_pp) for arm in config.arms.aid_arms}
 
 
 def _baseline(params: SimParams, task_type: str) -> float:
@@ -142,7 +166,8 @@ def _simulate_one(
         config, cell, int(rng.integers(0, 2**31)), root=root, now=START, demo_chosen=False
     )
     person = rng.normal(0, params.person_sd_pp) / 100
-    effect = (params.aid_effect_pp + rng.normal(0, params.aid_effect_sd_pp)) / 100
+    person_effect = rng.normal(0, params.aid_effect_sd_pp)
+    effects = arm_effects(config, params)
     n_items = sum(step.kind == "item" for step in state.steps)
     stop_at = int(rng.integers(1, n_items)) if profile == "quitting" and n_items > 1 else None
     blocks = state.selection.blocks
@@ -165,7 +190,9 @@ def _simulate_one(
                 task = blocks[step.block_index].task_type if step.block_index is not None else ""
                 p = _baseline(params, task) + person
                 if not step.is_practice:
-                    p += effect * bool(step.aided)
+                    if step.aided:
+                        p += (effects[step.arm] + person_effect) / 100
+                    # Item difficulty applies to every scored item, aided or not.
                     p -= (
                         params.difficulty_slope_pp
                         / 100
@@ -206,6 +233,7 @@ def _simulate_one(
         state=state,
         profile=profile,
         true_effect_pp=params.aid_effect_pp,
+        true_arm_effects_pp=effects if config.arms is not None else None,
     )
 
 

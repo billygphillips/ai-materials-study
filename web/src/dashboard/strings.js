@@ -78,6 +78,8 @@ export const D = {
   simLiveNote:
     'This copy runs live studies. The simulation uses invented participants and is never study data.',
   fieldEffect: 'True aid effect (points)',
+  armsPooledNote:
+    'This study compares several aids. The numbers on this page treat all aid arms together as "aided" (pooled), so they are not the planned comparison. The per-arm analysis, with Holm-corrected comparisons, is in the command line: python -m cli analyze <file> --config <study config>.',
   fieldN: 'Participants',
   fieldBots: 'Undeclared bots (%)',
   fieldSeed: 'Seed',
