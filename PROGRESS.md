@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#83)
+- Done (branch `feat/study-step-text`): `flow.step_text` (consent, comprehension, recall, feedback, final by name, complete, screened_out) in `engine/config.py`; `engine/step_text.py` returns an override unchanged; the launch guard in `engine/validate.py` refuses live with the default consent (if `flow.consent`) or debrief and the demo note in a live override; warnings for a live consent override that omits a recorded scratch pad and for a consent override with no consent step; `TODO(#83)` removed from `api/studies.py` (the guard already runs at startup); config hash omits an unset `step_text`, so demo hashes are unchanged; schema regenerated; tests; decision in `docs/architecture.md`; CHANGELOG; learning note C8.
+- Not done: nothing from the issue. Live studies using the demo configs must now add `flow.step_text` (tests do this in tmp copies).
+- Next: #53.
+
+### Earlier session (C7, API modes)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#25)
 - Done (branch `feat/api-modes`): `GET /api/session/explain` (demo and `explain_mode` only; 403 in live; no answer keys), startup ERROR log lines for refused studies, `explain_purpose` in `engine/step_text.py`, tests for every criterion in both modes (live session walk uses a tmp copy of the demo files with `is_fake` flipped), decision in `docs/architecture.md`. The mode fields (`mode`, `is_demo`, `explain_mode`) were already in `PublicState`. Learning note C7 in `private/LEARNING_NOTES.md`.
 - Not done: the criterion that a live study refuses to start on the default consent or debrief text waits for #83 (TODO in `api/studies.py`, note posted on #83).

@@ -121,18 +121,17 @@ def test_committed_schema_is_current() -> None:
     assert run_cli("schema").stdout == committed
 
 
-def make_root(
-    tmp_path: Path, demo: str = DEMOS[0], edits: dict[str, tuple[str, str]] | None = None
-):
+def make_root(tmp_path: Path, demo: str = DEMOS[0], edits: dict[str, tuple] | None = None):
     """Copy a demo config and its two material files into tmp_path (the root), applying
     {relative path: (old, new)} text replacements. Returns the config path."""
     edits = edits or {}
     for rel in [demo, *_materials_of(demo)]:
         text = (REPO / rel).read_text(encoding="utf-8")
         if rel in edits:
-            old, new = edits[rel]
-            assert old in text, (rel, old)
-            text = text.replace(old, new)
+            pairs = edits[rel]
+            for old, new in pairs if isinstance(pairs[0], tuple) else (pairs,):
+                assert old in text, (rel, old)
+                text = text.replace(old, new)
         target = tmp_path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
@@ -150,6 +149,14 @@ def _materials_of(demo: str) -> list[str]:
 
 
 LIVE = ("mode: demo ", "mode: live ")
+# A live config that also supplies its own consent and debrief (the launch guard wants both).
+OWN_TEXT = (
+    "flow:\n  consent: true\n",
+    "flow:\n  consent: true\n  step_text:\n"
+    "    consent: This is the ethics-approved consent wording, supplied by the study.\n"
+    "    complete: This is the approved debrief wording, supplied by the study.\n",
+)
+LIVE_OWN_TEXT = (LIVE, OWN_TEXT)
 ITEMS, AIDS = "materials/puzzles.yaml", "aids/demo_strategies_v1.jsonl"
 EXAMPLES = "materials/worked_examples.yaml"
 
@@ -171,7 +178,7 @@ def test_launch_guard_with_only_aids_fake(tmp_path: Path) -> None:
     path = make_root(
         tmp_path,
         edits={
-            DEMOS[0]: LIVE,
+            DEMOS[0]: LIVE_OWN_TEXT,
             ITEMS: ("is_fake: true", "is_fake: false"),
             EXAMPLES: ("is_fake: true", "is_fake: false"),
         },
@@ -183,7 +190,7 @@ def test_launch_guard_with_only_aids_fake(tmp_path: Path) -> None:
 
 def test_launch_guard_with_only_items_fake(tmp_path: Path) -> None:
     path = make_root(
-        tmp_path, edits={DEMOS[0]: LIVE, EXAMPLES: ("is_fake: true", "is_fake: false")}
+        tmp_path, edits={DEMOS[0]: LIVE_OWN_TEXT, EXAMPLES: ("is_fake: true", "is_fake: false")}
     )
     aids = tmp_path / AIDS
     aids.write_text(aids.read_text().replace('"is_fake": true', '"is_fake": false'))
@@ -192,7 +199,7 @@ def test_launch_guard_with_only_items_fake(tmp_path: Path) -> None:
 
 
 def test_live_config_with_all_real_materials_passes(tmp_path: Path) -> None:
-    path = make_root(tmp_path, edits={DEMOS[0]: LIVE})
+    path = make_root(tmp_path, edits={DEMOS[0]: LIVE_OWN_TEXT})
     items, aids = tmp_path / ITEMS, tmp_path / AIDS
     examples = tmp_path / EXAMPLES
     for file in (items, examples):
@@ -232,7 +239,9 @@ def test_per_item_aid_without_item_id_is_named(tmp_path: Path) -> None:
 
 
 def test_launch_guard_with_only_examples_fake(tmp_path: Path) -> None:
-    path = make_root(tmp_path, edits={DEMOS[0]: LIVE, ITEMS: ("is_fake: true", "is_fake: false")})
+    path = make_root(
+        tmp_path, edits={DEMOS[0]: LIVE_OWN_TEXT, ITEMS: ("is_fake: true", "is_fake: false")}
+    )
     aids = tmp_path / AIDS
     aids.write_text(aids.read_text().replace('"is_fake": true', '"is_fake": false'))
     errors = validate_study(path, root=tmp_path).errors

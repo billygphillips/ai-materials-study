@@ -63,9 +63,8 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
     if problems:
         raise StudyLoadError("cannot start, invalid study config:\n" + "\n".join(problems))
 
-    # TODO(#83): once studies can supply their own consent and debrief text, refuse a
-    # `mode: live` study here (and in the launch guard in engine/validate.py) while that text is
-    # still the built-in default from engine/step_text.py. Until then live studies use the default.
+    # The launch guard (run by validate_study above) has already refused a `mode: live` study
+    # that still uses the built-in consent or debrief text (#83).
     loaded: dict[str, LoadedStudy] = {}
     with Session(engine) as db, db.begin():
         for config in configs:

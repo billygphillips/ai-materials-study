@@ -415,6 +415,10 @@
           "$ref": "#/$defs/ScratchPad",
           "description": "Scratch pad settings while solving."
         },
+        "step_text": {
+          "$ref": "#/$defs/StepText",
+          "description": "The researcher's own text for the consent, debrief and other fixed steps. A live study must supply its consent (when flow.consent is true) and debrief."
+        },
         "worked_example": {
           "default": false,
           "description": "Show a worked example (a solved puzzle of the block's task type) in aided blocks, after the aid and before the items. Needs materials.worked_examples.",
@@ -571,6 +575,114 @@
         }
       },
       "title": "ScratchPad",
+      "type": "object"
+    },
+    "StepText": {
+      "additionalProperties": false,
+      "description": "The researcher's own wording for the fixed steps. Each field replaces the built-in text\nof that step entirely and reaches the participant unchanged (no automatic additions).",
+      "properties": {
+        "complete": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Replaces the debrief shown at the end. Required when mode is live.",
+          "title": "Complete"
+        },
+        "comprehension": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Replaces the text above the comprehension questions.",
+          "title": "Comprehension"
+        },
+        "consent": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Replaces the whole consent text, including the list of what is recorded: the researcher then lists what the study stores (the built-in text builds that list from this config). Required when mode is live and flow.consent is true. Separate paragraphs with a blank line. Null: use the built-in text.",
+          "title": "Consent"
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Replaces the message shown after a block.",
+          "title": "Feedback"
+        },
+        "final": {
+          "additionalProperties": {
+            "maxLength": 3000,
+            "minLength": 20,
+            "type": "string"
+          },
+          "description": "Replaces the text of final questions, by question name. Every name must be listed in flow.final_questions.",
+          "title": "Final",
+          "type": "object"
+        },
+        "recall": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Replaces the recall question's prompt.",
+          "title": "Recall"
+        },
+        "screened_out": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Replaces the text shown to someone who cannot continue.",
+          "title": "Screened Out"
+        }
+      },
+      "title": "StepText",
       "type": "object"
     }
   },

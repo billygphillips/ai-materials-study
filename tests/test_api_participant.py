@@ -721,11 +721,12 @@ MODE_FIELDS = {"mode", "is_demo", "explain_mode"}
 DEMO_ONLY_WORDS = ("demonstration", "Nothing you enter is used in research", "invented")
 
 
-def make_live_root(tmp_path: Path, config_name: str) -> Path:
+def make_live_root(tmp_path: Path, config_name: str, own_text: bool = True) -> Path:
     """A copy of the repo's study files where nothing is flagged fake and the mode is live.
 
     This is test scaffolding only: the puzzles are still the invented demo ones, but they
-    pass the launch guard so a live session can be walked.
+    pass the launch guard so a live session can be walked. With `own_text` the configs also
+    supply their own consent and debrief (the launch guard refuses live without them).
     """
     root = tmp_path / "live_root"
     for folder in ("config", "materials", "aids"):
@@ -741,6 +742,11 @@ def make_live_root(tmp_path: Path, config_name: str) -> Path:
                     data = yaml.safe_load(text)
                     data["mode"] = "live"
                     data["explain_mode"] = False
+                    if own_text:
+                        data["flow"]["step_text"] = {
+                            "consent": "Consent wording supplied by the study. Press continue.",
+                            "complete": "Debrief wording supplied by the study. Thank you.",
+                        }
                     text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
                 (root / folder / path.name).write_text(text)
     for path in (root / "config").glob("*.yaml"):
@@ -955,3 +961,40 @@ def test_refused_launch_is_logged_at_startup(
     for message, error in zip(messages, expected, strict=True):
         assert "\n" not in message
         assert str(live) in message and error in message
+
+
+def test_app_refuses_live_study_with_the_built_in_consent_and_debrief(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Everything else is fine (real-looking materials, live, explain off): only the text is default.
+    root = make_live_root(tmp_path, "strategy_demo.yaml", own_text=False)
+    url = f"sqlite:///{tmp_path / 'x.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    settings = Settings(
+        _env_file=None,
+        database_url=url,
+        study_configs="config/strategy_demo.yaml",
+        study_root=str(root),
+    )
+    with pytest.raises(StudyLoadError) as raised:
+        create_app(settings)
+    assert "consent text is still the built-in default" in str(raised.value)
+    assert "debrief text is still the built-in default" in str(raised.value)
+
+
+def test_live_session_shows_the_studys_own_consent_and_debrief_unchanged(live_api: Api) -> None:
+    study = live_api.app.state.studies["strategy_demo"]
+    started = live_api.start().json()
+    assert started["state"]["kind"] == "consent"
+    assert started["state"]["text"] == study.config.flow.step_text.consent
+    token, state, revision = started["token"], started["state"], started["revision"]
+    while state["status"] == "in_progress":
+        response = live_api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": revision, "payload": payload_for(state, study.config)},
+        ).json()
+        state, revision = response["state"], response["revision"]
+    assert state["kind"] == "complete"
+    assert state["text"] == study.config.flow.step_text.complete

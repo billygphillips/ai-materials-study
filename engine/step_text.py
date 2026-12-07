@@ -3,15 +3,17 @@
 Like the instructions, this text is the same for every condition of a study: it never mentions
 an aid, never says which condition should do better and never says where an aid came from. In
 a between design the unaided group is not told that an aid exists, so nothing here may name one.
-Paragraphs are separated by a blank line. A study cannot replace these texts yet (only
-`flow.instructions_text` is configurable).
+Paragraphs are separated by a blank line. A study replaces a text with `flow.step_text.<step>`
+(and the instructions with `flow.instructions_text`). An override replaces the built-in text
+entirely and is returned unchanged: nothing is added, not even the demo-only note. A live
+study must override the consent and debrief (the launch guard in engine/validate.py).
 """
 
 from __future__ import annotations
 
 from engine.config import StudyConfig
 
-_DEMO_NOTE = "Nothing you enter is used in research."
+DEMO_NOTE = "Nothing you enter is used in research."
 
 _FINAL_QUESTIONS = {
     "used_outside_help": (
@@ -52,6 +54,8 @@ def _recorded(config: StudyConfig) -> str:
 
 
 def consent_text(config: StudyConfig) -> str:
+    if config.flow.step_text.consent is not None:
+        return config.flow.step_text.consent
     demo = config.mode == "demo"
     parts = [
         (
@@ -66,7 +70,7 @@ def consent_text(config: StudyConfig) -> str:
         _recorded(config),
     ]
     if demo:
-        parts.append(_DEMO_NOTE)
+        parts.append(DEMO_NOTE)
     else:
         parts.append("Results are reported for groups of people, not for individuals.")
     parts.append("Press continue to agree and take part.")
@@ -74,6 +78,8 @@ def consent_text(config: StudyConfig) -> str:
 
 
 def comprehension_text(config: StudyConfig) -> str:
+    if config.flow.step_text.comprehension is not None:
+        return config.flow.step_text.comprehension
     text = "Answer these questions about the instructions you have just read."
     check = config.flow.comprehension_check
     if check is not None and check.must_pass:
@@ -81,18 +87,24 @@ def comprehension_text(config: StudyConfig) -> str:
     return text
 
 
-def recall_text() -> str:
+def recall_text(config: StudyConfig) -> str:
+    if config.flow.step_text.recall is not None:
+        return config.flow.step_text.recall
     return (
         "In a sentence or two, describe how you worked out the answers to the last group "
         "of puzzles."
     )
 
 
-def feedback_text() -> str:
+def feedback_text(config: StudyConfig) -> str:
+    if config.flow.step_text.feedback is not None:
+        return config.flow.step_text.feedback
     return "You have finished this group of puzzles. Your answers are saved."
 
 
-def final_text(name: str | None) -> str:
+def final_text(config: StudyConfig, name: str | None) -> str:
+    if name in config.flow.step_text.final:
+        return config.flow.step_text.final[name]
     if name in _FINAL_QUESTIONS:
         return _FINAL_QUESTIONS[name]
     label = (name or "question").replace("_", " ")
@@ -100,9 +112,11 @@ def final_text(name: str | None) -> str:
 
 
 def complete_text(config: StudyConfig) -> str:
+    if config.flow.step_text.complete is not None:
+        return config.flow.step_text.complete
     parts = ["Thank you for taking part. Your answers are saved."]
     if config.mode == "demo":
-        parts.append("This demonstration showed how a short study works. " + _DEMO_NOTE)
+        parts.append("This demonstration showed how a short study works. " + DEMO_NOTE)
     else:
         parts.append(
             "The study looked at how people solve short puzzles under different conditions. "
@@ -111,7 +125,9 @@ def complete_text(config: StudyConfig) -> str:
     return "\n\n".join(parts)
 
 
-def screened_out_text() -> str:
+def screened_out_text(config: StudyConfig) -> str:
+    if config.flow.step_text.screened_out is not None:
+        return config.flow.step_text.screened_out
     return (
         "Thank you for your time. You cannot continue with this study, so it ends here. "
         "Nothing more is needed from you."
