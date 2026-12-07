@@ -19,12 +19,19 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - Not done: LLM agents (#70); loading the dataset file into the demo deployment (how the demo copy opens it is for the demo deployment issue); `render.yaml` does not declare `AGENT_TOKEN` (agent routes stay closed on Render until set).
 - Next: #58, #89, #90.
 
-### Earlier session (participant screens, #88)
+
+### Earlier session (#58 and #92)
+- Studies list (#58, branch `feat/studies-page`, Engineer, Claude Sonnet 5.5): the start page now shows the table from `GET /api/studies` plus docs links and "About this copy" from `GET /api/about`; live copies show one neutral sentence and a researcher token prompt (token in memory only, sent as `X-Researcher-Token`). Unit tests (`studiesView`, API client) and `web/e2e/studies.spec.js`. Learning note C12. Earlier session below.
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#92)
+- Done (branch `feat/power-secondary`): `analysis/power.py` (simulation-based power over a grid of n, detection = 95% bootstrap CI excludes 0 in the effect's direction, smallest n for 80%, seeded), `analysis/secondary.py` (clustered logistic regression, odds ratios per participant type, notes instead of crashes), `cli power` and `cli analyze --secondary`, `tests/test_power_secondary.py`, decision in `docs/architecture.md`, `statsmodels` and `scipy` added with `uv add`. Learning note D2 in `private/LEARNING_NOTES.md`. strategy_demo at +10 pp (300 runs, 300 resamples, defaults otherwise): about 140 participants for 80% power (76% at 120).
+- Not done: response-time analysis; a mixed-effects model; power for bad-participant mixes beyond the `--inattentive` and similar options (they exist, not tested at length).
+- Next: the researcher dashboard.
+
+### Earlier session (#88, participant screens)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#88, closes #26)
 - Done (branch `feat/participant-screens`): all participant screens in `web/src/screens/` (one per step kind, chosen by `state.kind`), plain-text rendering (`web/src/plainText.js`, a test forbids setting HTML from strings), submit states with a frozen-payload retry and 409 reload, browser events and honeypot as configured (`web/src/session/`), practice feedback page, resume after reload, phone layout (strategy box closed on phones). `PublicState` gained `log_events` and `honeypot_field` on practice and item steps. `npm run e2e` (Playwright, uvicorn on SQLite, both demo configs, 10 tests, about 20 s) and a CI job `e2e` (not required). Screenshot script `web/scripts/participant-shots.mjs`. All new strings are in `web/src/strings.js` and listed on #69. Learning note C11.
 - Not done: explain mode and embedding (own issues); the completion code or redirect is not shown (the API has no field for it yet); the studies table.
 - Next: #58, #89, #90.
-
 
 ### Earlier session (#91)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#91)

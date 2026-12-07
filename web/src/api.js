@@ -80,6 +80,9 @@ export function createApiClient({
   const base = (baseUrl ?? '').replace(/\/$/, '')
   const store = safeStorage(storage)
   const memoryTokens = new Map()
+  // The researcher token is kept in memory only: not in storage, not in a URL. A reload
+  // forgets it, on purpose.
+  let researcherToken = null
 
   function getToken(studyId) {
     return memoryTokens.get(studyId) ?? store.get(TOKEN_KEY_PREFIX + studyId)
@@ -94,11 +97,13 @@ export function createApiClient({
   }
 
   // One request, no retries. Returns the parsed JSON body or throws an ApiError.
-  async function requestOnce(path, { method = 'GET', body, token, signal } = {}) {
+  async function requestOnce(path, { method = 'GET', body, token, researcherToken, signal } = {}) {
     if (!base) throw new ApiError('The app is not connected to an API (VITE_API_URL is not set).')
     const headers = {}
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     if (token) headers.Authorization = `Bearer ${token}`
+    // The researcher token goes in a header, never in the URL.
+    if (researcherToken) headers['X-Researcher-Token'] = researcherToken
     let response
     try {
       response = await fetchFn(`${base}${path}`, {
@@ -168,6 +173,19 @@ export function createApiClient({
 
     // GET /api/about: { mode, version, ... }. The server decides whether this copy is a demo.
     about: (options) => requestOnce('/api/about', options),
+
+    // The researcher token for GET /api/studies (live copies). Memory only.
+    setResearcherToken(token) {
+      researcherToken = typeof token === 'string' && token.trim() ? token.trim() : null
+    },
+    hasResearcherToken: () => researcherToken !== null,
+    forgetResearcherToken() {
+      researcherToken = null
+    },
+
+    // GET /api/studies: the studies on this copy, with session counts. Public on a demo copy;
+    // a live copy answers 401 without the researcher token.
+    studies: (options) => requestWithRetry('/api/studies', { ...options, researcherToken }),
 
     // Starting twice would create two sessions, so a start is never retried automatically.
     async startSession(studyId, { participantId, experimentId, studyKey, chosenCondition }) {
