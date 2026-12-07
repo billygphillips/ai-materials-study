@@ -1,6 +1,6 @@
 """Configuration, read from environment variables (and a local .env file)."""
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     study_root: str = "."
     # Requests with a bigger body get 413 before anything is parsed (64 KB).
     max_body_bytes: int = Field(default=64 * 1024, ge=1)
+
+    # The researcher token: required (in the X-Researcher-Token header) by the studies list
+    # whenever a loaded study is `mode: live`. A SecretStr so it never shows in a repr or log.
+    # Unset while a study is live: those routes refuse everyone (fail closed).
+    researcher_token: SecretStr | None = None
+    # Where the code of this copy lives, shown in "About this copy".
+    source_url: str = "https://github.com/billygphillips/ai-materials-study"
 
     @property
     def study_config_list(self) -> list[str]:

@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#87)
+- Done (branch `feat/studies-api`): `api/routes_studies.py` with `GET /api/studies` and `GET /api/about`; `RESEARCHER_TOKEN` and `SOURCE_URL` settings; tests in `tests/test_api_studies.py`; `.env.example`, `docs/deploy.md`, decision in `docs/architecture.md`; CHANGELOG; learning note C10.
+- Not done: `render.yaml` does not declare `RESEARCHER_TOKEN` (outside this issue's files; set it by hand in the Render dashboard before the first live study). Strings listed on #69.
+- Next: #58 (the studies list page) can call these routes.
+
+### Earlier session (C8, step text)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#83)
 - Done (branch `feat/study-step-text`): `flow.step_text` (consent, comprehension, recall, feedback, final by name, complete, screened_out) in `engine/config.py`; `engine/step_text.py` returns an override unchanged; the launch guard in `engine/validate.py` refuses live with the default consent (if `flow.consent`) or debrief and the demo note in a live override; warnings for a live consent override that omits a recorded scratch pad and for a consent override with no consent step; `TODO(#83)` removed from `api/studies.py` (the guard already runs at startup); config hash omits an unset `step_text`, so demo hashes are unchanged; schema regenerated; tests; decision in `docs/architecture.md`; CHANGELOG; learning note C8.
 - Not done: nothing from the issue. Live studies using the demo configs must now add `flow.step_text` (tests do this in tmp copies).
