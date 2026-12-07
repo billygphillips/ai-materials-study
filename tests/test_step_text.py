@@ -94,7 +94,10 @@ def test_text_steps_have_text_and_live_consent_has_no_demo_note() -> None:
     from engine.step_text import complete_text, consent_text
 
     assert "demonstration" in consent_text(config)
-    assert "24 hours" in consent_text(config)
+    assert "24 hours" not in consent_text(config)  # no deletion job yet (#54)
+    assert consent_text(config).count("demonstration") == 1
+    assert complete_text(config).count("demonstration") == 1
+    assert "Nothing you enter is used in research" in consent_text(config)
     assert "demonstration" not in consent_text(live)
     assert "24 hours" not in consent_text(live)
     assert "invited to take part" in consent_text(live)
@@ -112,7 +115,7 @@ def test_consent_lists_what_is_recorded_from_the_config() -> None:
     strategy, _ = load("strategy_demo")
     text = consent_text(strategy)
     assert "ID from the link" in text and "how long each took" in text
-    assert "pasting text, copying text or leaving the tab" in text
+    assert "pasting text, copying text or leaving this page" in text
     assert "scratch pad is stored" in text  # strategy_demo records the scratch pad
     assert "scratch pad is stored" not in consent_text(_flow(strategy, record=False))
     assert "scratch pad is stored" not in consent_text(_flow(strategy, enabled=False))

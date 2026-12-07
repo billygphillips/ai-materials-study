@@ -11,10 +11,7 @@ from __future__ import annotations
 
 from engine.config import StudyConfig
 
-_DEMO_NOTE = (
-    "This is a demonstration with invented puzzles. Nothing you enter is used in research, "
-    "and the data is deleted after 24 hours."
-)
+_DEMO_NOTE = "Nothing you enter is used in research."
 
 _FINAL_QUESTIONS = {
     "used_outside_help": (
@@ -34,7 +31,7 @@ def _events_in_words(config: StudyConfig) -> list[str]:
     if "copy" in events:
         words.append("copying text")
     if "blur" in events or "visibility" in events:
-        words.append("leaving the tab")
+        words.append("leaving this page")
     return words
 
 
@@ -58,8 +55,8 @@ def consent_text(config: StudyConfig) -> str:
     demo = config.mode == "demo"
     parts = [
         (
-            "This is a demonstration of a short research study. You will solve puzzles on "
-            "this page."
+            "This is a demonstration of a short research study, with invented puzzles. You "
+            "will solve puzzles on this page."
             if demo
             else "You are invited to take part in a short research study. You will solve "
             "puzzles on this page."
