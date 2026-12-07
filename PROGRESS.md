@@ -28,6 +28,12 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - Not done: the live check on Render (nothing was sent to the live API; the procedure is in `docs/deploy.md`, for the Architect to run with Billy's OK; result to be recorded there). The "validation refuses a live config with an allowlist" refusal named in the issue did not exist, so nothing was removed. Render's official reference pages say nothing on client-IP headers; the facts come from Render's own articles.
 - Next: run the live check, then #55, #72 (docker-compose keeps the `direct` default), the Power section.
 
+### Earlier session (#112)
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#112)
+- Done (branch `fix/flaky-explain-e2e`): the explain-mode e2e flake. Cause: the test asserted that an answered attention item was named under the earlier-step label, but that label shows only when another puzzle follows the attention item, and its place is random (already removed on main by #111, which was the one CI failure of this test). Now the test reads the explain route's records (`step: "attention"`) so placement does not matter; it waits for the panel heading rather than "Loading…"; `expect` timeout 15 s (headroom on slow runners); the test API runs from `web/e2e/seeded_app.py` with repeatable session seeds (`E2E_SEED_BASE` to try others); the studies test picks its row by name, not position. No app change.
+- Not done: nothing from the issue.
+- Next: #58 follow-ups, #90.
+
 ### Earlier session (#114)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#114)
 - Done (branch `feat/dashboard-sections`): dashboard Setup, Data and Export (`api/routes_dashboard.py` routes `/setup`, `/data`, `/export`; `api/export.py` builds the zip with a data dictionary generated from model field descriptions; `info` descriptions on the `sessions` columns), pages `SetupPage`, `DataPage`, `ExportPage`, tour of 10 steps, `/studies/:id` redirects to `/setup`, tests (`tests/test_dashboard_sections.py`, unit, `web/e2e/dashboard.spec.js`), docs page `export.md`, decision in `docs/architecture.md`.

@@ -33,14 +33,18 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   timeout: 120_000,
+  // The default 5 s is too short when the machine is busy (a full pytest run alongside, a
+  // loaded CI runner); a slow answer is not a failure.
+  expect: { timeout: 15_000 },
   reporter: [['list']],
   use: { baseURL: WEB_URL, trace: 'retain-on-failure' },
   webServer: [
     {
-      // The API with both demo studies and a new, empty database.
+      // The API with both demo studies and a new, empty database. Its session seeds repeat from run
+      // to run (e2e/seeded_app.py), so a failure can be reproduced; E2E_SEED_BASE tries others.
       command:
         `rm -f '${DB_FILE}' && uv run alembic upgrade head && ` +
-        `uv run uvicorn api.main:app --no-access-log --host 127.0.0.1 --port ${API_PORT}`,
+        `uv run uvicorn web.e2e.seeded_app:app --no-access-log --host 127.0.0.1 --port ${API_PORT}`,
       cwd: '..',
       url: `${API_URL}/health`,
       reuseExistingServer: false,
