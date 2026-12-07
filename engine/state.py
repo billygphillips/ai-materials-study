@@ -783,7 +783,12 @@ class PublicState(FrozenModel):
     is_demo: bool
     explain_mode: bool
     title: str = Field(description="The neutral participant-facing study title.")
-    text: str | None = Field(default=None, description="Placeholder for Billy's wording.")
+    text: str | None = Field(
+        default=None,
+        description="Participant-facing text of the step. On the instructions step: "
+        "generated from the config, or the study's own text. Other text steps: still a "
+        "placeholder for Billy's wording.",
+    )
     item: PublicItem | None = None
     worked_example: PublicWorkedExample | None = Field(
         default=None, description="The worked example, on example steps only."
@@ -840,7 +845,7 @@ def public_state(state: SessionState) -> PublicState:
         "title": config.participant_title,
     }
     if kind == "instructions":
-        fields["text"] = build_instructions(config)
+        fields["text"] = build_instructions(config, aided=bool(state.cell.aided))
     elif kind in TEXT_STEPS or kind == "screened_out":
         fields["text"] = PLACEHOLDER_TEXT
     if step.kind in ("practice", "item") and kind == step.kind:

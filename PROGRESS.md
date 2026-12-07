@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; done, PR #52 merged), #57 (aid source field; PR open), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
+**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; done, PR #52 merged), #57 (aid source field; done, PR #78 merged), #67 (C4, instructions built from the config; PR #80 open, review changes applied), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs scaffold (#59, `docs-site/`, CI job `docs`, Pages deploy) is in review; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -14,6 +14,11 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C4, #67)
+- Done (branch `feat/instructions-from-config`, PR #80): `engine/instructions.py` builds the instructions from the config (override: `flow.instructions_text`); `participant_title` sent as `title` in every public state, researcher `title` and `public_description` never sent; both demo configs have a participant title and a real `aid_label` (hashes changed); schema regenerated. Between design: the unaided group's text has no aid sentence (Architect decision). Text also covers recall, feedback, final questions and the comprehension attempt limit.
+- Next: #76, then #68 (replace the `TODO(Billy)` placeholders, including the consent and other text steps). The web app does not render `title` yet. Drafted strings are on #69.
+
+### Earlier session (docs plan)
 - Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5)
 - Done: docs-site plan (PR #56, merged); with Billy, the internal-tool look and page structure (round 1b mockups, two agent reviews applied); positioning as a template for testing people or language models; decisions and plan in PR #73 (branch `docs/positioning-and-pages`); issues #57 to #72.
 - Open: nothing from this session (PR #52, #73 and #74 are merged).
@@ -93,7 +98,7 @@ Issues #57 to #72.
 | DOC6 (#64) | F | Self-hosting your own copy; Quick start by role; Limitations | Agent draft |
 | HOME (#65) | C | Docs home page and Overview (questions researchers ask) | Agent draft |
 | AGENT (#66) | C | Agent guide: skill file and docs page | Engineer |
-| INSTR (#67) | C | Participant instructions built from the config | Engineer |
+| INSTR (#67) | C | Participant instructions built from the config (PR #80, in review) | Engineer |
 | DRAFT (#68) | C | Replace `TODO(Billy)` placeholders with drafted text | Engineer |
 | LLM (#70) | D | Language models as first-class participants | Engineer |
 | WALK (#71) | E | Walkthroughs: using the study dashboard; what participants see | Agent draft |

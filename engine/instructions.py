@@ -29,8 +29,13 @@ def _count(n: int, noun: str) -> str:
     return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 
 
-def build_instructions(config: StudyConfig) -> str:
-    """The instructions text for a study: the override if there is one, else generated."""
+def build_instructions(config: StudyConfig, *, aided: bool = True) -> str:
+    """The instructions text for a study: the override if there is one, else generated.
+
+    `aided` matters only in a between design: participants in the unaided condition get no
+    sentence about an aid (they are not told one exists or that others get one, so nobody
+    learns they are in the control group). Within designs everyone sees both, so it is ignored.
+    """
     override = config.flow.instructions_text
     if override is not None:
         return override
@@ -48,25 +53,28 @@ def build_instructions(config: StudyConfig) -> str:
         f"{'Puzzle type' if len(design.task_types) == 1 else 'Puzzle types'}: {kinds}."
     ]
 
-    # The aid: what it is called, when it appears, and that not everyone or every block has it.
-    if materials.aid_display == "before_block":
-        where = "on its own page before the puzzles it goes with"
-    elif materials.aid_display == "with_each_item":
-        where = "next to each puzzle it goes with"
-    else:
-        where = "on its own page before the puzzles it goes with, and again next to each puzzle"
-    if design.type == "within":
-        who = f'Some groups of puzzles come with a "{label}" and some do not.'
-    else:
-        who = f'Some participants see a "{label}" with their puzzles and some do not.'
-    paragraphs.append(
-        f"{who} When there is one, it is shown {where}. You may use it or not; "
-        "work in the way that suits you."
-    )
-    if config.flow.worked_example:
-        paragraphs.append(
-            f'Where a "{label}" is shown, a solved example of that kind of puzzle comes with it.'
-        )
+    # The aid: what it is called and when it appears. Unaided between participants hear nothing.
+    show_aid = design.type == "within" or aided
+    if show_aid:
+        if materials.aid_display == "before_block":
+            where = "on its own page before the puzzles it goes with"
+        elif materials.aid_display == "with_each_item":
+            where = "next to each puzzle it goes with"
+        else:
+            where = "on its own page before the puzzles it goes with, and again next to each puzzle"
+        if design.type == "within":
+            who = (
+                f'Some groups of puzzles come with a "{label}" and some do not. '
+                f"When there is one, it is shown {where}."
+            )
+        else:
+            who = f'Your puzzles come with a "{label}". It is shown {where}.'
+        paragraphs.append(f"{who} You may use it or not; work in the way that suits you.")
+        if config.flow.worked_example:
+            paragraphs.append(
+                f'Where a "{label}" is shown, a solved example of that kind of puzzle '
+                "comes with it."
+            )
 
     # What comes first.
     first: list[str] = []
@@ -79,6 +87,22 @@ def build_instructions(config: StudyConfig) -> str:
         first.append("a short comprehension check about these instructions")
     if first:
         paragraphs.append("Before the puzzles you will do " + _join(first) + ".")
+    check = config.flow.comprehension_check
+    if check is not None and check.must_pass:
+        paragraphs.append(
+            "You need to answer every comprehension question correctly to continue. You have "
+            f"{_count(check.max_attempts, 'attempt')}; if you do not pass, the study ends."
+        )
+    during: list[str] = []
+    if config.flow.recall_question_per_block:
+        during.append("a short question")
+    if config.flow.feedback_after_block:
+        during.append("feedback")
+    if during:
+        paragraphs.append("After each group of puzzles you will get " + _join(during) + ".")
+    n_final = len(config.flow.final_questions)
+    if n_final:
+        paragraphs.append(f"At the end you will answer {_count(n_final, 'short question')}.")
 
     if config.flow.scratch_pad.enabled:
         note = "A scratch pad is offered for working things out. Do not type personal details."
