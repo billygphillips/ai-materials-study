@@ -91,6 +91,7 @@ def test_about_in_demo(api: Api) -> None:
     assert body["version"] == api.settings.app_version
     assert body["source_url"].startswith("https://")
     assert "demo" in body["data_policy"]
+    assert "deleted after 24 hours" in body["data_policy"]
 
 
 def test_a_token_is_not_needed_in_demo_even_if_one_is_set(

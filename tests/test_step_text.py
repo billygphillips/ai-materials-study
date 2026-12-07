@@ -94,7 +94,7 @@ def test_text_steps_have_text_and_live_consent_has_no_demo_note() -> None:
     from engine.step_text import complete_text, consent_text
 
     assert "demonstration" in consent_text(config)
-    assert "24 hours" not in consent_text(config)  # no deletion job yet (#54)
+    assert "deleted after 24 hours" in consent_text(config)  # the cleanup job (#54)
     assert consent_text(config).count("demonstration") == 1
     assert complete_text(config).count("demonstration") == 1
     assert "Nothing you enter is used in research" in consent_text(config)
@@ -146,6 +146,7 @@ def test_instructions_promise_what_the_feedback_step_gives() -> None:
 
 from engine.config import ConfigError, config_hash, validate_config  # noqa: E402
 from engine.step_text import (  # noqa: E402
+    DEMO_DELETION,
     DEMO_NOTE,
     complete_text,
     comprehension_text,
@@ -322,3 +323,17 @@ def test_consent_override_with_no_consent_step_warns() -> None:
     data["flow"].update(consent=False, step_text={"consent": OWN})
     _, warnings = validate_config(data)
     assert any("flow.consent is false" in w for w in warnings)
+
+
+def test_demo_consent_and_debrief_say_data_is_deleted_after_24_hours() -> None:
+    config, _ = load("strategy_demo")
+    assert DEMO_DELETION == "Demo data is deleted after 24 hours."
+    assert DEMO_DELETION in consent_text(config)
+    assert DEMO_DELETION in complete_text(config)
+
+
+def test_live_texts_and_overrides_never_promise_deletion() -> None:
+    live = load("strategy_demo")[0].model_copy(update={"mode": "live"})
+    own, _ = _with_text(consent=OWN, complete=OWN)
+    for config in (live, own):
+        assert DEMO_DELETION not in consent_text(config) + complete_text(config)

@@ -42,7 +42,8 @@ researcher_header = APIKeyHeader(
 UNAUTHORIZED = "A researcher token is needed. Send it in the X-Researcher-Token header."
 DATA_POLICY = {
     "demo": "This is a demo copy: all study materials are invented, no personal data is "
-    "requested, and nothing recorded here is real research data.",
+    "requested, and nothing recorded here is real research data. Sessions started by "
+    "visitors are deleted after 24 hours.",
     "live": "This copy runs live studies: what is stored and for how long is set by each "
     "study's own data governance, and the researcher running this copy is responsible for it.",
 }
