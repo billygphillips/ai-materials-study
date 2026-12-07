@@ -40,18 +40,20 @@ uv run python -m cli validate config/strategy_demo.yaml   # config + materials +
 uv run python -m cli schema > docs/config.schema.json      # regenerate after changing engine/config.py
 uv run python -m cli simulate config/strategy_demo.yaml --n 200 --aid-effect-pp 10 --seed 1 --out sim.csv  # seeded simulated participants
 uv run python -m cli analyze sim.csv                       # primary analysis, bootstrap CI, with and without exclusions
+uv run python -m cli analyze sim.csv --secondary           # plus the clustered logistic model (odds ratios, per participant type)
+uv run python -m cli power config/strategy_demo.yaml --effect-pp 10 --n-max 120 --step 20  # power curve and smallest n for 80% (quick: 40 runs; use --reps 500 for a planning number)
 # Planned (not built yet):
 uv run python -m cli bots config/strategy_demo.yaml --n 20
 uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 ```
-(`validate`, `schema`, `simulate` and `analyze` exist; the commands under "Planned" are the target interface. Update this list if they change.)
+(`validate`, `schema`, `simulate`, `analyze` and `power` exist; the commands under "Planned" are the target interface. Update this list if they change.)
 
 ## How to create a new study (for researchers and agents)
 1. Copy a config from `config/` and edit it (design, task types, flow, checks, exclusions, analysis).
 2. Add problems to `materials/` and an aid library to `aids/` (or point to existing ones). Paths in the config (`materials.problems`, `materials.aid_library`, `materials.worked_examples`) are relative to the repo root, so run commands from the repo root (or pass `--root`).
 3. Run `uv run python -m cli validate config/<your_study>.yaml`; fix any errors it reports. It checks the config, that the materials and aid files exist and load, that every task type has scored items (and aids), that every hint's `item_id` exists, that each task type has a worked example when `flow.worked_example` is true, that an attention item exists (or `checks.attention_item: false`), and the launch guard.
 4. (Planned) Run `cli bots` and check the flow and the balance report.
-5. Run `cli simulate` and `cli analyze` on your config to check that the planned analysis recovers a known effect (the power curve and the researcher workspace are planned).
+5. Run `cli simulate` and `cli analyze` on your config to check that the planned analysis recovers a known effect and `cli power` to choose the sample size (the researcher workspace is planned).
 6. Before any real use: replace fake materials, set `mode: live` (the launch guard refuses live mode while any material is flagged fake, or while the consent or debrief is still the built-in text: set `flow.step_text.consent` and `flow.step_text.complete` to your approved wording), and complete the checklist in `docs/data_governance.md`. Real studies run on the researcher's own deployment, never on the public demo site.
 
 ## Private specs and learning material
