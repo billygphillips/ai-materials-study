@@ -14,11 +14,13 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
-- Studies list (#58, branch `feat/studies-page`, Engineer, Claude Sonnet 5.5): the start page now shows the table from `GET /api/studies` plus docs links and "About this copy" from `GET /api/about`; live copies show one neutral sentence and a researcher token prompt (token in memory only, sent as `X-Researcher-Token`). Unit tests (`studiesView`, API client) and `web/e2e/studies.spec.js`. Learning note C12. Earlier session below.
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#89)
-- Done (branch `feat/explain-mode`): `ExplainPanel` and `web/src/session/explain.js` (switch only for demo with `explain_mode`; the route is fetched only while the switch is on; the panel shows the purpose and, collapsed, the latest record of the current step kind with a fixed allow-list of fields), unit tests, e2e tests (demo walk, phone layout, live and explain-off make no request, plain text).
-- Not done: screenshots of a puzzle step with the record open (consent step shown at 1440px and 390px). The panel's design-decisions list in the mockup is not built: the route sends only a purpose and records.
+- Done (branch `feat/explain-mode`, PR #106, review changes included): `ExplainPanel` and `web/src/session/explain.js`. The switch shows only for a demo with `explain_mode`; the route is fetched only while it is on. The panel describes the screen shown (including the local practice-feedback screen), says per step kind that nothing is recorded until the step is submitted, shows an earlier puzzle or practice record only under "Last recorded answer (an earlier step)", names browser events only when `log_events` is non-empty, sits after the content in tab order (above it on phones) and closes its record box on each new step. Unit and e2e tests; screenshots of consent and puzzle steps at 1440px and 390px in the session scratchpad.
+- Not done: the mockup's "Design decisions behind it" list (the route sends only a purpose and records; needs a follow-up issue for the Architect).
 - Next: the researcher dashboard.
+
+### Earlier session (#58, studies list)
+- Studies list (#58, branch `feat/studies-page`, Engineer, Claude Sonnet 5.5): the start page now shows the table from `GET /api/studies` plus docs links and "About this copy" from `GET /api/about`; live copies show one neutral sentence and a researcher token prompt (token in memory only, sent as `X-Researcher-Token`). Unit tests (`studiesView`, API client) and `web/e2e/studies.spec.js`. Learning note C12. Earlier session below.
 
 ### Earlier session (#92)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#92)

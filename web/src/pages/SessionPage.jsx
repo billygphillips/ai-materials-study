@@ -147,9 +147,6 @@ export default function SessionPage() {
         onExplainChange={setExplainOn}
       />
       <div className={explainShown ? 'playout with-explain' : 'playout'}>
-        {explainShown && (
-          <ExplainPanel studyId={studyId} revision={state.revision} stepKind={state.kind} />
-        )}
         <main
           id="main"
           className="pmain"
@@ -211,6 +208,14 @@ export default function SessionPage() {
             </>
           )}
         </main>
+        {explainShown && (
+          <ExplainPanel
+            studyId={studyId}
+            revision={state.revision}
+            screenKind={showFeedback ? 'practice_feedback' : state.kind}
+            logEvents={state.log_events}
+          />
+        )}
       </div>
       {state?.mode === 'demo' && (
         <footer className="pfoot">

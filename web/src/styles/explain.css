@@ -7,12 +7,6 @@
 .playout.with-explain {
   grid-template-columns: minmax(0, 1fr) 360px;
 }
-.playout.with-explain .explain {
-  order: 2;
-}
-.playout.with-explain .pmain {
-  order: 1;
-}
 .explain {
   min-width: 0;
   padding: var(--space-5);
@@ -61,7 +55,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .playout.with-explain .explain {
-    order: 0;
+    order: -1; /* above the content on phones; after it in the page for keyboard users */
     border-left: 0;
     border-bottom: 1px solid var(--border);
   }

@@ -1,3 +1,5 @@
+import { E } from '../explainStrings.js'
+
 // Explain mode: what the panel shows from GET /api/session/explain. Pure functions, so they
 // can be tested without a browser.
 //
@@ -16,11 +18,24 @@ export function explainAvailable(state) {
   return state?.mode === 'demo' && state?.explain_mode === true
 }
 
-// The latest record for this kind of step, or null.
-export function recordForStep(recorded, stepKind) {
-  if (!Array.isArray(recorded)) return null
-  const matching = recorded.filter((record) => record?.step_kind === stepKind)
-  return matching.length ? matching[matching.length - 1] : null
+// Steps that repeat: an earlier record of the same kind helps to compare, but only under its
+// own label. Every other step shows nothing but its own record.
+const REPEATING = ['practice', 'item']
+
+// What the panel may show for the screen the participant is on.
+//   current: the record of THIS step. A step's record exists only once it is submitted, so only
+//            the practice-feedback screen (shown just after a practice submit) has one: the
+//            latest record, if it is a practice record.
+//   earlier: the latest record of an earlier step of the same kind (puzzles and practice only).
+export function panelRecords(recorded, screenKind) {
+  const list = Array.isArray(recorded) ? recorded : []
+  const last = list.length ? list[list.length - 1] : null
+  if (screenKind === 'practice_feedback') {
+    return { current: last?.step_kind === 'practice' ? last : null, earlier: null }
+  }
+  if (!REPEATING.includes(screenKind)) return { current: null, earlier: null }
+  const same = list.filter((record) => record?.step_kind === screenKind)
+  return { current: null, earlier: same.length ? same[same.length - 1] : null }
 }
 
 // The record as text, with the stored field names, and only the fields above. An answered
@@ -33,4 +48,10 @@ export function describeRecord(record) {
     if (field in (record ?? {})) shown[field] = record[field]
   }
   return JSON.stringify(shown, null, 2)
+}
+
+// The closing note of the record box. Browser events are mentioned only when the study logs some.
+export function notShownText(logEvents) {
+  const kinds = Array.isArray(logEvents) ? logEvents : []
+  return E.notShown + (kinds.length ? E.eventsNote(kinds) : '')
 }

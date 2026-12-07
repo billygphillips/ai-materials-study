@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { E } from '../explainStrings.js'
-import { describeRecord, recordForStep } from '../session/explain.js'
+import { describeRecord, notShownText, panelRecords } from '../session/explain.js'
 import '../styles/explain.css'
 
 // The explain panel (demo mode only; the page renders it only when the switch is on). It asks
-// GET /api/session/explain for the current step each time the session moves on. The session
-// token is sent in the Authorization header by the API client, never in the URL. Everything is
-// shown as plain text.
-export default function ExplainPanel({ studyId, revision, stepKind }) {
+// GET /api/session/explain each time the session moves on. The session token is sent in the
+// Authorization header by the API client, never in the URL. Everything is shown as plain text.
+//
+// `screenKind` is the screen actually shown: the step kind, or "practice_feedback" while the
+// local practice-feedback screen is up (the server is already on the next step then).
+export default function ExplainPanel({ studyId, revision, screenKind, logEvents = [] }) {
   // The answer is kept with the revision it was fetched for, so an old step's text is never
   // shown next to a new step.
   const [loaded, setLoaded] = useState(null) // { revision, data } or { revision, failed }
@@ -25,7 +27,11 @@ export default function ExplainPanel({ studyId, revision, stepKind }) {
   }, [studyId, revision])
 
   const current = loaded?.revision === revision ? loaded : null
-  const record = current?.data ? recordForStep(current.data.recorded, stepKind) : null
+  const { current: own, earlier } = current?.data
+    ? panelRecords(current.data.recorded, screenKind)
+    : { current: null, earlier: null }
+  const purpose =
+    screenKind === 'practice_feedback' ? E.practiceFeedbackPurpose : current?.data?.purpose
 
   return (
     <aside className="explain" id="explain" aria-label={E.panelLabel}>
@@ -34,20 +40,28 @@ export default function ExplainPanel({ studyId, revision, stepKind }) {
       {current?.data && (
         <>
           <h2>{E.purposeHeading}</h2>
-          <p>{current.data.purpose}</p>
+          <p>{purpose}</p>
           <h2>{E.recordedHeading}</h2>
-          <details>
+          {/* A new key per screen closes the box again on every new step. */}
+          <details key={`${revision}-${screenKind}`}>
             <summary>{E.recordedSummary}</summary>
-            {record ? (
-              <>
-                <pre>{describeRecord(record)}</pre>
-                <p className="small muted">{E.latestNote}</p>
-              </>
+            {own ? (
+              <pre>{describeRecord(own)}</pre>
             ) : (
-              <p className="small">{E.noRecord}</p>
+              <p className="small">{E.empty[screenKind] ?? E.emptyDefault}</p>
             )}
-            <p className="small">{E.notShown}</p>
+            <p className="small">{notShownText(logEvents)}</p>
           </details>
+          {earlier && (
+            <>
+              <h2>{E.earlierHeading}</h2>
+              <details key={`earlier-${revision}-${screenKind}`}>
+                <summary>{E.recordedSummary}</summary>
+                <pre>{describeRecord(earlier)}</pre>
+                <p className="small muted">{E.earlierNote}</p>
+              </details>
+            </>
+          )}
           <p className="muted small">{E.demoOnly}</p>
         </>
       )}

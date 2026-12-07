@@ -424,24 +424,40 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
   // Walk on: the panel follows each step, never shows answers, and the record is only the
   // latest of the current kind of step.
   let sawRecord = false
+  let attentionLabelled = false
   for (let guard = 0; guard < 60; guard += 1) {
     const step = await stepOf(page)
     if (step === 'complete' || step === 'screened_out') break
     const purpose = await panel.locator('p').first().textContent()
     expect(purpose.length).toBeGreaterThan(10)
+    // An open step has no record of its own: the box says so, and shows no data. (The local
+    // practice-feedback screen is the one exception: the practice answer was just stored.)
+    const box = panel.locator('details').first()
+    await box.locator('summary').click()
+    if (step === 'practice_feedback') {
+      await expect(box.locator('pre')).toHaveCount(1)
+    } else {
+      await expect(box.locator('pre')).toHaveCount(0)
+      await expect(box).toContainText('Nothing')
+    }
     if (step === 'item' || step === 'practice') {
-      await details.locator('summary').click()
-      const pre = panel.locator('pre')
-      if (await pre.count()) {
+      // An earlier record, if any, only under its own label.
+      const earlier = panel.getByRole('heading', { name: 'Last recorded answer (an earlier step)' })
+      if (await earlier.count()) {
         sawRecord = true
+        const pre = panel.locator('pre')
+        await expect(pre).toHaveCount(1)
         const shown = JSON.parse(await pre.textContent())
         expect(shown.step_kind).toBe(step)
+        if (shown.step === 'attention') attentionLabelled = true
         expect(
           Object.keys(shown).every((k) =>
             ['step_kind', 'step', 'task_type', 'aided', 'aid_source', 'response_ms'].includes(k),
           ),
         ).toBe(true)
       }
+    } else {
+      await expect(panel.getByRole('heading', { name: /Last recorded/ })).toHaveCount(0)
     }
     expect(await panel.innerText()).not.toMatch(GIVEAWAYS)
     const before = await position(page)
@@ -450,11 +466,65 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
     await expect(panel.locator('p').first()).not.toHaveText('Loading…')
   }
   expect(sawRecord).toBe(true)
+  // The answered attention item is named only under the earlier-step label.
+  expect(attentionLabelled).toBe(true)
   // Every request carried the token in the header only.
   for (const call of explainCalls) expect(call.url()).not.toMatch(/token|Bearer/i)
   // Switching off removes the panel.
   await toggle.uncheck()
   await expect(panel).toHaveCount(0)
+})
+
+test('explain mode: the panel describes the practice-feedback screen, and is after the puzzle', async ({
+  page,
+}) => {
+  await begin(page, 'strategy_demo')
+  await page.getByRole('switch', { name: 'Explain mode' }).check()
+  const panel = page.getByRole('complementary', { name: 'Explain mode' })
+  await walk(page, 'strategy_demo', (step) => step === 'practice')
+  // After the panel is in the page after <main> (keyboard order), even though it shows on the right.
+  const order = await page.evaluate(() => {
+    const main = document.getElementById('main')
+    const aside = document.getElementById('explain')
+    return main.compareDocumentPosition(aside) & Node.DOCUMENT_POSITION_FOLLOWING
+  })
+  expect(order).toBeTruthy()
+  // Answer the practice puzzles until the feedback screen shows.
+  await page.getByRole('radio').first().check()
+  await page.getByRole('button', { name: 'Submit answer' }).click()
+  await expect(page.locator('main[data-step="practice_feedback"]')).toBeVisible()
+  await expect(panel).toContainText('Practice feedback')
+  await expect(panel).not.toContainText('Consent comes first')
+  // The record just stored for the practice puzzle is shown as this step's record.
+  await panel.locator('details').first().locator('summary').click()
+  const shown = JSON.parse(await panel.locator('pre').textContent())
+  expect(shown.step_kind).toBe('practice')
+  // On the next screen the box is closed again.
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.locator('main[data-step="practice"]')).toBeVisible()
+  await expect(panel.locator('details').first()).not.toHaveAttribute('open', '')
+})
+
+test('explain mode: browser events are mentioned only when the study logs them', async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    state: {
+      ...baseState,
+      mode: 'demo',
+      is_demo: true,
+      explain_mode: true,
+      text: 'Read this.',
+      log_events: [],
+    },
+    explainRoute: (route, json) =>
+      json(route, 200, { step_kind: 'instructions', purpose: 'Read first.', recorded: [] }),
+  })
+  await page.goto('/s/fake')
+  await page.getByRole('switch', { name: 'Explain mode' }).check()
+  await expect(page.getByText('Read first.')).toBeVisible()
+  await page.locator('aside summary').click()
+  await expect(page.locator('aside')).not.toContainText('browser events')
 })
 
 test.describe('explain mode on a phone', () => {

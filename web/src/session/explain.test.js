@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { describeRecord, explainAvailable, recordForStep } from './explain.js'
+import { describeRecord, explainAvailable, notShownText, panelRecords } from './explain.js'
 
 const record = (extra = {}) => ({
   step_kind: 'item',
@@ -21,17 +21,26 @@ test('explain mode is available only in a demo whose state says so', () => {
   assert.equal(explainAvailable(null), false)
 })
 
-test('only the current kind of step is shown: the latest record of that kind', () => {
+test('an open step has no record of its own; a puzzle shows an earlier one separately', () => {
   const recorded = [
     record({ step_kind: 'consent' }),
-    record({ response_ms: 1 }),
+    record({ step: 'attention', response_ms: 1 }),
     record({ step_kind: 'recall' }),
-    record({ response_ms: 2 }),
   ]
-  assert.equal(recordForStep(recorded, 'item').response_ms, 2)
-  assert.equal(recordForStep(recorded, 'recall').step_kind, 'recall')
-  assert.equal(recordForStep(recorded, 'final'), null)
-  assert.equal(recordForStep(undefined, 'item'), null)
+  const puzzle = panelRecords(recorded, 'item')
+  assert.equal(puzzle.current, null) // nothing under "recorded at this step"
+  assert.equal(puzzle.earlier.step, 'attention') // only under the earlier-step label
+  for (const kind of ['consent', 'instructions', 'comprehension', 'recall', 'final', 'complete']) {
+    assert.deepEqual(panelRecords(recorded, kind), { current: null, earlier: null })
+  }
+  assert.equal(panelRecords(undefined, 'item').earlier, null)
+})
+
+test('the practice-feedback screen shows the practice record just stored', () => {
+  const recorded = [record({ step_kind: 'practice', response_ms: 5 })]
+  assert.equal(panelRecords(recorded, 'practice_feedback').current.response_ms, 5)
+  // not when the latest record is something else
+  assert.equal(panelRecords([record()], 'practice_feedback').current, null)
 })
 
 test('a record is shown with the stored field names and nothing else', () => {
@@ -54,4 +63,10 @@ test('an answered attention record is labelled as the API labels it', () => {
   const shown = JSON.parse(describeRecord(record({ step: 'attention', task_type: null })))
   assert.equal(shown.step, 'attention')
   assert.equal(shown.task_type, null)
+})
+
+test('browser events are mentioned only when the study logs some', () => {
+  assert.ok(!notShownText([]).includes('browser events'))
+  assert.ok(!notShownText(undefined).includes('browser events'))
+  assert.match(notShownText(['paste', 'blur']), /browser events: paste, blur/)
 })
