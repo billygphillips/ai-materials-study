@@ -6,9 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The demo studies' sample sizes come from the power analysis: `strategy_demo` plans 160 sessions (was 120; cap 160, was 300), `hints_demo` plans 140 (was 200; cap 140, was 200), for +10 pp at 80% power. `planned_n` counts sessions started and already allows for 15% simulated problem participants (about 87% analysed); the cap equals `planned_n`. Curves in `analysis/power_results/`. New config hashes: strategy_demo `9e181d279e85`, hints_demo `f37dc6d30eea` (new study rows for existing databases).
+
 ### Added
 
 - Demo data is deleted after 24 hours: demo-visitor sessions with their responses and events are removed on API startup and every 15 minutes (never live data, never the shared demo dataset), `cli cleanup-demo [--dry-run]`, demo session caps count only sessions that still exist, the demo consent and debrief say so, and `docs/data_governance.md` (migration `0006`).
+- Explain mode on the participant screens (demo studies only): a switch in the header, shown only when the session state says explain mode is on and never in live mode, opens a right-hand panel (above the content on phones) with what the screen shown is for and, collapsed, what is recorded at this step (a step's record exists once it is submitted, so an open step says so; an earlier puzzle's record appears only under its own label; field names only, never correctness or answers). It reads `GET /api/session/explain` only while the switch is on.
 - Scripted bots through the real API (`agents/scripted_bots.py`): attentive, inattentive, too fast and quitter bots on a new agent route with its own token (`AGENT_TOKEN`, header `X-Agent-Token`; the sessions are labelled `bot`, are scored and flagged by the same server code as people, and never receive answer keys), plus an undeclared bot on the participant route that the quality flags catch. `python -m cli bots` runs a batch on a private database and prints labels and flags; CI checks them. `python -m cli demo-dataset` builds the shared demo dataset (simulated people and bot runs) into a new SQLite file. Migration `0005` lets `simulated` sessions be stored.
 - `cli power`: a simulation-based power curve for the configured design and the smallest sample size with 80% power; `cli analyze --secondary` adds a secondary model: a logit of each response being correct on the aid, with task type as a covariate and errors clustered by participant. `statsmodels` (and `scipy`) added.
 - Start page: the app now opens on a table of the studies loaded on this copy, showing for each its question, design, conditions, status and how many sessions exist, with links to its dashboard and to a participant preview. Docs links and installation details sit beside it. A live copy shows only a neutral sentence until a researcher enters the token, which stays in memory and travels in the `X-Researcher-Token` header.

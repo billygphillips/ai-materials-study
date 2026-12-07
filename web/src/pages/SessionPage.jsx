@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api, ApiError } from '../api.js'
+import ExplainPanel from '../components/ExplainPanel.jsx'
 import ParticipantHeader from '../components/ParticipantHeader.jsx'
+import { explainAvailable } from '../session/explain.js'
 import { choosePayload } from '../session/payloads.js'
 import PracticeFeedback from '../screens/PracticeFeedback.jsx'
 import StepScreen from '../screens/StepScreen.jsx'
@@ -29,6 +31,7 @@ export default function SessionPage() {
   // The revision whose practice feedback the participant has read (local only).
   const [feedbackSeen, setFeedbackSeen] = useState(-1)
   const pending = useRef(null) // the last submit attempt, kept so a retry repeats it exactly
+  const lastLog = useRef(null) // the previous step's logged event kinds (for explain mode)
   const lastItem = useRef(null) // the previous puzzle's options, to word the practice feedback
 
   // Resume after a reload (or when opened again in the same tab).
@@ -85,6 +88,7 @@ export default function SessionPage() {
       const result = await api.advance(studyId, revision, payload)
       pending.current = null
       lastItem.current = state.item ?? null
+      lastLog.current = state.log_events ?? null
       setSession(result)
     } catch (err) {
       if (!(err instanceof ApiError)) {
@@ -130,77 +134,92 @@ export default function SessionPage() {
     document.title = state?.title ? state.title : 'Study'
   }, [state?.title])
 
+  // Never in live mode, whatever else the state says; the panel (and its request) exist only
+  // while the switch is on.
+  const explainAllowed = explainAvailable(state)
+  const explainShown = explainAllowed && explainOn
   const showFeedback = state?.practice_feedback && feedbackSeen !== state.revision
   return (
     <>
       <ParticipantHeader
         title={state?.title ?? 'Study'}
         mode={state?.mode}
-        explainAllowed={state?.explain_mode === true}
+        explainAllowed={explainAllowed}
         explainOn={explainOn}
         onExplainChange={setExplainOn}
       />
-      <main
-        id="main"
-        className="pmain"
-        aria-busy={phase === 'resuming'}
-        data-revision={state?.revision}
-        data-step={showFeedback ? 'practice_feedback' : (state?.kind ?? phase)}
-      >
-        {phase === 'resuming' && <p className="muted">{S.loading}</p>}
+      <div className={explainShown ? 'playout with-explain' : 'playout'}>
+        <main
+          id="main"
+          className="pmain"
+          aria-busy={phase === 'resuming'}
+          data-revision={state?.revision}
+          data-step={showFeedback ? 'practice_feedback' : (state?.kind ?? phase)}
+        >
+          {phase === 'resuming' && <p className="muted">{S.loading}</p>}
 
-        {phase === 'ready' && (
-          <form onSubmit={start}>
-            <h1>{S.beforeBegin}</h1>
-            <p>{S.beginHelp}</p>
-            <div className="pfield">
-              <label htmlFor="participant">{S.participantId}</label>
-              <input
-                id="participant"
-                name="participant"
-                autoComplete="off"
-                value={participantId}
-                onChange={(event) => setParticipantId(event.target.value)}
-                aria-describedby={error ? 'start-error' : undefined}
-              />
-            </div>
-            {error && (
-              <p id="start-error" role="alert" className="error-text">
-                {error}
-              </p>
-            )}
-            <button className="pbtn" type="submit" disabled={starting || !participantId.trim()}>
-              {starting ? S.starting : S.begin}
-            </button>
-          </form>
-        )}
+          {phase === 'ready' && (
+            <form onSubmit={start}>
+              <h1>{S.beforeBegin}</h1>
+              <p>{S.beginHelp}</p>
+              <div className="pfield">
+                <label htmlFor="participant">{S.participantId}</label>
+                <input
+                  id="participant"
+                  name="participant"
+                  autoComplete="off"
+                  value={participantId}
+                  onChange={(event) => setParticipantId(event.target.value)}
+                  aria-describedby={error ? 'start-error' : undefined}
+                />
+              </div>
+              {error && (
+                <p id="start-error" role="alert" className="error-text">
+                  {error}
+                </p>
+              )}
+              <button className="pbtn" type="submit" disabled={starting || !participantId.trim()}>
+                {starting ? S.starting : S.begin}
+              </button>
+            </form>
+          )}
 
-        {phase === 'active' && state && (
-          <>
-            {notice && (
-              <p className="notice" role="status">
-                {notice}
-              </p>
-            )}
-            {showFeedback ? (
-              <PracticeFeedback
-                feedback={state.practice_feedback}
-                options={lastItem.current?.options}
-                onContinue={() => {
-                  setNotice('')
-                  setFeedbackSeen(state.revision)
-                }}
-              />
-            ) : (
-              <StepScreen
-                key={state.revision}
-                state={state}
-                submit={{ sending, error: sendError, send }}
-              />
-            )}
-          </>
+          {phase === 'active' && state && (
+            <>
+              {notice && (
+                <p className="notice" role="status">
+                  {notice}
+                </p>
+              )}
+              {showFeedback ? (
+                <PracticeFeedback
+                  feedback={state.practice_feedback}
+                  options={lastItem.current?.options}
+                  onContinue={() => {
+                    setNotice('')
+                    setFeedbackSeen(state.revision)
+                  }}
+                />
+              ) : (
+                <StepScreen
+                  key={state.revision}
+                  state={state}
+                  submit={{ sending, error: sendError, send }}
+                />
+              )}
+            </>
+          )}
+        </main>
+        {explainShown && (
+          <ExplainPanel
+            studyId={studyId}
+            revision={state.revision}
+            screenKind={showFeedback ? 'practice_feedback' : state.kind}
+            logEvents={showFeedback ? lastLog.current : state.log_events}
+            scratchRecord={state.scratch_pad?.record === true}
+          />
         )}
-      </main>
+      </div>
       {state?.mode === 'demo' && (
         <footer className="pfoot">
           Demo study. A personal project, not an official tool of any institution.
