@@ -1,0 +1,68 @@
+/* Explain mode: a 360px panel on the right of the content; above it on phones. */
+.playout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+}
+.playout.with-explain {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+.playout.with-explain .explain {
+  order: 2;
+}
+.playout.with-explain .pmain {
+  order: 1;
+}
+.explain {
+  min-width: 0;
+  padding: var(--space-5);
+  border-left: 1px solid var(--border);
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.explain h2 {
+  margin: var(--space-5) 0 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.explain h2:first-child {
+  margin-top: 0;
+}
+.explain p {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+.explain details {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.explain summary {
+  min-height: 28px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.explain pre {
+  margin: 8px 0 0;
+  font: 12px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.explain .small {
+  margin-top: var(--space-3);
+  font-size: 13px;
+}
+.explain .muted {
+  color: var(--text-secondary);
+}
+@media (max-width: 900px) {
+  .playout.with-explain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .playout.with-explain .explain {
+    order: 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
