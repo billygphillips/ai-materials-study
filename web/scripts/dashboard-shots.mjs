@@ -1,4 +1,4 @@
-// Screenshots of the study dashboard (Design, Results before and after Generate, the tour
+// Screenshots of the study dashboard (Setup, Data, Export, Design, Results before and after Generate, the tour
 // steps) at 1440px and 390px, against a running API and the built app.
 //   node scripts/dashboard-shots.mjs --base http://127.0.0.1:4276 --out ./screenshots/dashboard
 import { mkdirSync } from 'node:fs'
@@ -58,8 +58,8 @@ for (const vp of VIEWPORTS) {
   // The tour, step by step, from the sidebar link.
   await page.getByRole('button', { name: 'Reset' }).click()
   await page.getByRole('button', { name: 'Restart guided tour' }).click()
-  for (let step = 1; step <= 7; step += 1) {
-    await page.getByText(`Guided tour · step ${step} of 7`).waitFor()
+  for (let step = 1; step <= 10; step += 1) {
+    await page.getByText(`Guided tour · step ${step} of 10`).waitFor()
     if (step === 4) {
       await shot('tour-4-waiting', false)
       await page.getByRole('button', { name: 'Generate' }).click()
@@ -67,7 +67,16 @@ for (const vp of VIEWPORTS) {
       await page.waitForTimeout(500)
     }
     await shot(`tour-${step}`, false)
-    if (step < 7) await page.getByRole('button', { name: step === 7 ? 'Finish' : 'Next' }).click()
+    if (step < 10) await page.getByRole('button', { name: 'Next' }).click()
+  }
+  await page.getByRole('button', { name: 'Finish' }).click()
+
+  // Setup, Data and Export (the tour is closed).
+  for (const section of ['setup', 'data', 'export']) {
+    await page.getByRole('link', { name: section[0].toUpperCase() + section.slice(1) }).click()
+    await page.getByRole('heading', { level: 1 }).waitFor()
+    await page.waitForTimeout(400)
+    await shot(section)
   }
   await context.close()
 }

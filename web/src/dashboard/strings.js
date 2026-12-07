@@ -21,13 +21,8 @@ export const D = {
   },
   // The sections that are not built yet: one plain sentence each.
   upcoming: {
-    setup:
-      "Setup will show the study's config (its design, task types, materials, checks and exclusions) and whether it passes validation.",
-    data: 'Data will list the sessions collected for this study by kind of participant, with their quality flags and exclusions.',
     power:
       'Power will show how many participants the planned analysis needs for the effect you expect, from a simulated power curve.',
-    export:
-      "Export will bundle the data, the study's config and a description of every column into one download.",
   },
   sectionNotFound: 'Section not found',
   sectionNotFoundHelp: 'Use the sidebar to open one of the sections of this study.',
@@ -157,6 +152,108 @@ export const D = {
   provAids: 'aids:',
   provAbout: 'About the data',
 
+  // Setup page
+  setupHeading: 'Setup',
+  setupLead:
+    'The study as its config defines it, and whether the study checks pass. The config is edited as a file, not here.',
+  setupFailed: 'The setup could not be loaded. Reload the page to try again.',
+  validationHeading: 'Validation',
+  validationLead: 'The same checks as the command line tool (cli validate), run again just now.',
+  validationOk: 'Passes: the config, the materials and the aid library agree with each other.',
+  validationBad: 'Does not pass. Fix these and restart the server:',
+  validationWarnings: 'Warnings',
+  rowStudy: 'Study',
+  rowVersion: 'Version',
+  rowHash: 'Config hash',
+  rowMode: 'Mode',
+  modeWords: {
+    demo: 'demo (invented materials allowed)',
+    live: 'live (invented materials refused)',
+  },
+  rowAid: 'Aid',
+  aidLine: (label, display, selection) =>
+    `shown to participants as "${label}"; display: ${display}; selection: ${selection}`,
+  rowMaterials: 'Materials',
+  materialsFake: 'All content is invented (flagged as fake).',
+  materialsReal: 'Not flagged as invented.',
+  rowCaps: 'Limits',
+  capsLine: (max, perIp) => `${max} sessions at most; ${perIp} starts per address per hour`,
+  allowlistOn: 'only listed participant ids may start',
+  rowExclusions: 'Exclusion rules',
+  rowChecks: 'Quality checks',
+  rowAnalysis: 'Planned analysis',
+  analysisLine: (primary, secondary) =>
+    secondary.length ? `${primary}; secondary: ${secondary.join(', ')}` : primary,
+  none: 'none',
+  configHeading: 'Configuration',
+  itemsHeading: 'Items and aids per task type',
+  itemsLead: 'Counted in the materials files and the aid library this study points to.',
+  colScored: 'Scored items',
+  colPractice: 'Practice',
+  colAttention: 'Attention',
+  colAids: 'Aids',
+  flowHeading: 'Participant flow',
+  flowLead: 'The steps a participant goes through, in order, from the config.',
+  colStep: 'Step',
+  colDetail: 'What happens',
+
+  // Data page
+  dataHeading: 'Data',
+  dataLead:
+    'The sessions collected for this study. Each kind of participant is counted on its own; the groups are never pooled.',
+  dataFailed: 'The data could not be loaded. Reload the page to try again.',
+  dataEmpty: 'No sessions have been recorded for this study yet.',
+  sessionsHeading: 'Sessions by participant type and status',
+  colInProgress: 'In progress',
+  colComplete: 'Complete',
+  colScreenedOut: 'Screened out',
+  colTotal: 'Total',
+  colExcluded: 'Excluded',
+  colKept: 'Kept',
+  sessionsCaption:
+    'Excluded sessions are left out of the accuracy numbers below by the study’s exclusion rules; they stay in the export.',
+  reasonsHeading: 'Exclusions and quality flags',
+  reasonsLead:
+    'Why sessions are excluded or flagged, per kind of participant. One session can match several.',
+  reasonsEmpty: 'No session has been excluded or flagged.',
+  colKind: 'Kind',
+  colName: 'Rule or flag',
+  kindWords: { exclusion: 'Exclusion rule', flag: 'Quality flag' },
+  dataAccuracyHeading: 'Accuracy by condition, from recorded sessions',
+  dataAccuracyLead:
+    'Recorded sessions that the exclusion rules keep, per kind of participant and task type.',
+  dataAccuracyEmpty: 'No scored answers from kept sessions yet.',
+  dataProvenance: (mode, version, hash) =>
+    `${mode === 'demo' ? 'Demo data' : 'Study data'} · ${version} · ${hash} · no participant identifiers on this page`,
+  unreadableNote: (n) =>
+    `${n} session(s) were stored in an older format and are left out of the counts that need their answers.`,
+  otherVersions: (n) => `The sessions come from ${n} versions of the config.`,
+
+  // Export page
+  exportHeading: 'Export',
+  exportLead:
+    'Everything needed to analyse and archive the study, in one zip file. It contains the participants’ own answers and ids, so handle it as personal data.',
+  exportContents: 'What the bundle contains',
+  exportFiles: [
+    [
+      'sessions.csv',
+      'one row per session, with the participant type, status and exclusion verdict',
+    ],
+    ['responses.csv', 'one row per recorded step, including the scored answers'],
+    ['events.csv', 'browser events (paste, copy, blur, visibility) the config asked to log'],
+    ['data_dictionary.md', 'every column of the three files, with its meaning'],
+    ['config_snapshot.json and config_hash.txt', 'the config and its SHA-256 hash'],
+    ['analysis_plan.md', 'the planned analyses and the exclusion rules'],
+    ['provenance.json', 'what produced the bundle, counts and a hash for each file'],
+    ['README.txt', 'what each file is, and what to check before analysing'],
+  ],
+  exportNot:
+    'Left out on purpose: session tokens, completion codes, the study-wide completion code and allowlist in the config, and the puzzles’ answer keys.',
+  exportDownload: 'Download the export bundle',
+  exportPreparing: 'Preparing the bundle…',
+  exportDone: (name) => `Downloaded ${name}.`,
+  exportFailed: 'The bundle could not be created. Try again in a moment.',
+
   // Guided tour
   tourStep: (n, total) => `Guided tour · step ${n} of ${total}`,
   tourEnd: 'End tour',
@@ -171,7 +268,7 @@ export const D = {
   tourSteps: [
     {
       title: 'The study dashboard',
-      body: 'The sidebar lists the sections of a study. Design and Results are built; Setup, Data, Power and Export are described and will follow. This tour covers Design and Results.',
+      body: 'The sidebar lists the sections of a study. Design, Results, Setup, Data and Export are built; Power is described and will follow. This tour covers the built sections, starting with Design and Results.',
     },
     {
       title: 'Counterbalancing cells',
@@ -195,7 +292,19 @@ export const D = {
     },
     {
       title: 'Accuracy by condition',
-      body: 'Accuracy for each task type with and without the aid, labelled by where the aid came from. Where the intervals overlap, the data do not show a difference. Finish to close the tour; restart it from the sidebar.',
+      body: 'Accuracy for each task type with and without the aid, labelled by where the aid came from. Where the intervals overlap, the data do not show a difference. Next, the sections about the real study.',
+    },
+    {
+      title: 'Setup and validation',
+      body: 'The study as its config defines it. The validation panel runs the same checks as the command line tool just now, and the config hash identifies this exact config: every session records the hash it was started with.',
+    },
+    {
+      title: 'Sessions by participant type',
+      body: 'Real sessions are counted by status for each kind of participant on its own: people, demo visitors, scripted bots and language-model agents are never pooled. The table shows how many each exclusion rule leaves out.',
+    },
+    {
+      title: 'Export',
+      body: 'One zip with the sessions, responses and events as CSV files, a data dictionary, the config with its hash, the analysis plan and a README. Finish to close the tour; restart it from the sidebar.',
     },
   ],
 }

@@ -310,3 +310,14 @@ table.results th[scope='row'] {
 table.results th[scope='col'] {
   white-space: nowrap;
 }
+
+.hash-full {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+/* Long code values (the config hash, analysis names) wrap instead of widening the page. */
+table.kv td,
+table.kv td code {
+  overflow-wrap: anywhere;
+}

@@ -197,6 +197,43 @@ export function createApiClient({
         ...options,
         researcherToken,
       }),
+    studySetup: (studyId, options) =>
+      requestWithRetry(`/api/studies/${encodeURIComponent(studyId)}/setup`, {
+        ...options,
+        researcherToken,
+      }),
+    studyData: (studyId, options) =>
+      requestWithRetry(`/api/studies/${encodeURIComponent(studyId)}/data`, {
+        ...options,
+        researcherToken,
+      }),
+    // The export zip, as a Blob. The token goes in a header, so this is a fetch (not a link).
+    async studyExport(studyId, { signal } = {}) {
+      if (!base) throw new ApiError('The app is not connected to an API (VITE_API_URL is not set).')
+      const headers = researcherToken ? { 'X-Researcher-Token': researcherToken } : {}
+      let response
+      try {
+        response = await fetchFn(`${base}/api/studies/${encodeURIComponent(studyId)}/export`, {
+          headers,
+          signal,
+        })
+      } catch (error) {
+        if (error?.name === 'AbortError') throw error
+        throw new ApiError(NETWORK_MESSAGE, { network: true })
+      }
+      if (!response.ok) {
+        let body = null
+        try {
+          body = await response.json()
+        } catch {
+          // Not JSON: the status gives the message.
+        }
+        throw new ApiError(messageFromResponse(response.status, body), { status: response.status })
+      }
+      const disposition = response.headers.get('content-disposition') ?? ''
+      const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `${studyId}_export.zip`
+      return { blob: await response.blob(), name }
+    },
     simulate: (studyId, params, options) =>
       requestOnce(`/api/studies/${encodeURIComponent(studyId)}/simulation`, {
         ...options,

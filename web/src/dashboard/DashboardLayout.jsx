@@ -259,7 +259,7 @@ function Sidebar({ id, design, onTour }) {
       <ul className="sb-nav">
         {SECTIONS.map((key) => (
           <li key={key}>
-            <NavLink to={key === 'setup' ? base : `${base}/${key}`} end>
+            <NavLink to={`${base}/${key}`} end>
               {D.sections[key]}
             </NavLink>
           </li>
