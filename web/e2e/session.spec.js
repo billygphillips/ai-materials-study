@@ -494,6 +494,9 @@ test('explain mode: the panel describes the practice-feedback screen, and is aft
   await page.getByRole('button', { name: 'Submit answer' }).click()
   await expect(page.locator('main[data-step="practice_feedback"]')).toBeVisible()
   await expect(panel).toContainText('Practice feedback')
+  await panel.locator('details').first().locator('summary').click()
+  await expect(panel).toContainText('never scored')
+  await expect(panel).toContainText('browser events') // kept from the practice step
   await expect(panel).not.toContainText('Consent comes first')
   // The record just stored for the practice puzzle is shown as this step's record.
   await panel.locator('details').first().locator('summary').click()
@@ -503,6 +506,8 @@ test('explain mode: the panel describes the practice-feedback screen, and is aft
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.locator('main[data-step="practice"]')).toBeVisible()
   await expect(panel.locator('details').first()).not.toHaveAttribute('open', '')
+  await panel.locator('details').first().locator('summary').click()
+  await expect(panel).toContainText('text you type in the scratch pad are stored too')
 })
 
 test('explain mode: browser events are mentioned only when the study logs them', async ({

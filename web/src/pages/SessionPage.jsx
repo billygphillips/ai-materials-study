@@ -31,6 +31,7 @@ export default function SessionPage() {
   // The revision whose practice feedback the participant has read (local only).
   const [feedbackSeen, setFeedbackSeen] = useState(-1)
   const pending = useRef(null) // the last submit attempt, kept so a retry repeats it exactly
+  const lastLog = useRef(null) // the previous step's logged event kinds (for explain mode)
   const lastItem = useRef(null) // the previous puzzle's options, to word the practice feedback
 
   // Resume after a reload (or when opened again in the same tab).
@@ -87,6 +88,7 @@ export default function SessionPage() {
       const result = await api.advance(studyId, revision, payload)
       pending.current = null
       lastItem.current = state.item ?? null
+      lastLog.current = state.log_events ?? null
       setSession(result)
     } catch (err) {
       if (!(err instanceof ApiError)) {
@@ -213,7 +215,8 @@ export default function SessionPage() {
             studyId={studyId}
             revision={state.revision}
             screenKind={showFeedback ? 'practice_feedback' : state.kind}
-            logEvents={state.log_events}
+            logEvents={showFeedback ? lastLog.current : state.log_events}
+            scratchRecord={state.scratch_pad?.record === true}
           />
         )}
       </div>

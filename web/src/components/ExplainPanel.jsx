@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { E } from '../explainStrings.js'
-import { describeRecord, notShownText, panelRecords } from '../session/explain.js'
+import { describeRecord, emptyText, notShownText, panelRecords } from '../session/explain.js'
 import '../styles/explain.css'
 
 // The explain panel (demo mode only; the page renders it only when the switch is on). It asks
@@ -10,7 +10,13 @@ import '../styles/explain.css'
 //
 // `screenKind` is the screen actually shown: the step kind, or "practice_feedback" while the
 // local practice-feedback screen is up (the server is already on the next step then).
-export default function ExplainPanel({ studyId, revision, screenKind, logEvents = [] }) {
+export default function ExplainPanel({
+  studyId,
+  revision,
+  screenKind,
+  logEvents = [],
+  scratchRecord = false,
+}) {
   // The answer is kept with the revision it was fetched for, so an old step's text is never
   // shown next to a new step.
   const [loaded, setLoaded] = useState(null) // { revision, data } or { revision, failed }
@@ -48,9 +54,9 @@ export default function ExplainPanel({ studyId, revision, screenKind, logEvents 
             {own ? (
               <pre>{describeRecord(own)}</pre>
             ) : (
-              <p className="small">{E.empty[screenKind] ?? E.emptyDefault}</p>
+              <p className="small">{emptyText(screenKind, scratchRecord)}</p>
             )}
-            <p className="small">{notShownText(logEvents)}</p>
+            <p className="small">{notShownText(logEvents, screenKind)}</p>
           </details>
           {earlier && (
             <>

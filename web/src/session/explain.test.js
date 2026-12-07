@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { describeRecord, explainAvailable, notShownText, panelRecords } from './explain.js'
+import {
+  describeRecord,
+  emptyText,
+  explainAvailable,
+  notShownText,
+  panelRecords,
+} from './explain.js'
 
 const record = (extra = {}) => ({
   step_kind: 'item',
@@ -69,4 +75,22 @@ test('browser events are mentioned only when the study logs some', () => {
   assert.ok(!notShownText([]).includes('browser events'))
   assert.ok(!notShownText(undefined).includes('browser events'))
   assert.match(notShownText(['paste', 'blur']), /browser events: paste, blur/)
+})
+
+test('the puzzle record sentence mentions the scratch pad only when the study stores it', () => {
+  for (const kind of ['item', 'practice']) {
+    assert.ok(!emptyText(kind, false).includes('scratch pad'))
+    assert.ok(!emptyText(kind).includes('scratch pad'))
+    assert.match(emptyText(kind, true), /text you type in the scratch pad are stored too/)
+    assert.match(emptyText(kind, true), /step_kind, task_type, aided, aid_source, response_ms/)
+  }
+  assert.match(emptyText('consent', true), /agreement/)
+  assert.match(emptyText('unknown_kind'), /Nothing has been recorded/)
+})
+
+test('the practice-feedback note does not claim an answer is "correct" next to the feedback', () => {
+  const note = notShownText(['paste'], 'practice_feedback')
+  assert.match(note, /never scored/)
+  assert.match(note, /browser events: paste/)
+  assert.ok(!/is correct is worked out/.test(note))
 })

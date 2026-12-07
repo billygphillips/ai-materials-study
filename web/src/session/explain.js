@@ -51,7 +51,18 @@ export function describeRecord(record) {
 }
 
 // The closing note of the record box. Browser events are mentioned only when the study logs some.
-export function notShownText(logEvents) {
+export function notShownText(logEvents, screenKind) {
   const kinds = Array.isArray(logEvents) ? logEvents : []
-  return E.notShown + (kinds.length ? E.eventsNote(kinds) : '')
+  return (
+    (screenKind === 'practice_feedback' ? E.notShownFeedback : E.notShown) +
+    (kinds.length ? E.eventsNote(kinds) : '')
+  )
+}
+
+// The empty-state sentence for a step that has no record yet. `scratchRecord` is the state's
+// scratch_pad.record: whether the working typed in the scratch pad is stored with an answer.
+export function emptyText(screenKind, scratchRecord = false) {
+  const text = E.empty[screenKind]
+  if (typeof text === 'function') return text(scratchRecord === true)
+  return text ?? E.emptyDefault
 }
