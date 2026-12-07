@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#107)
+- Done (branch `feat/explain-decisions`): explain route returns `decisions` and `decisions_by_kind` from `engine/step_text.explain_decisions` (config-driven: design type and counterbalancing, server scoring, practice not scored, comprehension attempt limit, scratch pad only when recorded, attention item without naming it, aid label and display, exclusions fixed in advance); the panel shows them under "Design decisions behind it" (practice-feedback screen uses the practice list). Tests: engine, API, web unit, e2e. Learning note C17. Strings listed on #69.
+- Not done: nothing from the issue.
+- Next: #58 follow-ups, #90.
+
+### Earlier session (demo cleanup)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#54)
 - Done (branch `feat/demo-data-cleanup`): `api/cleanup.py` deletes `human_demo` sessions older than 24 hours (with responses and events) in demo-mode studies, at startup and every 15 minutes (lifespan task); never live data or the shared dataset (migration `0006` `sessions.shared_dataset`, set by `cli demo-dataset`); `cli cleanup-demo [--dry-run]`; `assign` no longer compares the counter with the cap in demo mode, so the demo cap frees up (counter not reset, balance approximate after deletion); demo consent, debrief and the about data-policy mention deletion; `docs/data_governance.md`, `docs/deploy.md`, `.env.example`, CHANGELOG, decision in `docs/architecture.md`; `tests/test_demo_cleanup.py`. Learning note C15. Strings listed on #69.
 - Not done: the docs-site page `data-governance.md` is still its stub (docs track); no live-data deletion route or dashboard.
@@ -28,7 +34,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ### Earlier session (#89)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#89)
 - Done (branch `feat/explain-mode`, PR #106, review changes included): `ExplainPanel` and `web/src/session/explain.js`. The switch shows only for a demo with `explain_mode`; the route is fetched only while it is on. The panel describes the screen shown (including the local practice-feedback screen), says per step kind that nothing is recorded until the step is submitted, shows an earlier puzzle or practice record only under "Last recorded answer (an earlier step)", names browser events only when `log_events` is non-empty, sits after the content in tab order (above it on phones) and closes its record box on each new step. Unit and e2e tests; screenshots of consent and puzzle steps at 1440px and 390px in the session scratchpad.
-- Not done: the mockup's "Design decisions behind it" list (the route sends only a purpose and records; follow-up issue #107).
+- Not done at the time: the mockup's "Design decisions behind it" list (done in #107).
 - Next: the researcher dashboard.
 
 ### Earlier session (#93)

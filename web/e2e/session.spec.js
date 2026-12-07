@@ -425,11 +425,22 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
   // latest of the current kind of step.
   let sawRecord = false
   let attentionLabelled = false
+  const itemLists = []
   for (let guard = 0; guard < 60; guard += 1) {
     const step = await stepOf(page)
     if (step === 'complete' || step === 'screened_out') break
     const purpose = await panel.locator('p').first().textContent()
     expect(purpose.length).toBeGreaterThan(10)
+    // The design decisions sit under their own heading, as plain list items.
+    await expect(panel.getByRole('heading', { name: 'Design decisions behind it' })).toBeVisible()
+    const decisions = await panel.locator('ul.decisions li').allTextContents()
+    expect(decisions.length).toBeGreaterThan(0)
+    expect(decisions.join(' ')).not.toMatch(/better|worse|improve/i)
+    if (step === 'item') {
+      // Every puzzle shows the same list, so the attention item cannot be picked out.
+      itemLists.push(decisions.join('|'))
+      expect(decisions.join(' ')).toContain('Attention item')
+    }
     // An open step has no record of its own: the box says so, and shows no data. (The local
     // practice-feedback screen is the one exception: the practice answer was just stored.)
     const box = panel.locator('details').first()
@@ -466,6 +477,8 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
     await expect(panel.locator('p').first()).not.toHaveText('Loading…')
   }
   expect(sawRecord).toBe(true)
+  expect(itemLists.length).toBeGreaterThan(2)
+  expect(new Set(itemLists).size).toBe(1)
   // The answered attention item is named only under the earlier-step label.
   expect(attentionLabelled).toBe(true)
   // Every request carried the token in the header only.
@@ -494,6 +507,8 @@ test('explain mode: the panel describes the practice-feedback screen, and is aft
   await page.getByRole('button', { name: 'Submit answer' }).click()
   await expect(page.locator('main[data-step="practice_feedback"]')).toBeVisible()
   await expect(panel).toContainText('Practice feedback')
+  // The decisions are the practice step's (the server is already on the next step).
+  await expect(panel.locator('ul.decisions')).toContainText('Practice is not scored')
   await panel.locator('details').first().locator('summary').click()
   await expect(panel).toContainText('never scored')
   await expect(panel).toContainText('browser events') // kept from the practice step
@@ -581,12 +596,15 @@ test('explain text from the server is shown as plain text', async ({ page }) => 
       json(route, 200, {
         step_kind: 'instructions',
         purpose: '<img src=x onerror="window.pwned=3"><b>purpose</b>',
+        decisions: ['<b>decision</b><script>window.pwned=4</script>'],
+        decisions_by_kind: { instructions: ['<b>decision</b><script>window.pwned=4</script>'] },
         recorded: [],
       }),
   })
   await page.goto('/s/fake')
   await page.getByRole('switch', { name: 'Explain mode' }).check()
   await expect(page.getByText('<b>purpose</b>', { exact: false })).toBeVisible()
+  await expect(page.getByText('<b>decision</b>', { exact: false })).toBeVisible()
   await expect(page.locator('aside img, aside b')).toHaveCount(0)
   expect(await page.evaluate(() => window.pwned)).toBeUndefined()
 })

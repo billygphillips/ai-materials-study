@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -805,6 +806,12 @@ def test_explain_data_works_in_demo_and_has_no_answer_keys(api: Api) -> None:
         check_response(explain, token)
         data = explain.json()
         assert data["step_kind"] == state["kind"] and data["purpose"]
+        assert data["decisions"] == data["decisions_by_kind"][state["kind"]]
+        assert "item" in data["decisions_by_kind"]
+        # Never anything about answers or which condition does better.
+        text = " ".join(x for lines in data["decisions_by_kind"].values() for x in lines)
+        assert not re.search(r"\b(better|worse|improve|chosen_option|correct option)\b", text)
+        assert any("Attention item" in x for x in data["decisions_by_kind"]["item"])
         assert explain.headers["cache-control"] == "no-store"
         for record in data["recorded"]:
             assert set(record) == {
@@ -999,3 +1006,26 @@ def test_live_session_shows_the_studys_own_consent_and_debrief_unchanged(live_ap
         state, revision = response["state"], response["revision"]
     assert state["kind"] == "complete"
     assert state["text"] == study.config.flow.step_text.complete
+
+
+def test_explain_decisions_are_the_same_at_every_item_so_the_attention_item_is_not_named(
+    api: Api,
+) -> None:
+    body = api.start().json()
+    token, state = body["token"], body["state"]
+    config = api.app.state.studies["strategy_demo"].config
+    lists = []
+    for _ in range(200):
+        if state["kind"] == "complete":
+            break
+        if state["kind"] == "item":
+            explain = api.client.get("/api/session/explain", headers=auth(token)).json()
+            lists.append(explain["decisions"])
+        advanced = api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": body["revision"], "payload": payload_for(state, config)},
+        ).json()
+        body = {**body, "revision": advanced["revision"]}
+        state = advanced["state"]
+    assert len(lists) > 2 and all(x == lists[0] for x in lists)

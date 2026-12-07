@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { E } from '../explainStrings.js'
-import { describeRecord, emptyText, notShownText, panelRecords } from '../session/explain.js'
+import {
+  decisionsFor,
+  describeRecord,
+  emptyText,
+  notShownText,
+  panelRecords,
+} from '../session/explain.js'
 import '../styles/explain.css'
 
 // The explain panel (demo mode only; the page renders it only when the switch is on). It asks
@@ -36,6 +42,7 @@ export default function ExplainPanel({
   const { current: own, earlier } = current?.data
     ? panelRecords(current.data.recorded, screenKind)
     : { current: null, earlier: null }
+  const decisions = current?.data ? decisionsFor(current.data, screenKind) : []
   const purpose =
     screenKind === 'practice_feedback' ? E.practiceFeedbackPurpose : current?.data?.purpose
 
@@ -47,6 +54,16 @@ export default function ExplainPanel({
         <>
           <h2>{E.purposeHeading}</h2>
           <p>{purpose}</p>
+          {decisions.length > 0 && (
+            <>
+              <h2>{E.decisionsHeading}</h2>
+              <ul className="decisions">
+                {decisions.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </>
+          )}
           <h2>{E.recordedHeading}</h2>
           {/* A new key per screen closes the box again on every new step. */}
           <details key={`${revision}-${screenKind}`}>

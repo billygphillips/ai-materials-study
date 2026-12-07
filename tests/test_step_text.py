@@ -337,3 +337,76 @@ def test_live_texts_and_overrides_never_promise_deletion() -> None:
     own, _ = _with_text(consent=OWN, complete=OWN)
     for config in (live, own):
         assert DEMO_DELETION not in consent_text(config) + complete_text(config)
+
+
+# Explain mode: design decisions per step kind (issue #107) -----------------------------------
+from engine.step_text import STEP_KINDS, explain_decisions, explain_decisions_by_kind  # noqa: E402
+
+WORSE_WORDS = re.compile(r"\b(better|worse|improve|helps?|hypothes\w*|should|expect\w*)\b", re.I)
+
+
+def test_decisions_exist_for_every_kind_and_use_plain_words() -> None:
+    for name in ("strategy_demo", "hints_demo"):
+        config, _ = load(name)
+        by_kind = explain_decisions_by_kind(config)
+        assert set(by_kind) == set(STEP_KINDS)
+        for kind, lines in by_kind.items():
+            assert all(line and line.endswith((".", ")")) for line in lines), kind
+            assert not any(WORSE_WORDS.search(line) for line in lines), (name, kind, lines)
+        assert by_kind["item"] and by_kind["practice"] and by_kind["complete"]
+
+
+def test_decisions_differ_between_the_within_and_between_studies() -> None:
+    within, _ = load("strategy_demo")
+    between, _ = load("hints_demo")
+    w = " ".join(explain_decisions(within, "instructions"))
+    b = " ".join(explain_decisions(between, "instructions"))
+    assert "Within-subjects" in w and "Latin square" in w
+    assert "Between-subjects" in b and "Latin square" not in b
+
+
+def test_scratch_pad_decision_only_when_recorded() -> None:
+    recorded, _ = load("strategy_demo")  # scratch pad recorded
+    not_recorded, _ = load("hints_demo")  # offered, not stored
+    assert any("Scratch pad" in x for x in explain_decisions(recorded, "item"))
+    assert not any("cratch" in x for x in explain_decisions(not_recorded, "item"))
+    off = recorded.model_copy(
+        update={
+            "flow": recorded.flow.model_copy(
+                update={
+                    "scratch_pad": recorded.flow.scratch_pad.model_copy(update={"enabled": False})
+                }
+            )
+        }
+    )
+    assert not any("cratch" in x for x in explain_decisions(off, "item"))
+
+
+def test_item_decisions_are_the_same_for_every_item_and_name_no_answer() -> None:
+    config, _ = load("strategy_demo")
+    lines = explain_decisions(config, "item")
+    assert any("Attention item" in x for x in lines)
+    assert any("never reaches the browser" in x for x in lines)
+    # The lists depend on the config and the kind only, so the attention item cannot be told
+    # apart from any other item.
+    assert lines == explain_decisions(config, "item")
+    no_check = config.model_copy(
+        update={"checks": config.checks.model_copy(update={"attention_item": False})}
+    )
+    assert not any("Attention" in x for x in explain_decisions(no_check, "item"))
+
+
+def test_comprehension_attempt_limit_and_exclusions_come_from_the_config() -> None:
+    config, _ = load("strategy_demo")
+    limit = config.flow.comprehension_check.max_attempts
+    assert any(f"{limit} attempt" in x for x in explain_decisions(config, "comprehension"))
+    assert any("fixed in advance" in x for x in explain_decisions(config, "complete"))
+    none = config.model_copy(update={"exclusions": ()})
+    assert not any("fixed in advance" in x for x in explain_decisions(none, "complete"))
+
+
+def test_aid_label_is_shown_and_source_is_not_named() -> None:
+    config, _ = load("hints_demo")
+    line = next(x for x in explain_decisions(config, "aid") if x.startswith("Aid and its origin"))
+    assert f"'{config.materials.aid_label}'" in line
+    assert "not shown to them" in line
