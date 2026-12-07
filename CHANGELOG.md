@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The demo studies' sample sizes come from the power analysis: `strategy_demo` plans 160 sessions (was 120; cap 160, was 300), `hints_demo` plans 140 (was 200; cap 140, was 200), for +10 pp at 80% power. `planned_n` counts sessions started and already allows for 15% simulated problem participants (about 87% analysed); the cap equals `planned_n`. Curves in `analysis/power_results/`. New config hashes: strategy_demo `9e181d279e85`, hints_demo `f37dc6d30eea` (new study rows for existing databases).
+
 ### Added
 
 - Scripted bots through the real API (`agents/scripted_bots.py`): attentive, inattentive, too fast and quitter bots on a new agent route with its own token (`AGENT_TOKEN`, header `X-Agent-Token`; the sessions are labelled `bot`, are scored and flagged by the same server code as people, and never receive answer keys), plus an undeclared bot on the participant route that the quality flags catch. `python -m cli bots` runs a batch on a private database and prints labels and flags; CI checks them. `python -m cli demo-dataset` builds the shared demo dataset (simulated people and bot runs) into a new SQLite file. Migration `0005` lets `simulated` sessions be stored.
