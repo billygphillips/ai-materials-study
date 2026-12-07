@@ -24,9 +24,15 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 
 ## Last session
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#112)
-- Done (branch `fix/flaky-explain-e2e`): the explain-mode e2e flake. Cause: the test asserted that an answered attention item was named under the earlier-step label, but that label shows only when another puzzle follows the attention item, and its place is random (already removed on main by #111, which was the one CI failure of this test). Now the test reads the explain route's records (`step: "attention"`) so placement does not matter; it waits for the panel heading rather than "Loading…"; `expect` timeout 15 s (a 5 s timeout also hit a studies test in CI); the test API runs from `web/e2e/seeded_app.py` with repeatable session seeds (`E2E_SEED_BASE` to try others); the studies test picks its row by name, not position. No app change.
+- Done (branch `fix/flaky-explain-e2e`): the explain-mode e2e flake. Cause: the test asserted that an answered attention item was named under the earlier-step label, but that label shows only when another puzzle follows the attention item, and its place is random (already removed on main by #111, which was the one CI failure of this test). Now the test reads the explain route's records (`step: "attention"`) so placement does not matter; it waits for the panel heading rather than "Loading…"; `expect` timeout 15 s (headroom on slow runners); the test API runs from `web/e2e/seeded_app.py` with repeatable session seeds (`E2E_SEED_BASE` to try others); the studies test picks its row by name, not position. No app change.
 - Not done: nothing from the issue.
 - Next: #58 follow-ups, #90.
+
+### Earlier session (#114)
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#114)
+- Done (branch `feat/dashboard-sections`): dashboard Setup, Data and Export (`api/routes_dashboard.py` routes `/setup`, `/data`, `/export`; `api/export.py` builds the zip with a data dictionary generated from model field descriptions; `info` descriptions on the `sessions` columns), pages `SetupPage`, `DataPage`, `ExportPage`, tour of 10 steps, `/studies/:id` redirects to `/setup`, tests (`tests/test_dashboard_sections.py`, unit, `web/e2e/dashboard.spec.js`), docs page `export.md`, decision in `docs/architecture.md`.
+- Not done: Power (split off into its own follow-up issue; the section is still one sentence); the docs-site data dictionary page is still a stub (the dictionary is in the bundle); no `cli export` command.
+- Next: Power section, then #53, #55, #72.
 
 ### Earlier session (#107)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#107)
