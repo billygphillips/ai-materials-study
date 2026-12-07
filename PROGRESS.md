@@ -16,7 +16,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ## Last session
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#86)
 - Done (branch `feat/web-shell`): React app shell in `web/`: routing (`/`, `/studies/:id/*`, `/s/:studyId`, 404), API client (`web/src/api.js`, token in memory and sessionStorage, `{detail}` messages, safe submit retry, 9 tests via `npm test`), style tokens and shared CSS, self-hosted Roboto and Roboto Mono with OFL licences in `web/public/fonts/`, app bar and participant header, `npm run screenshots`. New dependencies: `react-router` 8.5.3, `@playwright/test` 1.49.1 (dev).
-- Not done / follow-ups: the API has no route that says whether the copy is demo or live, or lists studies. The shell asks `GET /api/instance` (`{mode, version}`) and shows the neutral live page if that fails, so a demo copy shows the neutral page until the API issue adds it. `npm test` is not in CI (`ci.yml` is outside `web/`). Render's static site needs a rewrite of all paths to `/index.html` for `/s/...` links to work on reload.
+- Not done / follow-ups: the studies list route is still to come (#87). The shell asks `GET /api/about` (`{mode, version}`) and shows the neutral live page if that fails, so a demo copy shows the neutral page until `/api/about` (#87) exists. `npm test` now runs in CI.
 - Next: the API route for instance mode and the studies list, then the screens.
 
 

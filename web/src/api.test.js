@@ -131,3 +131,12 @@ test('storage that throws does not break the client', async () => {
   await client.startSession('demo', { participantId: 'p', experimentId: 'e' })
   assert.ok(client.hasToken('demo'))
 })
+
+test('about asks /api/about without a token', async () => {
+  const { fetchFn, calls } = scripted([jsonResponse(200, { mode: 'demo', version: '0.1.0' })])
+  const client = createApiClient({ baseUrl: base, fetchFn, storage: fakeStorage() })
+  const about = await client.about()
+  assert.equal(about.mode, 'demo')
+  assert.equal(calls[0].url, 'https://api.example.test/api/about')
+  assert.equal(calls[0].init.headers.Authorization, undefined)
+})

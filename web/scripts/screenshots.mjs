@@ -58,7 +58,7 @@ async function installMock(context, mode) {
         body: JSON.stringify(body),
       })
     if (route.request().method() === 'OPTIONS') return json(204, {})
-    if (url.pathname === '/api/instance') return json(200, { mode, version: '0.1.0' })
+    if (url.pathname === '/api/about') return json(200, { mode, version: '0.1.0' })
     if (url.pathname.endsWith('/sessions')) {
       return json(200, { token: 'fake-token', revision: 0, state: fakeState(mode) })
     }

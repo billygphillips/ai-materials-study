@@ -14,7 +14,7 @@ export function InstanceProvider({ children }) {
     // Stops a late answer from updating state after the component went away.
     const controller = new AbortController()
     api
-      .instance({ signal: controller.signal })
+      .about({ signal: controller.signal })
       .then((body) => {
         const mode = body?.mode === 'demo' || body?.mode === 'live' ? body.mode : null
         setInstance({

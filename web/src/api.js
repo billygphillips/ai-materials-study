@@ -163,8 +163,8 @@ export function createApiClient({
     // GET /health: used by the dev check on the root page.
     health: (options) => requestOnce('/health', options),
 
-    // GET /api/instance: { mode, version }. The server decides whether this copy is a demo.
-    instance: (options) => requestOnce('/api/instance', options),
+    // GET /api/about: { mode, version, ... }. The server decides whether this copy is a demo.
+    about: (options) => requestOnce('/api/about', options),
 
     // Starting twice would create two sessions, so a start is never retried automatically.
     async startSession(studyId, { participantId, experimentId, studyKey, chosenCondition }) {
