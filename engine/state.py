@@ -831,6 +831,16 @@ class PublicState(FrozenModel):
     )
     question_name: str | None = Field(default=None, description="Name of a final question.")
     scratch_pad: PublicScratchPad | None = None
+    log_events: tuple[Literal["paste", "copy", "blur", "visibility"], ...] | None = Field(
+        default=None,
+        description="On practice and item steps: the browser events the study records. The "
+        "client sends only these (the server drops the rest anyway).",
+    )
+    honeypot_field: bool | None = Field(
+        default=None,
+        description="On practice and item steps: whether the page carries the hidden honeypot "
+        "field (item submits send it as `honeypot`; practice submits never do).",
+    )
     progress: PublicProgress | None = None
     practice_feedback: PublicPracticeFeedback | None = None
     comprehension_attempts_left: int | None = None
@@ -906,6 +916,8 @@ def public_state(state: SessionState) -> PublicState:
             enabled=config.flow.scratch_pad.enabled,
             record=config.flow.scratch_pad.enabled and config.flow.scratch_pad.record,
         )
+        fields["log_events"] = config.checks.log_events
+        fields["honeypot_field"] = config.checks.honeypot_field
         fields["progress"] = _progress(state)
     if step.kind == "aid" and step.aid_id:
         fields["aid_text"] = state.aid(step.aid_id).text

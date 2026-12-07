@@ -219,7 +219,7 @@ def _note(est: dict) -> str:
     return ""
 
 
-def analyze(frame: pd.DataFrame, *, n_boot: int = 1000, seed: int = 0) -> pd.DataFrame:
+def analyze(frame: pd.DataFrame, *, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
     """The primary analysis, for every participant type, without and with exclusions.
 
     Returns one row per participant type and exclusion setting (`without` first, then

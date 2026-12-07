@@ -217,7 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
         "effect they were generated with.",
     )
     ana.add_argument("data", help="CSV written by `simulate` (or a real export in that format)")
-    ana.add_argument("--n-boot", type=int, default=1000, help="bootstrap resamples (default 1000)")
+    ana.add_argument("--n-boot", type=int, default=2000, help="bootstrap resamples (default 2000)")
     ana.add_argument("--seed", type=int, default=0, help="seed for the bootstrap (default 0)")
     ana.add_argument("--out", default=None, help="also write the results to this CSV")
     ana.add_argument(
@@ -237,7 +237,7 @@ def build_parser() -> argparse.ArgumentParser:
         "either side: the false-positive rate). Seeded and repeatable. The defaults are quick "
         "(40 runs; power is then uncertain by up to about 8 pp); for a number to plan with "
         "try --reps 500, which takes minutes. Fewer bootstrap resamples than the default "
-        "1000 inflate the false-positive rate.",
+        "1000 (the default for the power curve) inflate the false-positive rate.",
     )
     pw.add_argument("config", help="path to the study YAML file")
     pw.add_argument("--root", default=None, help="directory the config's paths are relative to")
