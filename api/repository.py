@@ -13,6 +13,7 @@ import hmac
 import secrets
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -26,6 +27,7 @@ from api.models import (
     StudySession,
 )
 from engine.aids import aid_library_hashes, combined_aid_sha256
+from engine.allowlist import allowlist_sha256, read_allowlist
 from engine.config import StudyConfig, config_hash
 from engine.state import Response, SessionState
 
@@ -71,6 +73,24 @@ def _sha256_file(path: Path) -> str:
 # Studies and the assignment counter ----------------------------------------------------
 
 
+ALLOWLIST_MARKER = "[withheld]"
+
+
+def stored_config(config: StudyConfig, allowlist_hash: str | None) -> dict[str, Any]:
+    """The config as saved in `studies.config`: the allowlist (ids, or the path of its file) is
+    replaced by a marker and the SHA-256 of the list is added, so the database never holds a
+    participant id. The config hash is computed from the real config."""
+    data = config.model_dump(mode="json")
+    participants = data["participants"]
+    if participants.get("allowlist") is not None:
+        participants["allowlist"] = [ALLOWLIST_MARKER]
+    if participants.get("allowlist_file") is not None:
+        participants["allowlist_file"] = ALLOWLIST_MARKER
+    if allowlist_hash is not None:
+        participants["allowlist_sha256"] = allowlist_hash
+    return data
+
+
 def create_study(db: Session, config: StudyConfig, *, root: str | Path, now: datetime) -> Study:
     """Return the study row for this validated config, creating it (and its counter) if new.
 
@@ -81,8 +101,12 @@ def create_study(db: Session, config: StudyConfig, *, root: str | Path, now: dat
     digest = config_hash(config)
     root = Path(root)
     materials = config.materials
+    stored = stored_config(config, allowlist_sha256(read_allowlist(config, root)))
     existing = _find_study(db, config.study_id, digest)
     if existing is not None:
+        # The allowlist file is not in the config hash either: keep the hash of the list now
+        # in force (a new object, so the change is saved).
+        existing.config = stored
         # The config hash does not cover the material files, so a changed file (for example
         # the migrated aid library) leaves the row's file hashes stale: refresh them.
         existing.problems_sha256 = _sha256_file(root / materials.problems)
@@ -94,7 +118,7 @@ def create_study(db: Session, config: StudyConfig, *, root: str | Path, now: dat
     study = Study(
         study_id=config.study_id,
         config_hash=digest,
-        config=config.model_dump(mode="json"),
+        config=stored,
         problems_sha256=_sha256_file(root / materials.problems),
         aid_library_sha256=combined_aid_sha256(aid_library_hashes(config, root)),
         worked_examples_sha256=(

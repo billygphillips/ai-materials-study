@@ -13,7 +13,6 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from api import repository as repo
 from api import routes_participant
@@ -43,9 +42,7 @@ class Api:
         self.settings = Settings(
             _env_file=None,
             database_url=url,
-            study_configs=CONFIGS,
-            study_root=str(ROOT),
-            **overrides,
+            **({"study_configs": CONFIGS, "study_root": str(ROOT)} | overrides),
         )
         self.app = create_app(self.settings)
         self.client = TestClient(self.app)
@@ -360,33 +357,6 @@ def test_start_rate_limit_per_ip_and_study(api: Api) -> None:
     assert api.start("hints_demo", participant_id="a").status_code == 201  # own window
     # Reading and advancing are not rate limited by this rule.
     assert api.client.get("/api/session", headers=auth("x")).status_code == 401
-
-
-def forwarded_client(api: Api, trusted: str) -> TestClient:
-    return TestClient(ProxyHeadersMiddleware(api.app, trusted_hosts=trusted))
-
-
-def start_from(client: TestClient, forwarded: str, participant: str) -> int:
-    return client.post(
-        "/api/studies/strategy_demo/sessions",
-        json={"participant_id": participant, "experiment_id": "e"},
-        headers={"X-Forwarded-For": forwarded},
-    ).status_code
-
-
-def test_rate_limit_is_per_forwarded_address_when_proxy_is_trusted(api: Api) -> None:
-    set_caps(api, "strategy_demo", starts_per_ip_per_hour=1)
-    client = forwarded_client(api, "*")
-    assert start_from(client, "203.0.113.1", "a") == 201
-    assert start_from(client, "203.0.113.1", "b") == 429
-    assert start_from(client, "203.0.113.2", "c") == 201  # another visitor, own window
-
-
-def test_forwarded_header_is_ignored_when_proxy_is_not_trusted(api: Api) -> None:
-    set_caps(api, "strategy_demo", starts_per_ip_per_hour=1)
-    client = forwarded_client(api, "10.9.9.9")  # the test client is not this address
-    assert start_from(client, "203.0.113.1", "a") == 201
-    assert start_from(client, "203.0.113.2", "b") == 429  # spoofing did not help
 
 
 def test_sliding_window_limiter() -> None:

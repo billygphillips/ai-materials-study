@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from engine.aids import Aid, aid_libraries, load_aids
+from engine.allowlist import AllowlistError, read_allowlist
 from engine.config import ConfigError, StudyConfig, config_hash, load_config
 from engine.design import DesignError, build_cells
 from engine.examples import WorkedExample, load_worked_examples
@@ -46,7 +47,18 @@ def validate_study(config_path: str | Path, root: str | Path | None = None) -> V
         config, warnings = load_config(config_path)
     except ConfigError as exc:
         return ValidationReport(None, None, tuple(str(exc).splitlines()), ())
-    return validate_loaded_study(config, tuple(warnings), root_dir, str(config_path))
+    report = validate_loaded_study(config, tuple(warnings), root_dir, str(config_path))
+    # The allowlist file is read here (startup and `cli validate`), not at every session start.
+    try:
+        read_allowlist(config, root_dir)
+    except AllowlistError as exc:
+        report = ValidationReport(
+            report.study_id,
+            report.config_hash,
+            (*report.errors, f"{config_path}: {exc}"),
+            report.warnings,
+        )
+    return report
 
 
 def validate_loaded_study(

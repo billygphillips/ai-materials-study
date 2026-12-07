@@ -36,11 +36,13 @@ services:
       # the API from starting.
       - key: STUDY_CONFIGS
         value: config/strategy_demo.yaml,config/hints_demo.yaml
-      # Trust X-Forwarded-For from any peer. Safe only because the API is reachable solely
-      # through Render's proxy; it makes the per-IP start limit see the visitor, not the
-      # proxy. See docs/deploy.md for the post-deploy spoofing check.
-      - key: FORWARDED_ALLOW_IPS
-        value: "*"
+      # The client address (a rate-limit key only; never stored) comes from the header that
+      # Cloudflare, in front of Render's load balancer, sets itself. Never the left-most
+      # X-Forwarded-For entry, which a client can forge. See docs/deploy.md, "Client IP".
+      - key: CLIENT_IP_MODE
+        value: header
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       # The API reads RENDER_GIT_COMMIT (set by Render) when GIT_COMMIT is absent.
 
   - type: web

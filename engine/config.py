@@ -538,7 +538,16 @@ class Participants(FrozenModel):
         description="URL parameter with the experiment ID.",
     )
     allowlist: tuple[str, ...] | None = Field(
-        default=None, description="Recruited participant IDs allowed in; null means open."
+        default=None,
+        description="Recruited participant IDs allowed in (written in the config); only these "
+        "may start a session. null means open. Never exported or sent to the browser.",
+    )
+    allowlist_file: str | None = Field(
+        default=None,
+        description="Path (relative to the repo root) of a text file with one allowed "
+        "participant ID per line (blank lines and lines starting with # are ignored); an "
+        "alternative to `allowlist` for a long list, kept out of the config hash. Set at most "
+        "one of the two.",
     )
     completion: Completion = Field(
         default_factory=Completion, description="What participants see when they finish."
@@ -546,6 +555,8 @@ class Participants(FrozenModel):
 
     @model_validator(mode="after")
     def _params_differ(self) -> Participants:
+        if self.allowlist is not None and self.allowlist_file is not None:
+            raise ValueError("set allowlist or allowlist_file, not both")
         # `study_key` is the third, fixed link parameter.
         names = (self.id_param, self.experiment_param, "study_key")
         if len(set(names)) != len(names):
@@ -781,6 +792,9 @@ def config_hash(config: StudyConfig) -> str:
     # The same for the optional aid arms: a study without arms hashes as before.
     if config.arms is None:
         del data["arms"]
+    # And for the optional allowlist file path.
+    if config.participants.allowlist_file is None:
+        del data["participants"]["allowlist_file"]
     normalised = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 
