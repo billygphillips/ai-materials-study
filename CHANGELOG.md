@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The demo studies' sample sizes come from the power analysis: `strategy_demo` plans 160 participants (cap 189 sessions, was 120 and 300), `hints_demo` plans 130 (cap 153, was 200 and 200), for +10 pp at 80% power with 15% assumed exclusions and drop-outs. The power curves are in `analysis/power_results/`. The configs' hashes change (new study rows for existing databases).
+
 ### Added
 
 - `cli power`: a simulation-based power curve for the configured design and the smallest sample size with 80% power; `cli analyze --secondary` adds a secondary model: a logit of each response being correct on the aid, with task type as a covariate and errors clustered by participant. `statsmodels` (and `scipy`) added.

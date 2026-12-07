@@ -68,7 +68,9 @@ checks:
   honeypot_field: true
   log_events: [paste, copy, blur, visibility]
 
-caps: {max_sessions: 300, starts_per_ip_per_hour: 20}
+# max_sessions = ceil(planned_n / (1 - 0.15)) = 189: headroom for the 15% of participants assumed excluded or dropping out
+# (5% inattentive, 3% too fast, 5% quitting, 2% undeclared bots, as simulated in the power run below).
+caps: {max_sessions: 189, starts_per_ip_per_hour: 20}
 
 participants:
   completion: {mode: code, code_prefix: DEMO}
@@ -82,4 +84,8 @@ exclusions:
 analysis:
   primary: within_person_accuracy_difference_bootstrap_ci
   secondary: [logit_clustered_by_participant_with_task_effects, response_time_by_condition]
-  planned_n: 120  # justified by the power curve
+  # planned_n: smallest n on the grid with at least 80% power (81.2% at n=160); assumed effect +10 pp (smallest effect of
+  # interest for a demo: large enough to detect with a few hundred people, small enough to be plausible), unaided accuracy 0.6,
+  # 500 runs per n, 1000 bootstrap resamples, the exclusion rules above applied. Curve: analysis/power_results/strategy_demo_power.csv
+  # Reproduce: uv run python -m cli power config/strategy_demo.yaml --effect-pp 10 --baseline 0.6 --reps 500 --n-boot 1000 --seed 1 --inattentive 0.05 --too-fast 0.03 --quitting 0.05 --undeclared-bot 0.02 --ns 60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260 --out analysis/power_results/strategy_demo_power.csv
+  planned_n: 160
