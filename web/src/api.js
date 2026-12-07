@@ -187,6 +187,9 @@ export function createApiClient({
     // a live copy answers 401 without the researcher token.
     studies: (options) => requestWithRetry('/api/studies', { ...options, researcherToken }),
 
+    // GET /api/studies/:id/entry: the names of the link's parameters, from the study's config.
+    entry: (studyId, options) =>
+      requestWithRetry(`/api/studies/${encodeURIComponent(studyId)}/entry`, options),
     // The study dashboard (researcher token on live copies). The design is a plain read; a
     // simulation is real work on the server, so it is sent once and never retried by itself.
     studyDesign: (studyId, options) =>

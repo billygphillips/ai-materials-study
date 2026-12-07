@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from sqlalchemy.orm import Session
 
 from api import repository as repo
+from api.completion import CompletionInfo, completion_info
 from api.models import Study, StudySession
 from api.studies import LoadedStudy
 from engine.assign import AssignmentError, assign
@@ -46,6 +47,7 @@ bearer = HTTPBearer(auto_error=False, description="The session token returned by
 AGENT_TYPES = ("bot", "llm_agent")
 AGENT_SESSION_ON_PARTICIPANT_ROUTE = "this session belongs to an agent: use the agent route"
 
+STUDY_KEY_PARAM = "study_key"  # the fixed third link parameter
 MAX_ID_CHARS = 200  # the width of the database columns
 MAX_TOKEN_CHARS = 200  # real tokens are 43 characters; longer is junk, refused early
 
@@ -103,12 +105,25 @@ class AdvanceRequest(BaseModel):
 class SessionResponse(BaseModel):
     revision: int = Field(description="Send this back with the next advance request.")
     state: PublicState = Field(description="What the client shows now. No answer keys.")
+    completion: CompletionInfo | None = Field(
+        default=None,
+        description="Only once the session is complete: the completion code, and the redirect "
+        "URL when the study redirects. Never for a screened-out session.",
+    )
 
 
 class StartResponse(SessionResponse):
     token: str = Field(
         description="The session token. Shown only once: keep it to resume the session."
     )
+
+
+class EntryInfo(BaseModel):
+    """What a study link must carry, so the page can read it from the address bar."""
+
+    participant_param: str = Field(description="URL parameter with the participant id.")
+    experiment_param: str = Field(description="URL parameter with the experiment id.")
+    study_key_param: str = Field(description="URL parameter with the optional study key.")
 
 
 class ExplainRecord(BaseModel):
@@ -234,6 +249,23 @@ def start_session(
     return create_participant_session(request, response, db, loaded, body, participant_type)
 
 
+@router.get(
+    "/studies/{study_id}/entry",
+    response_model=EntryInfo,
+    responses={404: {"model": ErrorBody, "description": "Unknown study."}},
+    summary="Names of the study link's parameters",
+    description="Public. Tells the page which URL parameters carry the participant id, the "
+    "experiment id and the study key (from the study's `participants` config).",
+)
+def get_entry(study_id: str, request: Request) -> EntryInfo:
+    participants = loaded_study(request, study_id).config.participants
+    return EntryInfo(
+        participant_param=participants.id_param,
+        experiment_param=participants.experiment_param,
+        study_key_param=STUDY_KEY_PARAM,
+    )
+
+
 def loaded_study(request: Request, study_id: str) -> LoadedStudy:
     """The loaded study, or a 404. Shared with the agent routes."""
     loaded: LoadedStudy | None = request.app.state.studies.get(study_id)
@@ -303,7 +335,7 @@ def create_participant_session(
         raise HTTPException(status_code=409, detail=f"cannot start this study: {exc}") from exc
     commit = app.state.settings.git_commit
     try:
-        _row, token = repo.create_session(
+        row, token = repo.create_session(
             db,
             study,
             state,
@@ -319,7 +351,14 @@ def create_participant_session(
         ) from exc
     db.commit()
     response.headers["Cache-Control"] = "no-store"
-    return StartResponse(token=token, revision=state.revision, state=public_state(state))
+    return StartResponse(
+        token=token,
+        revision=state.revision,
+        state=public_state(state),
+        completion=completion_info(
+            row, config.participants.completion, state.status, _secret(request)
+        ),
+    )
 
 
 def load_state(row: StudySession) -> SessionState:
@@ -340,10 +379,26 @@ def load_state(row: StudySession) -> SessionState:
     summary="Resume a session",
     description="Returns the current public state for the bearer token (use after a reload).",
 )
-def get_session(row: SessionRow, response: Response) -> SessionResponse:
+def get_session(request: Request, row: SessionRow, response: Response) -> SessionResponse:
     response.headers["Cache-Control"] = "no-store"
     state = load_state(row)
-    return SessionResponse(revision=state.revision, state=public_state(state))
+    return _session_response(request, row, state)
+
+
+def _secret(request: Request) -> str:
+    """The completion secret ("" when unset, which only a demo copy may do)."""
+    secret = request.app.state.settings.completion_secret
+    return secret.get_secret_value() if secret else ""
+
+
+def _session_response(request: Request, row: StudySession, state: SessionState) -> SessionResponse:
+    return SessionResponse(
+        revision=state.revision,
+        state=public_state(state),
+        completion=completion_info(
+            row, state.config.participants.completion, state.status, _secret(request)
+        ),
+    )
 
 
 @router.get(
@@ -418,7 +473,7 @@ def advance_row(
                     status_code=409, detail="the session changed; reload and try again"
                 ) from None
             new = fresh  # the other request applied this very submit: this is a retry
-    return SessionResponse(revision=new.revision, state=public_state(new))
+    return _session_response(request, row, new)
 
 
 def _reload(db: Session, session_id: str) -> StudySession:

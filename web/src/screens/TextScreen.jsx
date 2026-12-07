@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Actions from '../components/Actions.jsx'
+import CompletionPanel from '../components/CompletionPanel.jsx'
 import { PlainText, PromptText } from '../plainText.js'
 import { buildTextPayload, consentPayload, emptyPayload, TEXT_MAX } from '../session/payloads.js'
 import { S } from '../strings.js'
@@ -23,7 +24,7 @@ function optionLabel(option) {
 // the two free-text questions (recall, final) and the two ending screens. The button
 // submits an empty payload (or the consent flag, or the typed text); the server decides
 // what comes next.
-export default function TextScreen({ state, submit }) {
+export default function TextScreen({ state, submit, completion }) {
   const kind = state.kind
   const [text, setText] = useState('')
   const asksText = kind === 'recall' || kind === 'final'
@@ -84,6 +85,7 @@ export default function TextScreen({ state, submit }) {
         </section>
       )}
       {state.text && <PlainText text={state.text} />}
+      {kind === 'complete' && <CompletionPanel completion={completion} />}
       {asksText && (
         <div className="scratch">
           <label htmlFor="free-text" className="visually-hidden">

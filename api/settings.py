@@ -50,10 +50,15 @@ class Settings(BaseSettings):
     # Simulation runs per hour from one address on the dashboard's simulation route (the work
     # is real CPU time on a small server, so it is limited; see api/routes_dashboard.py).
     simulations_per_hour: int = Field(default=60, ge=1)
+    # Mixed into the key of every completion code (api/completion.py), so codes cannot be
+    # worked out from a copy of the database alone. Required when any study is `mode: live`
+    # (the app refuses to start without it); a demo copy may leave it unset (a warning is
+    # logged). Changing it changes every code, so set it once before the study starts.
+    completion_secret: SecretStr | None = None
     # Where the code of this copy lives, shown in "About this copy".
     source_url: str = "https://github.com/billygphillips/ai-materials-study"
 
-    @field_validator("researcher_token", "agent_token", mode="before")
+    @field_validator("researcher_token", "agent_token", "completion_secret", mode="before")
     @classmethod
     def _clean_token(cls, value: object, info: ValidationInfo) -> object:
         """Blank or whitespace-only means unset; a set token must be at least 16 characters."""

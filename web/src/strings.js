@@ -21,6 +21,25 @@ export const S = {
   beginHelp: 'Enter the participant id from your study link, then press Begin.',
   participantId: 'Participant id',
   begin: 'Begin',
+  linkBeginHelp: (id) => `Your participant id is ${id}. Press Begin when you are ready.`,
+  missingIdHeading: 'Your link is missing something',
+  missingIdBody:
+    'This study link does not include your participant id, so the study cannot start. ' +
+    'Go back to the page or message where you found the study and open the link again. ' +
+    'If it still does not work, contact the person who invited you.',
+
+  completionLabel: 'Your completion code',
+  completionHelp: 'Keep this code. Enter it where you were asked for it.',
+  copyCode: 'Copy code',
+  codeCopied: 'Code copied.',
+  copyFailed: 'The code could not be copied. Select it and copy it by hand.',
+  redirectNotice: (host, seconds) =>
+    `In ${seconds} seconds you will be sent on to ${host}. Your completion code is added to the address.`,
+  redirectFramedNotice: (host) =>
+    `Press the link to continue to ${host}. Your completion code is added to the address.`,
+  redirectLink: (host) => `Continue to ${host}`,
+  redirectBlocked:
+    'You could not be sent on automatically. Use the completion code above where you were asked for it.',
   starting: 'Starting…',
 
   consentHeading: 'Before you take part',
