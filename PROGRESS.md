@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#86)
+- Done (branch `feat/web-shell`): React app shell in `web/`: routing (`/`, `/studies/:id/*`, `/s/:studyId`, 404), API client (`web/src/api.js`, token in memory and sessionStorage, `{detail}` messages, safe submit retry, 13 tests via `npm test`), style tokens and shared CSS, self-hosted Roboto and Roboto Mono with OFL licences in `web/public/fonts/`, app bar and participant header, `npm run screenshots`. New dependencies: `react-router` 8.5.3, `@playwright/test` 1.49.1 (dev).
+- Not done / follow-ups: the studies list and `GET /api/about` now exist (#87); the studies table is a later screen. The shell asks `GET /api/about` (`{mode, version}`) and shows the neutral live page if that fails, so a demo copy shows the neutral page. `npm test` now runs in CI.
+- Next: #58 (studies list page), then the other screens.
+
+### Earlier session (#87, studies API)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#87)
 - Done (branch `feat/studies-api`): `api/routes_studies.py` with `GET /api/studies` and `GET /api/about`; `RESEARCHER_TOKEN` and `SOURCE_URL` settings; tests in `tests/test_api_studies.py`; `.env.example`, `docs/deploy.md`, decision in `docs/architecture.md`; CHANGELOG; learning note C10.
 - Review fix: blank or whitespace-only token = unset, minimum 16 characters, `render.yaml` declares the secret (`sync: false`: fill it in the Render dashboard before the first live study), 401 has `WWW-Authenticate`. Strings listed on #69.
@@ -24,6 +30,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - Done (branch `feat/study-step-text`): `flow.step_text` (consent, comprehension, recall, feedback, final by name, complete, screened_out) in `engine/config.py`; `engine/step_text.py` returns an override unchanged; the launch guard in `engine/validate.py` refuses live with the default consent (if `flow.consent`) or debrief and the demo note in a live override; warnings for a live consent override that omits a recorded scratch pad and for a consent override with no consent step; `TODO(#83)` removed from `api/studies.py` (the guard already runs at startup); config hash omits an unset `step_text`, so demo hashes are unchanged; schema regenerated; tests; decision in `docs/architecture.md`; CHANGELOG; learning note C8.
 - Not done: nothing from the issue. Live studies using the demo configs must now add `flow.step_text` (tests do this in tmp copies).
 - Next: #53.
+
 
 ### Earlier session (C7, API modes)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#25)
