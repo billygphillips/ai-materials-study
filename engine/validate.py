@@ -109,6 +109,21 @@ def _load_or_report(loader, path: Path, errors: list[str]):
         return None
 
 
+# Keyword case-insensitive, letter uppercase only ("option a" is ordinary English). Optional
+# brackets or quotes around the letter: option C, Option (C), option 'C', answer B, choice [D].
+_BY_LETTER = re.compile(
+    r"(?i:option|answer|choice)\s+(?:number\s+)?[(\[\'\"\u2018\u201c]?(?:[A-Z]|\d+)\b"
+)
+_BY_POSITION = re.compile(
+    r"\b(?:first|second|third|fourth|fifth|last|top|bottom|final)\s+(?i:option|answer|choice)\b",
+    re.IGNORECASE,
+)
+
+
+def _names_option_by_position(prompt: str) -> bool:
+    return bool(_BY_LETTER.search(prompt) or _BY_POSITION.search(prompt))
+
+
 def _check_items(config: StudyConfig, items: tuple[Item, ...], name: str) -> list[str]:
     errors: list[str] = []
     scored = Counter(
@@ -129,11 +144,12 @@ def _check_items(config: StudyConfig, items: tuple[Item, ...], name: str) -> lis
         )
     for item in items:
         # The attention item may be shown with fewer options (relabelled A, B, ...), so its
-        # prompt must name the option by its text, not by a letter.
-        if item.is_attention and re.search(r"\b(option|answer|choice)\s+[A-Z]\b", item.prompt):
+        # prompt must name the option by its text, not by a letter, number or position.
+        if item.is_attention and _names_option_by_position(item.prompt):
             errors.append(
-                f"{name}: attention item '{item.item_id}' names an option by its letter; "
-                "name it by its text (options are relabelled to match the block's items)"
+                f"{name}: attention item '{item.item_id}' names an option by its letter or "
+                "position (for example 'option C' or 'the third option'); name it by its "
+                "text instead, because options are relabelled to match the block's items"
             )
     practice = sum(
         item.is_practice and item.task_type in config.design.task_types for item in items

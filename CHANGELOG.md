@@ -49,10 +49,13 @@ All notable changes to this project are documented here. The format follows
   options are dropped at random, the right one is always kept, options are relabelled A, B,
   ...), and it is still counted in "Puzzle N of M", never scored, and flagged as before. The
   demo attention prompt names the option by its text ("choose the option that says Blue"), and
-  `cli validate` refuses an attention prompt that names an option by letter. Under
-  `aid_selection: per_item` the attention item needs its own aid: the hints demo library gained
-  `hint-attn-01`, so its aid library and problems file SHA-256 values changed (config hashes
-  did not).
+  `cli validate` refuses an attention prompt that names an option by letter or position
+  ("option C", "Option (C)", "the third option"). Under
+  `aid_selection: per_item` the attention item needs its own aid: the hints demo library
+  gained `hint-attn-01`. Both demos' problems files changed (`materials/puzzles.yaml` and
+  `materials/hints_puzzles.yaml`) and only the hints aid library changed
+  (`aids/demo_hints_v1.jsonl`), so those SHA-256 values changed; the strategy aid library and
+  both config hashes did not.
 - The aid library folder is `aids/` (it was `strategies/`), and `materials.aid_library` is
   required in every study config.
 - The attention item's response no longer carries a task type (it is `null`: the item belongs

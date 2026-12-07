@@ -268,3 +268,61 @@ def test_aids_with_item_id_do_not_count_under_random_within_task(tmp_path: Path)
     )
     errors = validate_study(path, root=tmp_path).errors
     assert any("no aids for task_type" in e and "item_id" in e for e in errors)
+
+
+def attention_variant(tmp_path: Path, demo: str, prompt: str) -> Path:
+    """A copy of a demo whose attention prompt is `prompt`."""
+    path = make_root(tmp_path, demo)
+    problems = next(tmp_path.glob("materials/*puzzles.yaml"))
+    text = problems.read_text()
+    old = "To show you are reading carefully, choose the option that says Blue."
+    assert old in text
+    problems.write_text(text.replace(old, prompt))
+    return path
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "Choose option C.",
+        "Choose Option C.",
+        "choose option (C) please",
+        "choose option 'C'",
+        'pick the option "C"',
+        "The right answer B is needed",
+        "Select choice [D].",
+        "Choose the third option.",
+        "Choose the last option.",
+        "Choose option number 3.",
+    ],
+)
+@pytest.mark.parametrize("demo", DEMOS)
+def test_attention_prompt_naming_an_option_by_letter_or_position_is_refused(
+    tmp_path: Path, demo: str, prompt: str
+) -> None:
+    path = attention_variant(tmp_path, demo, prompt)
+    errors = validate_study(path, root=tmp_path).errors
+    assert any(
+        "attention item 'attn-01' names an option by its letter or position" in e for e in errors
+    )
+
+
+@pytest.mark.parametrize("demo", DEMOS)
+def test_attention_prompt_naming_the_option_by_text_passes(tmp_path: Path, demo: str) -> None:
+    path = attention_variant(tmp_path, demo, "Choose the option that says Blue, please.")
+    assert validate_study(path, root=tmp_path).errors == ()
+    ordinary = "Read this. A person may choose an option and an answer."
+    path = attention_variant(tmp_path / "again", demo, ordinary + " Choose the one that says Blue.")
+    assert validate_study(path, root=tmp_path / "again").errors == ()
+
+
+def test_per_item_needs_an_aid_for_the_attention_item(tmp_path: Path) -> None:
+    path = make_root(tmp_path, DEMOS[1])
+    aids = tmp_path / "aids/demo_hints_v1.jsonl"
+    lines = [x for x in aids.read_text().splitlines() if '"attn-01"' not in x]
+    aids.write_text("\n".join(lines) + "\n")
+    errors = validate_study(path, root=tmp_path).errors
+    assert any("the attention item 'attn-01' needs an aid with that item_id" in e for e in errors)
+    off = path.read_text().replace("attention_item: true", "attention_item: false")
+    path.write_text(off)
+    assert validate_study(path, root=tmp_path).errors == ()
