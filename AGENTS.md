@@ -34,6 +34,7 @@ The Reviewer should be a fresh session (or subagent) that did not write the code
 uv sync                         # install Python deps
 docker compose up               # api, web, db locally
 uv run pytest                   # tests
+(cd web && npm run e2e)         # browser test of a full session in both demo studies (needs: npx playwright install chromium)
 uv run ruff check . && uv run ruff format --check .
 uv run python -m cli validate config/strategy_demo.yaml   # config + materials + aids + launch guard
 uv run python -m cli schema > docs/config.schema.json      # regenerate after changing engine/config.py

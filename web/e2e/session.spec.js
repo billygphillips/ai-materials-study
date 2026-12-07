@@ -1,0 +1,334 @@
+// A whole session in a real browser, against the real API, in both demo studies; plus the
+// behaviours that are hard to see from unit tests: resume, safe retry, events, plain text.
+import { execFileSync } from 'node:child_process'
+import { expect, test } from '@playwright/test'
+
+// The comprehension answers are the study's own answer keys. The page never has them; this
+// test reads them straight from the demo config files, the way a researcher could.
+const KEYS = JSON.parse(
+  execFileSync(
+    'uv',
+    [
+      'run',
+      'python',
+      '-c',
+      `
+import json
+from engine.config import load_config
+out = {}
+for name in ("strategy_demo", "hints_demo"):
+    config, _ = load_config(f"config/{name}.yaml")
+    out[name] = {q.id: q.answer for q in config.flow.comprehension_check.questions}
+print(json.dumps(out))
+`,
+    ],
+    { cwd: '..', encoding: 'utf8' },
+  ),
+)
+
+const uniqueId = (prefix) => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
+
+async function begin(page, study, participant = uniqueId(study)) {
+  await page.goto(`/s/${study}?participant=${participant}`)
+  await page.getByRole('button', { name: 'Begin' }).click()
+  await expect(page.locator('main[data-step="consent"]')).toBeVisible()
+}
+
+const stepOf = (page) => page.locator('main').getAttribute('data-step')
+
+// Where the session is: the step kind plus the revision, so a repeat of the same kind counts.
+const position = (page) =>
+  page.locator('main').evaluate((m) => `${m.dataset.step}:${m.dataset.revision}`)
+
+async function waitForChange(page, before) {
+  await expect.poll(() => position(page), { timeout: 15_000 }).not.toBe(before)
+}
+
+async function noSideScroll(page) {
+  const over = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(over).toBe(0)
+}
+
+// Answers the screen that is showing (the first option, the right comprehension answers,
+// a short text), without waiting for the next one.
+async function answerStep(page, study) {
+  const step = await stepOf(page)
+  if (step === 'practice' || step === 'item') {
+    await page.getByRole('radio').first().check()
+    await page.locator('#scratch').fill('some working')
+    await page.getByRole('button', { name: 'Submit answer' }).click()
+  } else if (step === 'comprehension') {
+    for (const [id, answer] of Object.entries(KEYS[study])) {
+      await page.locator(`input[name="q-${id}"][value="${answer}"]`).check()
+    }
+    await page.getByRole('button', { name: 'Continue' }).click()
+  } else if (step === 'recall' || step === 'final') {
+    await page.locator('#free-text').fill('I read each puzzle carefully.')
+    await page.getByRole('button', { name: 'Continue' }).click()
+  } else {
+    // consent, instructions, aid, example, feedback, and the local practice feedback screen
+    await page.getByRole('button', { name: 'Continue' }).click()
+  }
+}
+
+// Answers screens until `until(step)` is true. Returns how many screens of each kind it saw.
+async function walk(page, study, until = () => false) {
+  const seen = {}
+  const count = (key) => {
+    seen[key] = (seen[key] ?? 0) + 1
+  }
+  for (let guard = 0; guard < 150; guard += 1) {
+    const step = await stepOf(page)
+    if (until(step)) return seen
+    count(step)
+    await noSideScroll(page)
+    if (step === 'practice' || step === 'item') {
+      count(`${step}-${(await page.locator('.aidbox').count()) > 0 ? 'aided' : 'plain'}`)
+    }
+    if (step === 'complete' || step === 'screened_out') return seen
+    const before = await position(page)
+    await answerStep(page, study)
+    await waitForChange(page, before)
+  }
+  throw new Error('the session did not finish')
+}
+
+// Everything sent to the advance route, to check against what the API accepts.
+function recordAdvances(page) {
+  const sent = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/session/advance') && request.method() === 'POST') {
+      sent.push(request.postDataJSON())
+    }
+  })
+  return sent
+}
+
+test('strategy_demo: a whole session on a desktop screen', async ({ page }) => {
+  const sent = recordAdvances(page)
+  await begin(page, 'strategy_demo')
+  const seen = await walk(page, 'strategy_demo')
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible()
+  // Every kind of screen in this study was shown.
+  for (const kind of [
+    'consent',
+    'instructions',
+    'practice',
+    'practice_feedback',
+    'comprehension',
+    'aid',
+    'example',
+    'item',
+    'recall',
+    'feedback',
+    'final',
+    'complete',
+  ]) {
+    expect(seen[kind], `a ${kind} screen`).toBeGreaterThan(0)
+  }
+  // Within a person, some puzzles come with the strategy and some without.
+  expect(seen['item-aided']).toBeGreaterThan(0)
+  expect(seen['item-plain']).toBeGreaterThan(0)
+  expect(seen['practice-aided'] ?? 0).toBe(0) // practice never shows an aid
+  // Nothing but the fields the API knows; the honeypot on scored items only.
+  for (const body of sent) {
+    expect(Object.keys(body).sort()).toEqual(['payload', 'revision'])
+    for (const key of Object.keys(body.payload)) {
+      expect(['option', 'scratch', 'events', 'honeypot', 'answers', 'text', 'consent']).toContain(
+        key,
+      )
+    }
+  }
+  const answers = sent.filter((b) => 'option' in b.payload)
+  expect(answers.filter((b) => b.payload.honeypot === '').length).toBeGreaterThan(0)
+  expect(answers.filter((b) => !('honeypot' in b.payload)).length).toBeGreaterThan(0) // practice
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('hints_demo: a whole session at 390px with no sideways scroll', async ({ page }) => {
+    await begin(page, 'hints_demo')
+    const seen = await walk(page, 'hints_demo')
+    expect(seen.item).toBeGreaterThan(0)
+    // A hint is shown with every puzzle or with none, whichever group this person is in.
+    expect([0, seen.item]).toContain(seen['item-aided'] ?? 0)
+  })
+
+  test('the strategy box starts closed on a phone and opens on tap', async ({ page }) => {
+    await begin(page, 'strategy_demo')
+    // Walk to an item that comes with a strategy box.
+    for (let guard = 0; guard < 80; guard += 1) {
+      if ((await stepOf(page)) === 'item' && (await page.locator('.aidbox').count())) break
+      const before = await position(page)
+      await answerStep(page, 'strategy_demo')
+      await waitForChange(page, before)
+    }
+    const box = page.locator('details.aidbox')
+    await expect(box).not.toHaveAttribute('open', '')
+    await box.locator('summary').click()
+    await expect(box).toHaveAttribute('open', '')
+    await noSideScroll(page)
+  })
+})
+
+test('a reload in the middle of a session resumes at the same step', async ({ page }) => {
+  await begin(page, 'strategy_demo')
+  await walk(page, 'strategy_demo', (step) => step === 'practice')
+  await expect(page.getByRole('heading', { name: 'Practice puzzle 1 of 3' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Practice puzzle 1 of 3' })).toBeVisible()
+  await expect(page.getByRole('radio').first()).toBeVisible()
+})
+
+test('failing the comprehension check twice ends the session politely', async ({ page }) => {
+  await begin(page, 'strategy_demo')
+  await walk(page, 'strategy_demo', (step) => step === 'comprehension')
+  const chooseWrongAnswers = async () => {
+    for (const [id, answer] of Object.entries(KEYS.strategy_demo)) {
+      await page.locator(`input[name="q-${id}"]:not([value="${answer}"])`).first().check()
+    }
+  }
+  await expect(page.getByText('You have 2 attempts left.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  await chooseWrongAnswers()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByText('You have 1 attempt left.')).toBeVisible()
+  await expect(page.getByText(/Not every answer was correct/)).toBeVisible()
+  // Which questions were wrong is not shown (this study turns that off).
+  await expect(page.getByText('Check this question again.')).toHaveCount(0)
+  await chooseWrongAnswers()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { name: 'Thank you for your time' })).toBeVisible()
+  await expect(page.locator('main button')).toHaveCount(0)
+})
+
+test('a send that fails is retried with the same answer and counted once', async ({ page }) => {
+  await begin(page, 'strategy_demo')
+  await walk(page, 'strategy_demo', (step) => step === 'practice')
+  const bodies = []
+  let failuresLeft = 3 // the app tries three times by itself before it gives up
+  await page.route('**/api/session/advance', async (route) => {
+    bodies.push(route.request().postData())
+    if (failuresLeft > 0) {
+      failuresLeft -= 1
+      await route.abort('connectionfailed')
+    } else {
+      await route.continue()
+    }
+  })
+  const submit = page.getByRole('button', { name: 'Submit answer' })
+  await expect(submit).toBeDisabled()
+  await expect(page.getByText('Select one answer to continue.')).toBeVisible()
+  await page.getByRole('radio').nth(1).check()
+  await page.locator('#scratch').fill('first thoughts')
+  await submit.click()
+  await expect(page.getByRole('button', { name: 'Sending…' })).toBeDisabled()
+  await expect(page.getByRole('alert')).toContainText('could not be sent', { timeout: 15_000 })
+  await expect(submit).toBeEnabled()
+  // Something happens in the page between the attempts; the retry must not change.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await submit.click()
+  await expect(page.locator('main[data-step="practice_feedback"]')).toBeVisible()
+  expect(bodies).toHaveLength(4)
+  expect(new Set(bodies).size).toBe(1)
+})
+
+test('events and the honeypot are sent as the study asks', async ({ page }) => {
+  const sent = recordAdvances(page)
+  await begin(page, 'strategy_demo')
+  await walk(page, 'strategy_demo', (step) => step === 'item')
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('paste'))
+    document.dispatchEvent(new Event('copy'))
+    window.dispatchEvent(new Event('blur'))
+  })
+  await page.getByRole('radio').first().check()
+  await page.getByRole('button', { name: 'Submit answer' }).click()
+  await expect.poll(() => sent.length).toBeGreaterThan(0)
+  const last = sent[sent.length - 1].payload
+  expect(last.events.map((e) => e.kind)).toEqual(['paste', 'copy', 'blur'])
+  for (const event of last.events) expect(event.at).toMatch(/Z$/)
+  expect(last.honeypot).toBe('')
+})
+
+// Fake API answers, for what a real study would need a special config to show.
+async function fakeApi(page, { state, onAdvance }) {
+  const json = (route, status, body) =>
+    route.fulfill({
+      status,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      body: JSON.stringify(body),
+    })
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (route.request().method() === 'OPTIONS') return json(route, 204, {})
+    if (url.pathname === '/api/about') return json(route, 200, { mode: 'live', version: 'x' })
+    if (url.pathname === '/api/session')
+      return json(route, 200, { revision: state.revision, state })
+    if (url.pathname === '/api/session/advance') return onAdvance(route, json)
+    return json(route, 404, { detail: 'not found' })
+  })
+  await page.addInitScript(() => sessionStorage.setItem('studyrig.token.fake', 'tok'))
+}
+
+const baseState = {
+  kind: 'instructions',
+  revision: 3,
+  status: 'in_progress',
+  mode: 'live',
+  is_demo: false,
+  explain_mode: false,
+  title: 'Neutral title',
+}
+
+test('study text with markup is shown literally and never runs', async ({ page }) => {
+  const hostile =
+    '<script>window.pwned = 1</script><b>bold?</b> <img src=x onerror="window.pwned=2">'
+  await fakeApi(page, { state: { ...baseState, text: `${hostile}\n\nSecond paragraph.` } })
+  await page.goto('/s/fake')
+  await expect(page.getByText(hostile)).toBeVisible()
+  await expect(page.getByText('Second paragraph.')).toBeVisible()
+  expect(await page.evaluate(() => window.pwned)).toBeUndefined()
+  await expect(page.locator('main script, main img, main b')).toHaveCount(0)
+  await expect(page.locator('.pbar')).toContainText('Neutral title')
+  await expect(page.locator('.pbar')).not.toContainText('Demo')
+})
+
+test('a stale submit reloads the state from the server', async ({ page }) => {
+  await fakeApi(page, {
+    state: { ...baseState, text: 'Read this.' },
+    onAdvance: (route, json) => json(route, 409, { detail: 'revision 2 is not current' }),
+  })
+  await page.goto('/s/fake')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByText(/out of date/)).toBeVisible()
+  await expect(page.getByText('Read this.')).toBeVisible()
+})
+
+test('wrong comprehension questions are marked when the study allows it', async ({ page }) => {
+  const options = [
+    { id: 'A', text: 'One' },
+    { id: 'B', text: 'Two' },
+  ]
+  await fakeApi(page, {
+    state: {
+      ...baseState,
+      kind: 'comprehension',
+      text: 'Answer these.',
+      comprehension_attempts_left: 1,
+      comprehension_failed: true,
+      comprehension_wrong_question_ids: ['q2'],
+      comprehension_questions: [
+        { id: 'q1', prompt: 'First?', options },
+        { id: 'q2', prompt: 'Second?', options },
+      ],
+    },
+  })
+  await page.goto('/s/fake')
+  await expect(page.getByText('Check this question again.')).toHaveCount(1)
+  await expect(page.getByText('You have 1 attempt left.')).toBeVisible()
+})

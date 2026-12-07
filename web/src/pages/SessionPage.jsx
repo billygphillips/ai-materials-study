@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api, ApiError } from '../api.js'
 import ParticipantHeader from '../components/ParticipantHeader.jsx'
+import { choosePayload } from '../session/payloads.js'
+import PracticeFeedback from '../screens/PracticeFeedback.jsx'
+import StepScreen from '../screens/StepScreen.jsx'
+import { S } from '../strings.js'
 
 // "/s/:studyId": a participant session. This page owns the session lifecycle: resume from the
-// stored token after a reload, or start a new session. The screens for each step come in
-// later issues; here a step shows only its text.
+// stored token after a reload, or start a new session, then show the screen for whatever step
+// the server says the session is on. The server decides what comes next; this page only
+// reports what the participant did and shows the state it gets back.
 //
 // The study link may carry ?participant=...&experiment=...; those are ids, not secrets. The
 // session token is never put in the URL.
@@ -18,6 +23,13 @@ export default function SessionPage() {
   const [participantId, setParticipantId] = useState(searchParams.get('participant') ?? '')
   const [starting, setStarting] = useState(false)
   const [explainOn, setExplainOn] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState('')
+  const [notice, setNotice] = useState('')
+  // The revision whose practice feedback the participant has read (local only).
+  const [feedbackSeen, setFeedbackSeen] = useState(-1)
+  const pending = useRef(null) // the last submit attempt, kept so a retry repeats it exactly
+  const lastItem = useRef(null) // the previous puzzle's options, to word the practice feedback
 
   // Resume after a reload (or when opened again in the same tab).
   useEffect(() => {
@@ -31,7 +43,7 @@ export default function SessionPage() {
       })
       .catch((err) => {
         if (err.name === 'AbortError') return
-        setError(err instanceof ApiError ? err.message : 'Something went wrong.')
+        setError(err instanceof ApiError ? err.message : S.resumeFailed)
         setPhase('ready')
       })
     return () => controller.abort()
@@ -57,6 +69,68 @@ export default function SessionPage() {
   }
 
   const state = session?.state
+
+  // Reports the participant's answer for the current step.
+  //   fingerprint: a string for what they chose or typed (not the browser events)
+  //   makePayload: builds the payload when this is not a repeat of a failed attempt
+  async function send(fingerprint, makePayload) {
+    if (sending || !session) return
+    const revision = session.revision
+    const payload = choosePayload(pending.current, revision, fingerprint, makePayload)
+    pending.current = { revision, fingerprint, payload }
+    setSending(true)
+    setSendError('')
+    setNotice('')
+    try {
+      const result = await api.advance(studyId, revision, payload)
+      pending.current = null
+      lastItem.current = state.item ?? null
+      setSession(result)
+    } catch (err) {
+      if (!(err instanceof ApiError)) {
+        setSendError(S.sendFailed)
+      } else if (err.status === 401) {
+        setError(err.message)
+        setSession(null)
+        setPhase('ready')
+      } else if (err.status === 409) {
+        // Stale (another tab, a double submit) or the session is closed: load what the server
+        // has and show that.
+        pending.current = null
+        await reload()
+        setNotice(S.refreshed)
+      } else if (err.network || err.status >= 500) {
+        setSendError(S.sendFailed)
+      } else {
+        setSendError(S.notAccepted(err.message))
+      }
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function reload() {
+    try {
+      setSession(await api.getSession(studyId))
+    } catch (err) {
+      setSendError(err instanceof ApiError ? err.message : S.resumeFailed)
+    }
+  }
+
+  // After each new screen: tell screen readers and move keyboard focus to the heading, and put
+  // the study title in the tab title.
+  const revision = state?.revision
+  const kind = state?.kind
+  useEffect(() => {
+    if (revision === undefined) return
+    window.scrollTo(0, 0)
+    document.getElementById('step-heading')?.focus({ preventScroll: true })
+  }, [revision, kind, feedbackSeen])
+  useEffect(() => {
+    document.title = state?.title ? state.title : 'Study'
+  }, [state?.title])
+
+  const showFeedback = state?.practice_feedback && feedbackSeen !== state.revision
   return (
     <>
       <ParticipantHeader
@@ -66,15 +140,21 @@ export default function SessionPage() {
         explainOn={explainOn}
         onExplainChange={setExplainOn}
       />
-      <main id="main" className="pmain" aria-busy={phase === 'resuming'}>
-        {phase === 'resuming' && <p className="muted">Loading…</p>}
+      <main
+        id="main"
+        className="pmain"
+        aria-busy={phase === 'resuming'}
+        data-revision={state?.revision}
+        data-step={showFeedback ? 'practice_feedback' : (state?.kind ?? phase)}
+      >
+        {phase === 'resuming' && <p className="muted">{S.loading}</p>}
 
         {phase === 'ready' && (
           <form onSubmit={start}>
-            <h1>Before you begin</h1>
-            <p>Enter the participant id from your study link, then press Begin.</p>
+            <h1>{S.beforeBegin}</h1>
+            <p>{S.beginHelp}</p>
             <div className="pfield">
-              <label htmlFor="participant">Participant id</label>
+              <label htmlFor="participant">{S.participantId}</label>
               <input
                 id="participant"
                 name="participant"
@@ -90,16 +170,31 @@ export default function SessionPage() {
               </p>
             )}
             <button className="pbtn" type="submit" disabled={starting || !participantId.trim()}>
-              {starting ? 'Starting…' : 'Begin'}
+              {starting ? S.starting : S.begin}
             </button>
           </form>
         )}
 
         {phase === 'active' && state && (
           <>
-            <h1>Step: {state.kind}</h1>
-            {state.text && <p style={{ whiteSpace: 'pre-wrap' }}>{state.text}</p>}
-            <p className="muted">The screen for this step is not built yet.</p>
+            {notice && (
+              <p className="notice" role="status">
+                {notice}
+              </p>
+            )}
+            {showFeedback ? (
+              <PracticeFeedback
+                feedback={state.practice_feedback}
+                options={lastItem.current?.options}
+                onContinue={() => setFeedbackSeen(state.revision)}
+              />
+            ) : (
+              <StepScreen
+                key={state.revision}
+                state={state}
+                submit={{ sending, error: sendError, send }}
+              />
+            )}
           </>
         )}
       </main>
