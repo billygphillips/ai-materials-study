@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- The demo studies' sample sizes come from the power analysis: `strategy_demo` plans 160 participants (cap 189 sessions, was 120 and 300), `hints_demo` plans 130 (cap 153, was 200 and 200), for +10 pp at 80% power with 15% assumed exclusions and drop-outs. The power curves are in `analysis/power_results/`. The configs' hashes change (new study rows for existing databases).
+- The demo studies' sample sizes come from the power analysis: `strategy_demo` plans 160 sessions (was 120; cap 160, was 300), `hints_demo` plans 140 (was 200; cap 140, was 200), for +10 pp at 80% power. `planned_n` counts sessions started and already allows for 15% simulated problem participants (about 87% analysed); the cap equals `planned_n`. Curves in `analysis/power_results/`. New config hashes: strategy_demo `9e181d279e85`, hints_demo `f37dc6d30eea` (new study rows for existing databases).
 
 ### Added
 

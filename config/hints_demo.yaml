@@ -66,9 +66,10 @@ checks:
   honeypot_field: true
   log_events: [paste, copy, blur, visibility]
 
-# max_sessions = ceil(planned_n / (1 - 0.15)) = 153: headroom for the 15% of participants assumed excluded or dropping out
-# (5% inattentive, 3% too fast, 5% quitting, 2% undeclared bots, as simulated in the power run below).
-caps: {max_sessions: 153, starts_per_ip_per_hour: 10}
+# max_sessions = planned_n: an honest stopping rule, no second margin. planned_n counts sessions STARTED, and its power
+# already allows for the simulated 15% problem participants (about 87% of sessions are kept, so about 122 are analysed).
+# The public demo counts visitor sessions against this cap until demo-data deletion (#54) exists.
+caps: {max_sessions: 140, starts_per_ip_per_hour: 10}
 
 participants:
   completion: {mode: code, code_prefix: DEMO}
@@ -82,8 +83,10 @@ exclusions:  # same quality rules as strategy_demo, so both demos exercise them
 analysis:
   primary: hint_vs_no_hint_accuracy
   secondary: []
-  # planned_n: smallest n on the grid with at least 80% power (81.0% at n=130); assumed effect +10 pp (smallest effect of
-  # interest for a demo: large enough to detect with a few hundred people, small enough to be plausible), unaided accuracy 0.6,
-  # 500 runs per n, 1000 bootstrap resamples, the exclusion rules above applied. Curve: analysis/power_results/hints_demo_power.csv
-  # Reproduce: uv run python -m cli power config/hints_demo.yaml --effect-pp 10 --baseline 0.6 --reps 500 --n-boot 1000 --seed 1 --inattentive 0.05 --too-fast 0.03 --quitting 0.05 --undeclared-bot 0.02 --ns 100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400 --out analysis/power_results/hints_demo_power.csv
-  planned_n: 130
+  # planned_n = sessions started (not analysed). Power reached 83.0% at n=140; smallest n on the grid with at least 80% power was 130 (81.0%); raised to 140 because a smoothed fit of the curve puts 80% at about 136; smoothed estimate of n for 80%: about 136.
+  # Assumed effect +10 pp: big enough to matter to a reader of a puzzle study (about one more puzzle right out of ten).
+  # Simulation assumptions: unaided accuracy 0.60, person_sd_pp 8, difficulty_slope_pp 3, aid_effect_sd_pp 0; bad participants
+  # 5% inattentive, 3% too fast, 5% quitting, 2% undeclared bots; the exclusion rules above; 500 runs per n, 1000 resamples.
+  # Curve: analysis/power_results/hints_demo_power.csv
+  # Reproduce: uv run python -m cli power config/hints_demo.yaml --effect-pp 10 --baseline 0.6 --person-sd-pp 8 --reps 500 --n-boot 1000 --seed 1 --inattentive 0.05 --too-fast 0.03 --quitting 0.05 --undeclared-bot 0.02 --ns 100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400 --out analysis/power_results/hints_demo_power.csv
+  planned_n: 140

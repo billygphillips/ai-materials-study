@@ -256,7 +256,7 @@ def test_unset_step_text_leaves_the_config_hash_unchanged() -> None:
     with_text, _ = _with_text(consent=OWN)
     assert config_hash(config) != config_hash(with_text)
     # The demo hash moved only with the sample sizes (#104); an unset step_text adds nothing.
-    assert config_hash(config).startswith("1c30cc024472")
+    assert config_hash(config).startswith("9e181d279e85")
 
 
 def test_demo_note_not_added_to_an_override_in_either_mode() -> None:
