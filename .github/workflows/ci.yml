@@ -80,3 +80,42 @@ jobs:
         working-directory: web
       - run: npm run e2e
         working-directory: web
+
+  # Builds the production image and starts it against Postgres 16 the way Render runs it, so an
+  # image that cannot start (for example a package api/ imports but the Dockerfile does not copy)
+  # fails here instead of silently on deploy. Render keeps the old version when a deploy fails.
+  docker:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ams
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f api/Dockerfile -t ams-api .
+      - name: Start the image with the demo studies, as on Render
+        run: |
+          docker run -d --name api --network host \
+            -e PORT=8000 \
+            -e DATABASE_URL=postgresql://postgres:ci@127.0.0.1:5432/ams \
+            -e CORS_ORIGINS=http://localhost \
+            -e STUDY_CONFIGS=config/strategy_demo.yaml,config/hints_demo.yaml \
+            ams-api
+      - name: Health, database and a dashboard route answer
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8000/health/db
+          curl -fsS -o /dev/null http://127.0.0.1:8000/api/studies
+          curl -fsS -o /dev/null http://127.0.0.1:8000/api/studies/strategy_demo/setup
+          curl -fsS -o /dev/null http://127.0.0.1:8000/api/studies/strategy_demo/export
+          curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' \
+            -d '{"n":40,"seed":1,"aid_effect_pp":10}' \
+            http://127.0.0.1:8000/api/studies/strategy_demo/simulation
+      - name: Server log
+        if: always()
+        run: docker logs api
