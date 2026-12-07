@@ -1,14 +1,16 @@
-// The start page: the list of studies. Demo mode runs against the real API (both demo studies).
+// The start page: the list of studies. Demo mode runs against the real API (the demo studies).
 // Live mode stubs the two API calls in the browser (the launch guard makes a real live study
 // heavy to set up; the server's own 401 rules are tested in the API tests).
 import { expect, test } from '@playwright/test'
 
-test('demo copy: the table lists both demo studies with their counts', async ({ page }) => {
+test('demo copy: the table lists the demo studies with their counts', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Studies', level: 1 })).toBeVisible()
   await expect(page.getByText('This is a demo copy.')).toBeVisible()
   const rows = page.locator('table.studies tbody tr')
-  await expect(rows).toHaveCount(2)
+  await expect(rows).toHaveCount(3)
+  await expect(rows.filter({ hasText: 'arms_demo' })).toContainText('Within-subjects')
+  await expect(rows.filter({ hasText: 'arms_demo' })).toContainText('No aid')
   await expect(rows.filter({ hasText: 'strategy_demo' })).toContainText('Within-subjects')
   await expect(rows.filter({ hasText: 'hints_demo' })).toContainText('Between-subjects')
   await expect(rows.first()).toContainText('vs No aid')
@@ -37,7 +39,7 @@ test('demo copy: the table lists both demo studies with their counts', async ({ 
 test('demo copy on a phone: rows become cards without side scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await expect(page.locator('table.studies tbody tr')).toHaveCount(2)
+  await expect(page.locator('table.studies tbody tr')).toHaveCount(3)
   const over = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )

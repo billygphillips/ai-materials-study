@@ -659,3 +659,38 @@ def test_cli_power_and_analyze_with_arms(tmp_path, capsys):
     assert (
         main(["power", str(ARMS), "--root", str(ROOT), "--ns", "20", "--reps", "1"]) == 1
     )  # needs --arm-effect
+
+
+# ---------------------------------------------------------------- the API routes keep working
+
+
+def test_the_studies_and_dashboard_routes_work_for_a_study_with_arms(tmp_path, monkeypatch):
+    from alembic.config import Config
+    from fastapi.testclient import TestClient
+
+    from api.main import create_app
+    from api.settings import Settings
+
+    url = f"sqlite:///{tmp_path / 'api.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    settings = Settings(
+        _env_file=None,
+        database_url=url,
+        study_configs="config/arms_demo.yaml",
+        study_root=str(ROOT),
+    )
+    client = TestClient(create_app(settings))
+    listed = client.get("/api/studies").json()["studies"][0]
+    assert [(c["name"], c["aid_source"]) for c in listed["conditions"]] == [
+        ("ai_strategy", "ai"), ("generic_tip", "generic"), ("no_aid", "none")
+    ]  # fmt: skip
+    design = client.get("/api/studies/arms_demo/design").json()
+    assert len(design["cells"]) == 9
+    assert design["balance"]["per_task_arm"]["truth_chain"] == {
+        "ai_strategy": 3, "generic_tip": 3, "no_aid": 3
+    }  # fmt: skip
+    sim = client.post(
+        "/api/studies/arms_demo/simulation", json={"n": 30, "seed": 1, "bootstrap": 100}
+    )
+    assert sim.status_code == 200 and sim.json()["provenance"]["aid_source"] == "mixed"

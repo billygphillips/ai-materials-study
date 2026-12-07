@@ -42,6 +42,12 @@ test('Design of a between study lists the condition of each cell', async ({ page
   await expect(page.locator('section[aria-labelledby="design-cells"]')).toContainText('no_hint')
 })
 
+test('Design of a study with aid arms lists its nine cells without crashing', async ({ page }) => {
+  await page.goto('/studies/arms_demo/design')
+  await closeTour(page)
+  await expect(page.locator('section[aria-labelledby="design-cells"] tbody tr')).toHaveCount(9)
+})
+
 test('Results: Generate shows a recovered effect whose CI contains the true effect', async ({
   page,
 }) => {

@@ -1,4 +1,4 @@
-// A whole session in a real browser, against the real API, in both demo studies; plus the
+// A whole session in a real browser, against the real API, in the demo studies; plus the
 // behaviours that are hard to see from unit tests: resume, safe retry, events, plain text.
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
@@ -16,7 +16,7 @@ const KEYS = JSON.parse(
 import json
 from engine.config import load_config
 out = {}
-for name in ("strategy_demo", "hints_demo"):
+for name in ("strategy_demo", "hints_demo", "arms_demo"):
     config, _ = load_config(f"config/{name}.yaml")
     out[name] = {q.id: q.answer for q in config.flow.comprehension_check.questions}
 print(json.dumps(out))
@@ -144,6 +144,17 @@ test('strategy_demo: a whole session on a desktop screen', async ({ page }) => {
   const answers = sent.filter((b) => 'option' in b.payload)
   expect(answers.filter((b) => b.payload.honeypot === '').length).toBeGreaterThan(0)
   expect(answers.filter((b) => !('honeypot' in b.payload)).length).toBeGreaterThan(0) // practice
+})
+
+test('arms_demo: a whole session with three arms, aids shown under one shared label', async ({
+  page,
+}) => {
+  await begin(page, 'arms_demo')
+  const seen = await walk(page, 'arms_demo')
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible()
+  expect(seen['item-aided']).toBeGreaterThan(0) // the strategy and the tip
+  expect(seen['item-plain']).toBeGreaterThan(0) // the no-aid arm
+  expect(seen['example'] ?? 0).toBe(0) // this demo has no worked example
 })
 
 test.describe('on a phone', () => {

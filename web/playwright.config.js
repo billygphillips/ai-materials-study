@@ -37,7 +37,7 @@ export default defineConfig({
   use: { baseURL: WEB_URL, trace: 'retain-on-failure' },
   webServer: [
     {
-      // The API with both demo studies and a new, empty database.
+      // The API with the three demo studies and a new, empty database.
       command:
         `rm -f '${DB_FILE}' && uv run alembic upgrade head && ` +
         `uv run uvicorn api.main:app --no-access-log --host 127.0.0.1 --port ${API_PORT}`,
@@ -47,7 +47,7 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         DATABASE_URL: `sqlite:///${DB_FILE}`,
-        STUDY_CONFIGS: 'config/strategy_demo.yaml,config/hints_demo.yaml',
+        STUDY_CONFIGS: 'config/strategy_demo.yaml,config/hints_demo.yaml,config/arms_demo.yaml',
         CORS_ORIGINS: WEB_URL,
       },
     },
