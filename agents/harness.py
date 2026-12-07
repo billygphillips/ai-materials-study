@@ -11,8 +11,10 @@ database that is not SQLite, already holds sessions, or a study that is `mode: l
 from __future__ import annotations
 
 import os
+import random
 import secrets
-from collections.abc import Sequence
+import sqlite3
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,7 +22,8 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from agents.scripted_bots import BOT_KINDS, BotKind, BotRun, VirtualClock, run_bot
@@ -47,7 +50,7 @@ class AllowAll:
         return True
 
 
-def _create_app(settings: Settings, clock):  # noqa: ANN001, ANN202
+def _create_app(settings: Settings, clock, session_seed):  # noqa: ANN001, ANN202
     """`api.main.create_app`, imported without side effects on any real database.
 
     Importing `api.main` builds the module-level `app` from the environment. If the shell
@@ -63,7 +66,7 @@ def _create_app(settings: Settings, clock):  # noqa: ANN001, ANN202
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-    return create_app(settings, clock=clock)
+    return create_app(settings, clock=clock, session_seed=session_seed)
 
 
 def migrate(database_url: str) -> None:
@@ -98,14 +101,17 @@ def make_app(
     study_root: str | Path = ROOT,
     agent_token: str | None = None,
     unlimited_starts: bool = False,
+    clock_start: datetime | None = None,
+    session_seed: Callable[[], int] | None = None,
 ) -> BotApi:
     """The real app on `database_url` (migrated), with a virtual clock and an agent token.
 
     The token is random unless given. `unlimited_starts` lifts the per-address start limit
-    (for the demo dataset, where one process starts every session)."""
+    (for the demo dataset, where one process starts every session). `clock_start` and
+    `session_seed` make the times and the server's random session seeds repeatable."""
     migrate(database_url)
     token = agent_token or secrets.token_urlsafe(32)
-    clock = VirtualClock(datetime.now(UTC))
+    clock = VirtualClock(clock_start or datetime.now(UTC))
     settings = Settings(
         _env_file=None,
         database_url=database_url,
@@ -113,7 +119,7 @@ def make_app(
         study_root=str(study_root),
         agent_token=token,
     )
-    app = _create_app(settings, clock.now)
+    app = _create_app(settings, clock.now, session_seed)
     if unlimited_starts:
         app.state.start_limiter = AllowAll()
     return BotApi(app=app, client=TestClient(app), clock=clock, agent_token=token)
@@ -201,6 +207,24 @@ def session_reports(api: BotApi, study_id: str) -> list[SessionReport]:
 # Behaviour shares for the simulated people: mostly careful, a few of each careless kind.
 DEMO_SIM = {"inattentive": 0.08, "too_fast": 0.05, "quitting": 0.08, "undeclared_bot": 0.04}
 DEMO_BOTS_PER_KIND = 3
+DEMO_CLOCK_START = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)  # fixed, so two builds match
+
+
+def _holds_sessions(database_url: str) -> bool:
+    """True if the SQLite file exists and has sessions. Read-only: never creates or changes it."""
+    name = make_url(database_url).database
+    if not name or name == ":memory:" or not Path(name).exists():
+        return False
+    connection = sqlite3.connect(f"file:{name}?mode=ro", uri=True)
+    try:
+        has_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sessions'"
+        ).fetchone()
+        return bool(has_table and connection.execute("SELECT 1 FROM sessions LIMIT 1").fetchone())
+    except sqlite3.DatabaseError:
+        return True  # not a database we understand: do not touch it
+    finally:
+        connection.close()
 
 
 def build_demo_dataset(
@@ -229,10 +253,19 @@ def build_demo_dataset(
         config, _ = load_config(Path(study_root) / name)
         if config.mode != "demo":
             raise DemoDatasetError(f"{name} is mode: {config.mode}; the demo dataset is demo only")
-    api = make_app(database_url, configs=configs, study_root=study_root, unlimited_starts=True)
-    with Session(api.app.state.engine) as db:  # type: ignore[attr-defined]
-        if db.scalar(select(func.count()).select_from(StudySession)):
-            raise DemoDatasetError("the database already holds sessions; use a new, empty file")
+    # Refuse a used file before anything touches it: migrating or registering studies would
+    # already change it.
+    if _holds_sessions(database_url):
+        raise DemoDatasetError("the database already holds sessions; use a new, empty file")
+    seeds = random.Random(seed)
+    api = make_app(
+        database_url,
+        configs=configs,
+        study_root=study_root,
+        unlimited_starts=True,
+        clock_start=DEMO_CLOCK_START,
+        session_seed=lambda: seeds.getrandbits(62),
+    )
 
     for name in configs:
         config, _ = load_config(Path(study_root) / name)

@@ -1,6 +1,7 @@
 """The FastAPI app: health endpoints and the participant routes."""
 
 import logging
+import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -23,7 +24,9 @@ logger = logging.getLogger(__name__)
 
 
 def create_app(
-    settings: Settings | None = None, clock: Callable[[], datetime] | None = None
+    settings: Settings | None = None,
+    clock: Callable[[], datetime] | None = None,
+    session_seed: Callable[[], int] | None = None,
 ) -> FastAPI:
     # Taking settings as an argument lets tests build an app with their own database.
     settings = settings or Settings()
@@ -36,6 +39,9 @@ def create_app(
     # The time source for response times. Only scripted tests and the demo dataset builder
     # pass their own (a virtual clock, so bots need not wait); the default is the real clock.
     app.state.clock = clock or (lambda: datetime.now(UTC))
+    # The seed a new session is frozen with (it decides block and item order). Random unless
+    # the demo dataset builder passes a seeded source, to make two builds identical.
+    app.state.session_seed = session_seed or (lambda: secrets.randbits(62))
     app.state.studies = load_studies(settings, engine)
     if settings.researcher_token is None and any(
         s.config.mode == "live" for s in app.state.studies.values()

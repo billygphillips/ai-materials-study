@@ -28,10 +28,10 @@ from api.models import StudySession
 from api.routes_participant import (
     _ERRORS,
     AdvanceRequest,
+    AnySessionRow,
     DbSession,
     ErrorBody,
     SessionResponse,
-    SessionRow,
     StartRequest,
     StartResponse,
     advance_row,
@@ -68,7 +68,7 @@ def require_agent(
         )
 
 
-def agent_session_row(row: SessionRow) -> StudySession:
+def agent_session_row(row: AnySessionRow) -> StudySession:
     if row.participant_type not in ("bot", "llm_agent"):
         raise HTTPException(status_code=403, detail=NOT_AN_AGENT_SESSION)
     return row

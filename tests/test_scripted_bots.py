@@ -320,6 +320,54 @@ def test_demo_dataset_has_simulated_people_and_bots_with_the_right_labels(tmp_pa
     }
 
 
+def test_a_refused_file_is_left_byte_for_byte_unchanged(tmp_path: Path) -> None:
+    path = tmp_path / "demo.db"
+    build_demo_dataset(
+        f"sqlite:///{path}", n_simulated=2, bots_per_kind=1, configs=["config/strategy_demo.yaml"]
+    )
+    before = path.read_bytes()
+    with pytest.raises(DemoDatasetError, match="already holds sessions"):
+        build_demo_dataset(f"sqlite:///{path}", n_simulated=2, bots_per_kind=1)  # both studies
+    assert path.read_bytes() == before
+
+
+def test_two_demo_dataset_builds_are_identical(tmp_path: Path) -> None:
+    import sqlite3
+
+    def dump(name: str) -> list[str]:
+        path = tmp_path / name
+        build_demo_dataset(f"sqlite:///{path}", n_simulated=4, bots_per_kind=1, seed=2)
+        con = sqlite3.connect(path)
+        sessions = (
+            "SELECT participant_id, participant_type, cell_id, seed, status, revision, "
+            "created_at, ended_at, state FROM sessions ORDER BY study_id, participant_id"
+        )
+        responses = (
+            "SELECT s.participant_id, r.step_index, r.kind, r.item_id, r.chosen_option, "
+            "r.correct, r.response_ms, r.events, r.honeypot, r.recorded_at FROM responses r "
+            "JOIN sessions s ON s.id = r.session_id "
+            "ORDER BY s.study_id, s.participant_id, r.step_index"
+        )
+        return [repr(row) for q in (sessions, responses) for row in con.execute(q)]
+
+    assert dump("a.db") == dump("b.db")
+
+
+def test_participant_routes_refuse_agent_sessions(bots) -> None:
+    agent = start(bots.client, H).json()
+    headers = auth(agent["token"])
+    body = {"revision": agent["revision"], "payload": {"consent": True}}
+    for response in (
+        bots.client.get("/api/session", headers=headers),
+        bots.client.get("/api/session/explain", headers=headers),
+        bots.client.post("/api/session/advance", json=body, headers=headers),
+    ):
+        assert response.status_code == 403
+        check_response(response)
+    # and the agent door still works for it
+    assert bots.client.get("/api/agent/session", headers={**headers, **H}).status_code == 200
+
+
 def test_demo_dataset_builder_refuses_bad_targets(tmp_path: Path) -> None:
     with pytest.raises(DemoDatasetError, match="not SQLite"):
         build_demo_dataset("postgresql+psycopg://user:secret@host/db")

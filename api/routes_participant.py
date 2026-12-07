@@ -12,7 +12,6 @@ keys; the messages come from our own checks and the engine's error messages.
 
 from __future__ import annotations
 
-import secrets
 from collections.abc import Iterator
 from datetime import datetime
 from typing import Annotated, Any, Literal
@@ -42,6 +41,10 @@ from engine.step_text import explain_purpose
 
 router = APIRouter(prefix="/api", tags=["participant"])
 bearer = HTTPBearer(auto_error=False, description="The session token returned by the start route.")
+
+# Participant types that belong to the agent routes. Drafted text, listed on tracking issue #69.
+AGENT_TYPES = ("bot", "llm_agent")
+AGENT_SESSION_ON_PARTICIPANT_ROUTE = "this session belongs to an agent: use the agent route"
 
 MAX_ID_CHARS = 200  # the width of the database columns
 MAX_TOKEN_CHARS = 200  # real tokens are 43 characters; longer is junk, refused early
@@ -164,11 +167,11 @@ def get_db(request: Request) -> Iterator[Session]:
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-def get_session_row(
+def get_any_session_row(
     db: DbSession,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> StudySession:
-    """The session for the bearer token, or 401. (Never logs or echoes the token.)"""
+    """The session for the bearer token, of any type, or 401. (Never logs or echoes it.)"""
     token = credentials.credentials if credentials else ""
     row = repo.load_session_by_token(db, token) if 0 < len(token) <= MAX_TOKEN_CHARS else None
     if row is None:
@@ -177,6 +180,17 @@ def get_session_row(
             detail="missing or invalid session token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return row
+
+
+AnySessionRow = Annotated[StudySession, Depends(get_any_session_row)]
+
+
+def get_session_row(row: AnySessionRow) -> StudySession:
+    """The session for the participant routes: not an agent's (403), the mirror of the agent
+    routes refusing a person's session. A declared agent only plays through its own door."""
+    if row.participant_type in AGENT_TYPES:
+        raise HTTPException(status_code=403, detail=AGENT_SESSION_ON_PARTICIPANT_ROUTE)
     return row
 
 
@@ -280,7 +294,7 @@ def create_participant_session(
         state = make_state(
             config,
             assignment.cell,
-            secrets.randbits(62),
+            app.state.session_seed(),
             root=app.state.settings.study_root,
             now=now,
             demo_chosen=assignment.demo_chosen,
