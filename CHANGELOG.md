@@ -25,6 +25,13 @@ All notable changes to this project are documented here. The format follows
   recorded, no answer keys or scores) works in demo mode only and is 403 in live mode; the
   app logs why a live study with invented materials is refused at startup.
 
+- Simulated participants and the planned analysis: `python -m cli simulate` writes seeded
+  `simulated` sessions that go through the real engine (scoring, quality flags, exclusions), and
+  `python -m cli analyze` gives the primary effect (within: mean per-person difference; between:
+  difference in proportions) with a 95% bootstrap CI, with and without exclusions, split by
+  participant type. A test checks that the CI recovers a known effect in at least 85% of seeded
+  runs. New dependencies: pandas and numpy.
+
 ### Changed
 - Drafted text replaces every `TODO(Billy)` placeholder: the researcher `title` and
   `public_description` and the comprehension questions (four options each, with answers) in both

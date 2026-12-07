@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#91)
+- Done (branch `feat/simulate-analyze`): `analysis/simulate.py` (seeded simulated participants through `make_state` and `advance`, five behaviour profiles, labelled `simulated`), `analysis/analyze.py` (table from sessions, primary within and between analyses with bootstrap CIs, with and without exclusions, split by participant type), `cli simulate` and `cli analyze`, `tests/test_simulate_analyze.py` (including parameter recovery: CI covers the true 10 pp in 91 to 95% of seeded runs, test needs 85%), decision in `docs/architecture.md`, pandas and numpy added. Learning note D1 in `private/LEARNING_NOTES.md`.
+- Not done: the secondary clustered logistic model, response-time analysis and the power curve (design section 9; not in #91); saving simulated sessions to the database.
+- Next: the researcher dashboard, power curve.
+
+### Earlier session (C7, API modes)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#25)
 - Done (branch `feat/api-modes`): `GET /api/session/explain` (demo and `explain_mode` only; 403 in live; no answer keys), startup ERROR log lines for refused studies, `explain_purpose` in `engine/step_text.py`, tests for every criterion in both modes (live session walk uses a tmp copy of the demo files with `is_fake` flipped), decision in `docs/architecture.md`. The mode fields (`mode`, `is_demo`, `explain_mode`) were already in `PublicState`. Learning note C7 in `private/LEARNING_NOTES.md`.
 - Not done: the criterion that a live study refuses to start on the default consent or debrief text waits for #83 (TODO in `api/studies.py`, note posted on #83).
