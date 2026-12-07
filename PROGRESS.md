@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#112)
+- Done (branch `fix/flaky-explain-e2e`): the explain-mode e2e flake. Cause: the test asserted that an answered attention item was named under the earlier-step label, but that label shows only when another puzzle follows the attention item, and its place is random (already removed on main by #111, which was the one CI failure of this test). Now the test reads the explain route's records (`step: "attention"`) so placement does not matter; it waits for the panel heading rather than "Loading…"; `expect` timeout 15 s (a 5 s timeout also hit a studies test in CI); the test API runs from `web/e2e/seeded_app.py` with repeatable session seeds (`E2E_SEED_BASE` to try others); the studies test picks its row by name, not position. No app change.
+- Not done: nothing from the issue.
+- Next: #58 follow-ups, #90.
+
+### Earlier session (#107)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#107)
 - Done (branch `feat/explain-decisions`): explain route returns `decisions` and `decisions_by_kind` from `engine/step_text.explain_decisions` (config-driven: design type and counterbalancing, server scoring, practice not scored, comprehension attempt limit, scratch pad only when recorded, attention item without naming it, aid label and display, exclusions fixed in advance); the panel shows them under "Design decisions behind it" (practice-feedback screen uses the practice list). Tests: engine, API, web unit, e2e. Learning note C17. Strings listed on #69.
 - Not done: nothing from the issue.
