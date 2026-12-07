@@ -67,28 +67,29 @@ def delete_expired_demo_sessions(
     transaction. The assignment counter is left alone (see docs/data_governance.md)."""
     # Sorted, so every process takes row locks in the same order (no lock-order deadlocks).
     ids = sorted(expired_demo_session_ids(db, now=now))
-    deleted = 0
-    responses = events = 0
+    sessions = responses = events = 0
     for start in range(0, len(ids), _CHUNK):
         chunk = ids[start : start + _CHUNK]
-        for stored in db.scalars(
-            select(ResponseRow.events).where(ResponseRow.session_id.in_(chunk))
-        ):
-            responses += 1
-            events += len(stored or [])
-        if not dry_run:
-            # Responses first: they point at the session (foreign key).
-            db.execute(delete(ResponseRow).where(ResponseRow.session_id.in_(chunk)))
+        if dry_run:
+            sessions += len(chunk)
+            for stored in db.scalars(
+                select(ResponseRow.events).where(ResponseRow.session_id.in_(chunk))
+            ):
+                responses += 1
+                events += len(stored or [])
+        else:
+            # Responses first: they point at the session (foreign key). RETURNING gives the
+            # rows this call really deleted, so concurrent runs do not over-report.
+            for stored in db.scalars(
+                delete(ResponseRow)
+                .where(ResponseRow.session_id.in_(chunk))
+                .returning(ResponseRow.events)
+            ):
+                responses += 1
+                events += len(stored or [])
             result = db.execute(delete(StudySession).where(StudySession.id.in_(chunk)))
-            deleted += result.rowcount  # type: ignore[attr-defined]
-    # A dry run reports what would go; a real run reports the rows this call really deleted
-    # (another process may have deleted some first).
-    return CleanupResult(
-        sessions=len(ids) if dry_run else deleted,
-        responses=responses,
-        events=events,
-        dry_run=dry_run,
-    )
+            sessions += result.rowcount  # type: ignore[attr-defined]
+    return CleanupResult(sessions=sessions, responses=responses, events=events, dry_run=dry_run)
 
 
 def cleanup_demo_data(engine: Engine, *, now: datetime, dry_run: bool = False) -> CleanupResult:

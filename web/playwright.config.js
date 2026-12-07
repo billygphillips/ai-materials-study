@@ -9,11 +9,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
 
-const API_PORT = 8765
-const WEB_PORT = 4175
+// The ports can be changed (E2E_API_PORT, E2E_WEB_PORT) so two checkouts can run this at once.
+const API_PORT = Number(process.env.E2E_API_PORT ?? 8765)
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 4175)
 const API_URL = `http://127.0.0.1:${API_PORT}`
 const WEB_URL = `http://127.0.0.1:${WEB_PORT}`
-const DB_FILE = join(tmpdir(), 'studyrig-e2e.db')
+const DB_FILE = join(tmpdir(), `studyrig-e2e-${API_PORT}.db`)
 
 export default defineConfig({
   testDir: './e2e',

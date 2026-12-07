@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # How often the demo cleanup runs while the API is up (it also runs once at startup).
     # Demo sessions are kept 24 hours (api/cleanup.py), so this is how late a deletion can be.
     demo_cleanup_interval_minutes: int = Field(default=15, ge=1)
+    # Simulation runs per hour from one address on the dashboard's simulation route (the work
+    # is real CPU time on a small server, so it is limited; see api/routes_dashboard.py).
+    simulations_per_hour: int = Field(default=60, ge=1)
     # Where the code of this copy lives, shown in "About this copy".
     source_url: str = "https://github.com/billygphillips/ai-materials-study"
 

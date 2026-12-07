@@ -19,6 +19,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - Not done: the docs-site page `data-governance.md` is still its stub (docs track); no live-data deletion route or dashboard.
 - Next: #58 follow-ups, #89, #90.
 
+### Earlier session (#94)
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#94)
+- Done (branch `feat/study-dashboard`): study dashboard with Design and Results and a guided tour (`web/src/dashboard/`), API routes `api/routes_dashboard.py` (design, bounded simulation and planned analysis), `accuracy_by_condition` in `analysis/analyze.py`, `plotly.js-basic-dist-min` 4.3.1, tests (`tests/test_api_dashboard.py`, `web/src/dashboard/dashboard.test.js`, `web/e2e/dashboard.spec.js`), `web/scripts/dashboard-shots.mjs`, decision in `docs/architecture.md`. The e2e ports can be set with `E2E_API_PORT` and `E2E_WEB_PORT`. Learning note E1.
+- Not done: Setup, Data, Power and Export (one sentence each); real sessions in the results; docs walkthrough page.
+- Next: Data section, then Power and Export.
+
 ### Earlier session (#89)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#89)
 - Done (branch `feat/explain-mode`, PR #106, review changes included): `ExplainPanel` and `web/src/session/explain.js`. The switch shows only for a demo with `explain_mode`; the route is fetched only while it is on. The panel describes the screen shown (including the local practice-feedback screen), says per step kind that nothing is recorded until the step is submitted, shows an earlier puzzle or practice record only under "Last recorded answer (an earlier step)", names browser events only when `log_events` is non-empty, sits after the content in tab order (above it on phones) and closes its record box on each new step. Unit and e2e tests; screenshots of consent and puzzle steps at 1440px and 390px in the session scratchpad.
