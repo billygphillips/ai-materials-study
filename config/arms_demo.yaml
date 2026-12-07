@@ -84,7 +84,9 @@ checks:
   honeypot_field: true
   log_events: [paste, copy, blur, visibility]
 
-caps: {max_sessions: 400, starts_per_ip_per_hour: 20}
+# max_sessions = planned_n: an honest stopping rule, no second margin. planned_n counts sessions STARTED; its power already
+# allows for the simulated 15% problem participants.
+caps: {max_sessions: 250, starts_per_ip_per_hour: 20}
 
 participants:
   completion: {mode: code, code_prefix: DEMO}
@@ -98,4 +100,13 @@ exclusions:
 analysis:
   primary: arm_contrasts_bootstrap_ci_holm
   secondary: [logit_clustered_by_participant_with_task_effects, response_time_by_condition]
-  planned_n: 400
+  # planned_n = sessions started (not analysed). Power for the smallest declared contrast (ai_strategy vs generic_tip, 8 pp) with
+  # Holm's correction over all three planned comparisons: 80.0% at n=250 (smallest n on the grid with at least 80%; Monte Carlo
+  # standard error about 2 pp, so the real value is near the target, not safely above it). At n=250 the other comparisons have
+  # power about 99% (ai_strategy vs no_aid) and 24% (generic_tip vs no_aid, a 4 pp effect: this study is not sized to detect it).
+  # Assumed true effects: ai_strategy +12 pp, generic_tip +4 pp, no_aid 0. These are assumptions for a demonstration, not findings.
+  # Simulation assumptions: unaided accuracy 0.60, person_sd_pp 8, difficulty_slope_pp 3, aid_effect_sd_pp 0; bad participants
+  # 5% inattentive, 3% too fast, 5% quitting, 2% undeclared bots; the exclusion rules above; 300 runs per n, 1000 resamples.
+  # Curve: analysis/power_results/arms_demo_power.csv (every comparison: arms_demo_power.by_contrast.csv)
+  # Reproduce: uv run python -m cli power config/arms_demo.yaml --arm-effect ai_strategy=12 --arm-effect generic_tip=4 --baseline 0.6 --person-sd-pp 8 --reps 300 --n-boot 1000 --seed 1 --inattentive 0.05 --too-fast 0.03 --quitting 0.05 --undeclared-bot 0.02 --ns 150,200,250,300,350,400,450,500,550,600 --out analysis/power_results/arms_demo_power.csv
+  planned_n: 250

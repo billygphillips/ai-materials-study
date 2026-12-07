@@ -23,6 +23,12 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#117)
+- Done (branch `feat/aid-arms`): aid arms in one PR (engine, records, analysis, recovery, power, demo). `arms` config block; cells for between and within designs; `Response.arm` and migration `0007`; `analysis/arms.py` (declared contrasts, bootstrap CIs, Holm); `--arm-effect` in `cli simulate` and `cli power`, `cli analyze --config`; `config/arms_demo.yaml` (planned n 250 from the power analysis); tests in `tests/test_arms.py`; browser tests run the arms demo; decision in `docs/architecture.md`; learning note D4. Both old demo hashes unchanged.
+- Not done: the dashboard, export and explain mode do not describe arms (companion issue); the secondary logistic model pools arms; `render.yaml` does not list `arms_demo` (no change to the live deployment; add it to `STUDY_CONFIGS` when wanted).
+- Next: the remaining dashboard sections (#114).
+
+### Earlier session (explain decisions, #107)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#107)
 - Done (branch `feat/explain-decisions`): explain route returns `decisions` and `decisions_by_kind` from `engine/step_text.explain_decisions` (config-driven: design type and counterbalancing, server scoring, practice not scored, comprehension attempt limit, scratch pad only when recorded, attention item without naming it, aid label and display, exclusions fixed in advance); the panel shows them under "Design decisions behind it" (practice-feedback screen uses the practice list). Tests: engine, API, web unit, e2e. Learning note C17. Strings listed on #69.
 - Not done: nothing from the issue.
