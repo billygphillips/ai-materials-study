@@ -1,5 +1,6 @@
 """The client address behind a proxy (api/clientip.py) and the participant allowlist."""
 
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -321,3 +322,221 @@ def test_export_withholds_the_allowlist_file_path(tmp_path: Path) -> None:
     data = export.redacted_config(config)
     assert data["participants"]["allowlist_file"] == export.WITHHELD
     assert "real_ids_file" not in str(data)
+
+
+# header mode: fallback order ---------------------------------------------------------------
+
+
+def test_header_missing_falls_back_to_rightmost_forwarded_never_leftmost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = named_header(tmp_path, monkeypatch)
+    # two different forged left entries, the same address appended last: one bucket
+    assert post(api, "a", {"X-Forwarded-For": "6.6.6.6, 203.0.113.1"}) == 201
+    assert post(api, "b", {"X-Forwarded-For": "7.7.7.7, 203.0.113.1"}) == 429
+    # another right-most entry is another visitor, whatever the left side says
+    assert post(api, "c", {"X-Forwarded-For": "6.6.6.6, 203.0.113.2"}) == 201
+
+
+def test_header_wins_over_forwarded_when_it_is_valid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = named_header(tmp_path, monkeypatch)
+    both = {"CF-Connecting-IP": "203.0.113.1", "X-Forwarded-For": "10.0.0.1"}
+    assert post(api, "a", both) == 201
+    assert post(api, "b", {**both, "X-Forwarded-For": "10.0.0.2"}) == 429
+
+
+def test_header_fallback_uses_trusted_proxies_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = named_header(tmp_path, monkeypatch, trusted_proxies=2)
+    assert post(api, "a", {"X-Forwarded-For": "6.6.6.6, 203.0.113.1, 10.1.1.1"}) == 201
+    assert post(api, "b", {"X-Forwarded-For": "7.7.7.7, 203.0.113.1, 10.1.1.2"}) == 429
+
+
+def test_header_and_forwarded_both_bad_use_the_peer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = named_header(tmp_path, monkeypatch)
+    assert post(api, "a", {"CF-Connecting-IP": "x", "X-Forwarded-For": "6.6.6.6, junk"}) == 201
+    assert post(api, "b", {"X-Forwarded-For": "1.1.1.1, ,"}) == 429  # same peer bucket
+
+
+class _Collect(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())
+
+
+def _collect_client_ip_log(monkeypatch: pytest.MonkeyPatch) -> _Collect:
+    """A handler on the module's own logger (alembic's logging setup, run when a test API is
+    built, replaces the root handlers that caplog uses, so caplog cannot be relied on here)."""
+    logger = logging.getLogger("api.clientip")
+    handler = _Collect()
+    logger.disabled = False
+    logger.addHandler(handler)
+    logger.setLevel(logging.WARNING)
+    monkeypatch.setattr("api.clientip._warned", False)
+    return handler
+
+
+def test_missing_header_warns_once_and_logs_no_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = named_header(tmp_path, monkeypatch)
+    handler = _collect_client_ip_log(monkeypatch)
+    secret = "198.51.100.77"
+    post(api, "a", {"X-Forwarded-For": f"6.6.6.6, {secret}"})
+    post(api, "b", {"X-Forwarded-For": f"6.6.6.6, {secret}"})
+    post(api, "c", {"CF-Connecting-IP": "garbage-203.0.113.9"})
+    assert len(handler.messages) == 1
+    text = handler.messages[0]
+    assert "CF-Connecting-IP" in text
+    for address in (secret, "6.6.6.6", "203.0.113.9", "testclient"):
+        assert address not in text
+
+
+def test_valid_header_logs_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    api = named_header(tmp_path, monkeypatch)
+    handler = _collect_client_ip_log(monkeypatch)
+    post(api, "a", {"CF-Connecting-IP": "203.0.113.1"})
+    assert handler.messages == []
+
+
+# allowlist: stored, exported, absolute path -------------------------------------------------
+
+IDS = ["STORED-ID-AAA", "STORED-ID-BBB"]
+
+
+def _dump(api: Api, tables: tuple[str, ...] = ("studies", "sessions", "responses")) -> str:
+    """The database tables as text."""
+    from sqlalchemy import text
+
+    with api.db() as db:
+        parts = []
+        for table in tables:
+            parts += [str(tuple(r)) for r in db.execute(text(f"select * from {table}"))]
+    return "\n".join(parts)
+
+
+@pytest.mark.parametrize("form", ["inline", "file"])
+def test_no_allowlist_id_is_stored_in_the_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, form: str
+) -> None:
+    if form == "inline":
+        api = allowlisted_api(tmp_path, monkeypatch, allowlist=IDS)
+    else:
+        ids_file = tmp_path / "ids.txt"
+        ids_file.write_text("\n".join(IDS) + "\n")
+        api = allowlisted_api(tmp_path, monkeypatch, allowlist_file=str(ids_file))  # absolute
+    assert api.start(participant_id="STORED-ID-AAA").status_code == 201
+    assert "STORED-ID-" not in _dump(api, ("studies",))  # no listed id in the stored config
+    assert "STORED-ID-BBB" not in _dump(api)  # (the id that started is its session's own)
+    assert "allowlist_sha256" in _dump(api, ("studies",))
+
+
+def test_allowlist_hash_is_the_same_for_both_forms_and_changes_with_the_list(
+    tmp_path: Path,
+) -> None:
+    from engine.allowlist import allowlist_sha256
+
+    a = allowlist_sha256(frozenset(IDS))
+    assert a == allowlist_sha256(frozenset(reversed(IDS)))  # order does not matter
+    assert a != allowlist_sha256(frozenset([*IDS, "STORED-ID-CCC"]))
+    assert allowlist_sha256(None) is None
+    inline = load_config(study_with(tmp_path, allowlist=IDS))[0]
+    (tmp_path / "ids.txt").write_text("# c\n" + "\n".join(IDS) + "\n")
+    from_file = load_config(study_with(tmp_path, allowlist_file="ids.txt"))[0]
+    assert allowlist_sha256(read_allowlist(inline, tmp_path)) == a
+    assert allowlist_sha256(read_allowlist(from_file, tmp_path)) == a
+
+
+def test_stored_hash_follows_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sqlalchemy import select
+
+    from api.models import Study
+
+    ids_file = tmp_path / "ids.txt"
+    ids_file.write_text("ONE\n")
+    api = allowlisted_api(tmp_path, monkeypatch, allowlist_file=str(ids_file))
+
+    def stored_hash(a: Api) -> str:
+        with a.db() as db:
+            return db.scalars(select(Study)).one().config["participants"]["allowlist_sha256"]
+
+    first = stored_hash(api)
+    ids_file.write_text("ONE\nTWO\n")  # same config, so the same config hash and study row
+    from api.main import create_app
+
+    app = create_app(api.settings)
+    assert app.state.studies  # restarted against the same database
+    assert stored_hash(api) != first
+
+
+def test_export_has_the_hash_and_no_ids(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import json
+    import zipfile
+
+    from api import export
+    from engine.allowlist import allowlist_sha256
+
+    api = allowlisted_api(tmp_path, monkeypatch, allowlist=IDS)
+    api.start(participant_id="STORED-ID-AAA")
+    with api.db() as db:
+        file, _ = export.build_bundle(
+            db,
+            config=api.app.state.studies["strategy_demo"].config,
+            study_id="strategy_demo",
+            git_commit="x",
+            shared_only=False,
+        )
+    with zipfile.ZipFile(io.BytesIO(file.read())) as zf:
+        names = zf.namelist()
+        blob = "\n".join(zf.read(n).decode("utf-8", "replace") for n in names)
+        provenance = json.loads(zf.read("provenance.json"))
+    assert "STORED-ID-BBB" not in blob  # the listed id nobody used
+    assert provenance["allowlist_sha256"] == allowlist_sha256(frozenset(IDS))
+
+
+def test_open_study_has_no_allowlist_hash_in_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import json
+    import zipfile
+
+    from api import export
+
+    api = build_api(tmp_path, monkeypatch)
+    with api.db() as db:
+        file, _ = export.build_bundle(
+            db,
+            config=api.app.state.studies["strategy_demo"].config,
+            study_id="strategy_demo",
+            git_commit="x",
+            shared_only=False,
+        )
+    with zipfile.ZipFile(io.BytesIO(file.read())) as zf:
+        assert json.loads(zf.read("provenance.json"))["allowlist_sha256"] is None
+
+
+def test_absolute_allowlist_path_is_used_as_it_is(tmp_path: Path) -> None:
+    secret_dir = tmp_path / "etc_secrets"
+    secret_dir.mkdir()
+    (secret_dir / "ids.txt").write_text("ABS-1\nABS-2\n")
+    elsewhere = tmp_path / "root"
+    elsewhere.mkdir()
+    config = load_config(study_with(tmp_path, allowlist_file=str(secret_dir / "ids.txt")))[0]
+    assert read_allowlist(config, elsewhere) == frozenset({"ABS-1", "ABS-2"})
+
+
+def test_missing_absolute_path_gives_a_clear_local_message(tmp_path: Path) -> None:
+    path = study_with(tmp_path, allowlist_file="/etc/secrets/not_here_locally.txt")
+    errors = validate_study(path, ROOT).errors
+    assert any("cannot read the file" in e and "secret file" in e for e in errors)
+    assert not any("not_here" in e and "ABS" in e for e in errors)

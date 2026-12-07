@@ -59,7 +59,9 @@ class Settings(BaseSettings):
     # api/clientip.py and docs/deploy.md. `direct`: the socket peer, headers ignored (safe for
     # a single machine or docker compose with nothing in front). `forwarded_rightmost`:
     # X-Forwarded-For, counting TRUSTED_PROXIES proxies from the right. `header`: the header
-    # named in CLIENT_IP_HEADER, which the hosting edge must set itself (Render: CF-Connecting-IP).
+    # named in CLIENT_IP_HEADER, which the hosting edge must set itself (Render: CF-Connecting-IP);
+    # if it is missing, the right-most X-Forwarded-For entry (TRUSTED_PROXIES counts here too),
+    # then the socket peer.
     client_ip_mode: Literal["direct", "forwarded_rightmost", "header"] = "direct"
     trusted_proxies: int = Field(default=1, ge=1, le=10)
     client_ip_header: str = Field(default="CF-Connecting-IP", pattern=r"^[A-Za-z0-9-]{1,64}$")

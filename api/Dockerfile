@@ -28,6 +28,9 @@ COPY materials ./materials
 COPY aids ./aids
 
 RUN useradd --system --uid 1000 --no-create-home app
+# Render mounts secret files (the participant allowlist file) at /etc/secrets with group 1000
+# access (https://render.com/docs/docker-secrets): put the app user in that group.
+RUN (getent group 1000 >/dev/null || groupadd --gid 1000 secrets) && usermod -a -G 1000 app
 USER app
 
 EXPOSE 8000

@@ -574,10 +574,15 @@ def build_bundle(
             select(Study).where(Study.study_id == study_id, Study.config_hash == other)
         )
         if stored is not None:
-            old = StudyConfig.model_validate(stored.config)
+            # The stored copy has the allowlist replaced by a marker plus the hash of the list.
+            data = json.loads(json.dumps(stored.config))
+            old_hash = data["participants"].pop("allowlist_sha256", None)
+            snapshot = redacted_config(StudyConfig.model_validate(data))
+            if old_hash is not None:
+                snapshot["participants"]["allowlist_sha256"] = old_hash
             bundle.text(
                 f"config_{other[:12]}.json",
-                json.dumps(redacted_config(old), indent=2, sort_keys=True) + "\n",
+                json.dumps(snapshot, indent=2, sort_keys=True) + "\n",
             )
     bundle.text(
         "README.txt",
@@ -590,12 +595,20 @@ def build_bundle(
             scope=SCOPE_SHARED if shared_only else SCOPE_ALL,
         ),
     )
+    current = db.scalar(
+        select(Study).where(Study.study_id == study_id, Study.config_hash == digest)
+    )
     provenance = {
         "study_id": config.study_id,
         "version": config.version,
         "mode": config.mode,
         "scope": "shared_dataset_only" if shared_only else "all_sessions",
         "config_hash": digest,
+        # SHA-256 of the participant allowlist in force when the API last started this config
+        # (null for an open study); the ids themselves are never exported.
+        "allowlist_sha256": (current.config or {}).get("participants", {}).get("allowlist_sha256")
+        if current is not None
+        else None,
         "config_hashes_in_sessions": sorted(hashes),
         "exported_at": now.isoformat(),
         "git_commit": git_commit,

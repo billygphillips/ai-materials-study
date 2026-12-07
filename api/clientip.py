@@ -11,22 +11,31 @@ client can send any header it likes. Three modes (the CLIENT_IP_MODE setting):
   supplied by the client and are never used. Too few entries, or an entry that is not an
   address: fall back to the socket peer.
 - `header`: one header that the hosting edge sets itself and overwrites (`CLIENT_IP_HEADER`,
-  for example `CF-Connecting-IP` on Render). Missing or not a single address: socket peer.
+  for example `CF-Connecting-IP` on Render). If it is missing, repeated or not a single
+  address, the right-most `X-Forwarded-For` entry is used as in `forwarded_rightmost`
+  (`TRUSTED_PROXIES`), and the socket peer only if that fails too. A warning (no address in
+  it) is logged once per process the first time the header is missing.
 
-Falling back to the socket peer is the safe failure: behind a proxy it puts everyone in one
-bucket (too strict, never bypassable). IPv6 clients are keyed by their /64 network, because
-one person normally controls a whole /64 and could otherwise use a new address per request.
+The right-most entry was appended by the last proxy, so a client cannot forge it; at worst it
+is a proxy's own address. The socket peer is the last resort because behind a proxy it puts
+everyone in one bucket (too strict: it would lock a public demo out). IPv6 clients are
+keyed by their /64 network, because one person normally controls a whole /64 and could
+otherwise use a new address per request.
 """
 
 from __future__ import annotations
 
 import ipaddress
+import logging
 
 from fastapi import Request
 
 from api.settings import Settings
 
 UNKNOWN = "unknown"
+
+logger = logging.getLogger(__name__)
+_warned = False  # one warning per process
 
 
 def parse_address(text: str) -> str | None:
@@ -62,9 +71,32 @@ def parse_address(text: str) -> str | None:
 
 def _peer(request: Request) -> str:
     host = request.client.host if request.client else None
+    if not host:
+        return UNKNOWN
     # The test client and unix sockets give names that are not addresses; keep them as they are
     # (they come from the socket, not from the client).
-    return (parse_address(host) or host or UNKNOWN) if host else UNKNOWN
+    return parse_address(host) or host
+
+
+def _rightmost_forwarded(request: Request, count: int) -> str | None:
+    entries = [
+        part for line in request.headers.getlist("x-forwarded-for") for part in line.split(",")
+    ]
+    if len(entries) >= count:
+        return parse_address(entries[-count])
+    return None
+
+
+def _warn_header_missing(name: str) -> None:
+    global _warned
+    if not _warned:
+        _warned = True
+        # Names the header only; never an address or a header value.
+        logger.warning(
+            "client address header %s is missing or not a single address; using the "
+            "right-most X-Forwarded-For entry (or the socket peer)",
+            name,
+        )
 
 
 def client_ip(request: Request) -> str:
@@ -72,15 +104,13 @@ def client_ip(request: Request) -> str:
     per-address limit uses."""
     settings: Settings = request.app.state.settings
     mode = settings.client_ip_mode
-    if mode == "forwarded_rightmost":
-        entries = [
-            part for line in request.headers.getlist("x-forwarded-for") for part in line.split(",")
-        ]
-        count = settings.trusted_proxies
-        if len(entries) >= count and (found := parse_address(entries[-count])):
-            return found
-    elif mode == "header":
+    if mode == "header":
         values = request.headers.getlist(settings.client_ip_header)
         if len(values) == 1 and (found := parse_address(values[0])):
+            return found
+        _warn_header_missing(settings.client_ip_header)
+    if mode in ("forwarded_rightmost", "header"):
+        found = _rightmost_forwarded(request, settings.trusted_proxies)
+        if found:
             return found
     return _peer(request)
