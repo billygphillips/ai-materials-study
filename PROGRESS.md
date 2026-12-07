@@ -3,9 +3,18 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Merged: participant API (#48, PR #52), aid source (#57, PR #78), instructions from the config (#67, PR #80), attention item (#76, PR #81), drafted text (#68, PR #82), API demo and live mode (#25, PR #84). Merged: studies' own step text (#83, PR #85). Merged: app shell (#86, PR #97). Merged: participant screens (#88), explain mode (#106). In review: scripted bots and the demo dataset (#93). Next: #58. Phases A and B are complete (2026-12-06).
+**C. Participant API and screens** (see `private/design.md` section 14). Phases A and B are complete (2026-12-06).
 
-**Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs scaffold (#59, `docs-site/`, CI job `docs`, Pages deploy) is in review; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
+Merged in phase C:
+- Engine and API: participant API (#48), aid source (#57), instructions from the config (#67), attention item (#76), drafted text (#68), demo and live mode (#25), studies' own step text (#83), studies list and About (#58), scripted bots and the demo dataset (#93), demo data deleted after 24 hours (#54), embeddable mode with completion codes (#90).
+- Analysis: simulation and planned analysis (#91), power curve and secondary model (#92), demo sample sizes from the power analysis (#104).
+- Web: app shell (#86), participant screens (#88), studies list page (#58), explain mode (#89) with design decisions (#107), study dashboard Design and Results with a guided tour (#94).
+
+In progress: flaky explain-mode e2e test (#112).
+
+Next, in order: #53 (client IP and participant allowlist), #55 (robustness), #72 (production Docker), #70 (language models as participants), the rest of the dashboard (Setup, Data, Power, Export), the docs pages (#60, #61, #65, #66, #62, #63, #64, #71), follow-ups on #96, then #75 (release as a template).
+
+**Docs track:** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The site is live with draft pages; the app track has priority.
 
 ### Live deployment (Render, Frankfurt)
 - Web: https://ams-web-rqvg.onrender.com (shows "API: ok (commit <sha>)")

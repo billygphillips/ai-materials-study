@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- `PROGRESS.md` current phase brought up to date; `docs/agents/ENGINEER.md` gains Git rules (no rebase or force-push of pushed branches, merge `main` to resolve conflicts, own worktree, confirm the push before removing a worktree).
 
 - The demo studies' sample sizes come from the power analysis: `strategy_demo` plans 160 sessions (was 120; cap 160, was 300), `hints_demo` plans 140 (was 200; cap 140, was 200), for +10 pp at 80% power. `planned_n` counts sessions started and already allows for 15% simulated problem participants (about 87% analysed); the cap equals `planned_n`. Curves in `analysis/power_results/`. New config hashes: strategy_demo `9e181d279e85`, hints_demo `f37dc6d30eea` (new study rows for existing databases).
 
