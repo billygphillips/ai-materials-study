@@ -14,6 +14,13 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#91)
+- Done (branch `feat/simulate-analyze`): `analysis/simulate.py` (seeded simulated participants through `make_state` and `advance`, five behaviour profiles, labelled `simulated`), `analysis/analyze.py` (table from sessions, primary within and between analyses with bootstrap CIs, with and without exclusions, split by participant type), `cli simulate` and `cli analyze`, `tests/test_simulate_analyze.py` (including parameter recovery: CI covers the true 10 pp in 91 to 95% of seeded runs, test needs 85%), decision in `docs/architecture.md`, pandas and numpy added. Learning note D1 in `private/LEARNING_NOTES.md`.
+- Not done: the secondary clustered logistic model, response-time analysis and the power curve (design section 9; not in #91); saving simulated sessions to the database.
+- Next: the researcher dashboard, power curve.
+
+
+### Earlier session (#86, web shell)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#86)
 - Done (branch `feat/web-shell`): React app shell in `web/`: routing (`/`, `/studies/:id/*`, `/s/:studyId`, 404), API client (`web/src/api.js`, token in memory and sessionStorage, `{detail}` messages, safe submit retry, 13 tests via `npm test`), style tokens and shared CSS, self-hosted Roboto and Roboto Mono with OFL licences in `web/public/fonts/`, app bar and participant header, `npm run screenshots`. New dependencies: `react-router` 8.5.3, `@playwright/test` 1.49.1 (dev).
 - Not done / follow-ups: the studies list and `GET /api/about` now exist (#87); the studies table is a later screen. The shell asks `GET /api/about` (`{mode, version}`) and shows the neutral live page if that fails, so a demo copy shows the neutral page. `npm test` now runs in CI.

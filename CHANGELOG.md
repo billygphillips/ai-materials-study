@@ -39,6 +39,13 @@ All notable changes to this project are documented here. The format follows
   recorded scratch pad gets a warning. `docs/config.schema.json` regenerated; the demo configs'
   hashes did not change.
 
+- Simulated participants and the planned analysis: `python -m cli simulate` writes seeded
+  `simulated` sessions that go through the real engine (scoring, quality flags, exclusions), and
+  `python -m cli analyze` gives the primary effect (within: mean per-person difference; between:
+  difference in proportions) with a 95% bootstrap CI, with and without exclusions, split by
+  participant type. A test checks that the CI recovers a known effect in at least 85% of seeded
+  runs. New dependencies: pandas and numpy.
+
 ### Changed
 
 - Drafted text replaces every `TODO(Billy)` placeholder: the researcher `title` and
