@@ -719,6 +719,7 @@ def test_legacy_session_that_cannot_be_converted_gets_409(
 
 MODE_FIELDS = {"mode", "is_demo", "explain_mode"}
 DEMO_ONLY_WORDS = ("demonstration", "Nothing you enter is used in research", "invented")
+DEMO_ONLY_WORDS += ("Demo data is deleted",)
 
 
 def make_live_root(tmp_path: Path, config_name: str, own_text: bool = True) -> Path:

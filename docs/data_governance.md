@@ -1,0 +1,93 @@
+# Data governance
+
+What this app stores, where, for how long, and who can delete it. Drafted by an agent; to be edited.
+The public demo and a real study are very different here, so they are described separately.
+
+## What is stored
+
+For each session (one participant in one study):
+
+- A row in `sessions`: a random session id, a hash of the session token (never the token), the
+  participant id and experiment id from the link, the participant type (`human`, `human_demo`,
+  `bot`, `llm_agent` or `simulated`), the counterbalancing cell, the random seed, status and
+  timestamps, the git commit of the code, and the whole frozen session state as JSON. The state
+  includes the study's answer keys, so it never leaves the server.
+- Rows in `responses`: one per answered step, with the chosen option, whether it was correct, the
+  time taken, the aid shown and its source, the free-text recall and scratch pad text when the
+  study records them, and the browser events the study asks for (paste, copy, leaving the page).
+  The events are stored inside the response rows.
+- A row in `studies` (the config snapshot) and in `assignment_counters` (how many sessions a config
+  version has allocated).
+
+Not stored by the app: names, email addresses or IP addresses. The start rate limit keeps client
+IP addresses in memory only, briefly (an hour at most), never in the database. The API runs uvicorn
+with its access log turned off (`--no-access-log`), so it writes no per-request lines; application
+error logs are kept. The hosting provider (Render) may keep its own request logs, which include
+client IP addresses and paths, under its own retention; the app cannot see or delete them. A real
+study should check its provider's log retention and set it to match the study's retention.
+Participants are told not to type personal details.
+
+All of it is in the database named by `DATABASE_URL` (managed Postgres on the Render deployment).
+The shared demo dataset is a separate SQLite file built by `cli demo-dataset`.
+
+## Retention
+
+### Demo copy (`mode: demo`)
+
+All content is invented and nothing is real research data. A visitor's session (`human_demo`) is
+deleted 24 hours after it started, with its responses and events, whether it was finished or not.
+The demo consent and debrief texts say so ("Demo data is deleted after 24 hours."), and so does
+the data-policy sentence of "About this copy".
+
+What is never deleted by this job:
+
+- sessions in a `live` study;
+- the shared demo dataset (simulated people and scripted-bot sessions, marked `shared_dataset`),
+  including the undeclared bots, which are stored as `human_demo` like a visitor;
+- other participant types (`human`, `bot`, `llm_agent`, `simulated`) outside that dataset.
+
+The cleanup runs when the API starts and then every 15 minutes (`DEMO_CLEANUP_INTERVAL_MINUTES`),
+so a session can live a little longer than 24 hours, never much. You can also run it by hand:
+
+```
+uv run python -m cli cleanup-demo --dry-run      # count what would go, delete nothing
+uv run python -m cli cleanup-demo --yes          # delete it (uses DATABASE_URL; prints the database first)
+```
+
+Caps: in demo mode `caps.max_sessions` counts the sessions that still exist, so deleting frees up
+room. The assignment counter is not reset: it keeps counting up and only decides which cell the
+next session gets (cell number = counter modulo the number of cells). After a deletion the sessions
+that remain are therefore not perfectly balanced across cells; for a demo that does not matter, and
+the counter is not used for the cap in demo mode. In live mode the counter and the cap work as
+before and nothing is deleted.
+
+### Live study (`mode: live`)
+
+The app never deletes live data by itself. Retention is whatever the study's own data governance
+says; this page is only the template for it. A session is kept until the researcher deletes it.
+
+## Who can delete
+
+- Demo: the cleanup job (automatic) or anyone with access to the deployment who runs
+  `cli cleanup-demo`. A visitor cannot delete or export anything through the web.
+- Live: only the person running the deployment, directly in the database. There is no delete
+  button, no participant-facing deletion route and no researcher dashboard deletion yet.
+  Backups made by the hosting provider are outside the app's control.
+
+## What a real study needs before launch
+
+Not provided by this repository; the researcher is responsible:
+
+1. Ethics approval and consent and debrief wording written by the researcher (the launch guard
+   refuses live mode with the built-in text).
+2. A named data controller, a legal basis, and a retention period written down, with a date when
+   the data is deleted or anonymised.
+3. A way for a participant to ask for their data to be deleted, and a person who answers (the
+   participant id is the key: sessions are found by it).
+4. A decision on what the study records (scratch pad text, browser events) matching the consent
+   text, and no personal details collected.
+5. The hosting provider's request log retention checked and set (IP addresses may be in it).
+6. Hosting in a suitable region with a data processing agreement if the provider needs one, and
+   a backup and restore policy with the same retention.
+7. Real materials instead of the invented demo ones, and the demo deployment kept separate from
+   the live one.

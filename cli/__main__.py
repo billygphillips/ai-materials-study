@@ -1,5 +1,5 @@
 """Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`,
-`demo-dataset` and `completion-codes`.
+`demo-dataset`, `completion-codes` and `cleanup-demo`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
@@ -268,6 +268,37 @@ def _completion_codes(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cleanup_demo(args: argparse.Namespace) -> int:
+    import os
+    from datetime import UTC, datetime
+
+    from api.cleanup import DEMO_RETENTION, cleanup_demo_data
+    from api.db import make_engine
+
+    url = args.database_url or os.environ.get("DATABASE_URL")
+    if not url:
+        print("ERROR  give --database-url or set DATABASE_URL")
+        return 1
+    from sqlalchemy.engine import make_url
+
+    print(f"Database: {make_url(url).render_as_string(hide_password=True)}")
+    if not args.dry_run and not args.yes:
+        print("ERROR  this deletes data: add --yes to confirm, or --dry-run to only count")
+        return 1
+    engine = make_engine(url)
+    try:
+        result = cleanup_demo_data(engine, now=datetime.now(UTC), dry_run=args.dry_run)
+    finally:
+        engine.dispose()
+    verb = "would delete" if result.dry_run else "deleted"
+    hours = int(DEMO_RETENTION.total_seconds() // 3600)
+    print(
+        f"OK  {verb} {result.sessions} demo sessions older than {hours} hours "
+        f"({result.responses} responses, {result.events} events)"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m cli", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -422,6 +453,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--complete-only", action="store_true", help="leave out sessions that did not complete"
     )
     codes.set_defaults(func=_completion_codes)
+
+    cleanup = sub.add_parser(
+        "cleanup-demo",
+        help="delete demo-visitor sessions older than 24 hours (never live data)",
+        description="Deletes sessions labelled human_demo, in demo-mode studies, older than 24 "
+        "hours, with their responses and events. Never touches live studies or the shared demo "
+        "dataset. The API does this itself at startup and every few minutes; this command is "
+        "for running it by hand. See docs/data_governance.md.",
+    )
+    cleanup.add_argument(
+        "--database-url", default=None, help="default: the DATABASE_URL environment variable"
+    )
+    cleanup.add_argument("--dry-run", action="store_true", help="only count what would be deleted")
+    cleanup.add_argument("--yes", action="store_true", help="confirm the deletion")
+    cleanup.set_defaults(func=_cleanup_demo)
     return parser
 
 

@@ -113,6 +113,23 @@ Browsers that block third-party storage can lose the session token kept for resu
 
 **Test page.** `web/dev/embed-test.html` frames a study link from a plain page: with `npm run dev` in `web/`, open `http://localhost:5173/dev/embed-test.html?src=/s/strategy_demo%3Fparticipant_id%3Dtest1`. It is not part of the build, so it is not on the deployed site.
 
+## Deleting demo data after 24 hours
+On a demo copy, a visitor's session (`human_demo`) is deleted 24 hours after it started, with its responses and browser events. Only studies with `mode: demo` are touched, and never the shared demo dataset (its sessions are marked `shared_dataset` by `cli demo-dataset`) or any live data. Migration `0006` adds that column; existing rows get false.
+
+The API runs the cleanup once when it starts and then every `DEMO_CLEANUP_INTERVAL_MINUTES` (default 15) in a background task, so a session can outlive 24 hours by up to that interval. A background task is used instead of a check before each session start because it adds no work to a visitor's request and is safe with several requests or API processes: deleting rows that are already gone changes nothing. Failures are logged (`demo cleanup failed`) and the task carries on. A sleeping or restarted service catches up at its next start.
+
+By hand (uses `DATABASE_URL`, or `--database-url`):
+```
+uv run python -m cli cleanup-demo --dry-run   # prints what would be deleted
+uv run python -m cli cleanup-demo --yes     # without --yes (or --dry-run) it refuses
+```
+It prints the target database (password hidden) first and reports the rows it really deleted.
+
+**IP addresses and logs:** the app stores no IP addresses (the start rate limit keeps them in memory only, briefly). The image starts uvicorn with `--no-access-log`, so no per-request lines are written by the app; error logs stay. Render may keep its own request logs with client IPs: a real study should check and set its provider's log retention.
+
+**Older dataset files:** a demo dataset file built before migration `0006` has unmarked rows (`shared_dataset` false), so the cleanup would delete its undeclared bots. Rebuild it with `cli demo-dataset` before the cleanup runs against it.
+In demo mode the session cap counts only sessions that still exist, so deletion frees room. The assignment counter is not reset (it only picks the cell), so after deletions the remaining sessions are not perfectly balanced across conditions. Live caps are unchanged. See `docs/data_governance.md`.
+
 ## Client IP and the start rate limit
 The API limits session starts per client IP. Behind Render's proxy the socket peer is the proxy, so the image runs uvicorn with `--proxy-headers` and `FORWARDED_ALLOW_IPS` (set to `*` in `render.yaml`, which is safe only because the API is reachable solely through Render's proxy). Then uvicorn takes the client address from `X-Forwarded-For`.
 

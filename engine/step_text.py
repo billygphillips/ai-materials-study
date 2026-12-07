@@ -14,6 +14,8 @@ from __future__ import annotations
 from engine.config import StudyConfig
 
 DEMO_NOTE = "Nothing you enter is used in research."
+# Demo copies delete visitors' sessions after this long (api/cleanup.py); the sentence says so.
+DEMO_DELETION = "Demo data is deleted after 24 hours."
 
 _FINAL_QUESTIONS = {
     "used_outside_help": (
@@ -70,7 +72,7 @@ def consent_text(config: StudyConfig) -> str:
         _recorded(config),
     ]
     if demo:
-        parts.append(DEMO_NOTE)
+        parts.append(f"{DEMO_NOTE} {DEMO_DELETION}")
     else:
         parts.append("Results are reported for groups of people, not for individuals.")
     parts.append("Press continue to agree and take part.")
@@ -116,7 +118,9 @@ def complete_text(config: StudyConfig) -> str:
         return config.flow.step_text.complete
     parts = ["Thank you for taking part. Your answers are saved."]
     if config.mode == "demo":
-        parts.append("This demonstration showed how a short study works. " + DEMO_NOTE)
+        parts.append(
+            "This demonstration showed how a short study works. " + DEMO_NOTE + " " + DEMO_DELETION
+        )
     else:
         parts.append(
             "The study looked at how people solve short puzzles under different conditions. "

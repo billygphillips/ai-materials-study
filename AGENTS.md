@@ -44,10 +44,11 @@ uv run python -m cli analyze sim.csv --secondary           # plus the clustered 
 uv run python -m cli power config/strategy_demo.yaml --effect-pp 10 --n-max 120 --step 20  # power curve and smallest n for 80% (quick: 40 runs; use --reps 500 for a planning number)
 uv run python -m cli bots config/strategy_demo.yaml --n 20 # scripted bots through the API on a private SQLite database; prints labels and flags
 uv run python -m cli demo-dataset --database-url sqlite:///demo_dataset.db  # shared demo dataset (simulated people + bot runs) into a NEW SQLite file; never the live database
+uv run python -m cli cleanup-demo --dry-run   # count (or, without --dry-run, delete) demo-visitor sessions older than 24 hours; never live data or the shared dataset
 # Planned (not built yet):
 uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 ```
-(`validate`, `schema`, `simulate`, `analyze`, `power`, `bots` and `demo-dataset` exist; the commands under "Planned" are the target interface. Update this list if they change.)
+(`validate`, `schema`, `simulate`, `analyze`, `power`, `bots`, `demo-dataset` and `cleanup-demo` exist; the commands under "Planned" are the target interface. Update this list if they change.)
 
 ## How to create a new study (for researchers and agents)
 1. Copy a config from `config/` and edit it (design, task types, flow, checks, exclusions, analysis).

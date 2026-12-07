@@ -48,7 +48,10 @@ def assign(
         raise AssignmentError("there are no cells to assign")
     if counter < 0:
         raise AssignmentError("counter must not be negative")
-    if counter >= config.caps.max_sessions:
+    # In demo mode the cap is decided by counting the sessions that still exist (the demo
+    # deletes old ones, see api/cleanup), and the counter only picks the cell: it keeps
+    # growing after deletions, so it is not compared with the cap. Live: counter and cap agree.
+    if config.mode == "live" and counter >= config.caps.max_sessions:
         raise AssignmentError(
             f"the study is full: {counter} sessions allocated, max_sessions is "
             f"{config.caps.max_sessions}"
