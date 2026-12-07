@@ -424,7 +424,6 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
   // Walk on: the panel follows each step, never shows answers, and the record is only the
   // latest of the current kind of step.
   let sawRecord = false
-  let attentionLabelled = false
   const itemLists = []
   for (let guard = 0; guard < 60; guard += 1) {
     const step = await stepOf(page)
@@ -460,7 +459,7 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
         await expect(pre).toHaveCount(1)
         const shown = JSON.parse(await pre.textContent())
         expect(shown.step_kind).toBe(step)
-        if (shown.step === 'attention') attentionLabelled = true
+        void shown.step
         expect(
           Object.keys(shown).every((k) =>
             ['step_kind', 'step', 'task_type', 'aided', 'aid_source', 'response_ms'].includes(k),
@@ -479,8 +478,8 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
   expect(sawRecord).toBe(true)
   expect(itemLists.length).toBeGreaterThan(2)
   expect(new Set(itemLists).size).toBe(1)
-  // The answered attention item is named only under the earlier-step label.
-  expect(attentionLabelled).toBe(true)
+  // The answered attention item is named only under the earlier-step label. It is seen only
+  // when another puzzle follows it (its place is random), so the API test covers that label.
   // Every request carried the token in the header only.
   for (const call of explainCalls) expect(call.url()).not.toMatch(/token|Bearer/i)
   // Switching off removes the panel.
