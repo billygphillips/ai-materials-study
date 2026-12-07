@@ -165,12 +165,24 @@ test('labels from a config are shown as text, not markup', () => {
   assert.equal(spec.layout.yaxis.ticktext[0], '&lt;img src=x&gt;')
 })
 
-test('the tour has seven steps; Design steps come before Results steps', () => {
-  assert.equal(TOUR_LENGTH, 7)
+test('the tour has ten steps: Design, Results, then Setup, Data and Export', () => {
+  assert.equal(TOUR_LENGTH, 10)
   assert.deepEqual(
     TOUR_STEPS.map((s) => s.page),
-    ['design', 'design', 'design', 'results', 'results', 'results', 'results'],
+    [
+      'design',
+      'design',
+      'design',
+      'results',
+      'results',
+      'results',
+      'results',
+      'setup',
+      'data',
+      'export',
+    ],
   )
+  assert.equal(new Set(TOUR_STEPS.map((s) => s.target)).size, TOUR_LENGTH)
   assert.ok(TOUR_STEPS.every((s) => s.title && s.body))
 })
 
@@ -210,7 +222,7 @@ test('keys: arrows move, Escape closes, form controls keep their arrows', () => 
 test('"?tour=N" starts at step N', () => {
   assert.equal(stepFromQuery('4'), 3)
   assert.equal(stepFromQuery('0'), null)
-  assert.equal(stepFromQuery('8'), null)
+  assert.equal(stepFromQuery('11'), null)
   assert.equal(stepFromQuery('x'), null)
   assert.equal(stepFromQuery(null), null)
 })

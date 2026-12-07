@@ -23,6 +23,12 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#114)
+- Done (branch `feat/dashboard-sections`): dashboard Setup, Data and Export (`api/routes_dashboard.py` routes `/setup`, `/data`, `/export`; `api/export.py` builds the zip with a data dictionary generated from model field descriptions; `info` descriptions on the `sessions` columns), pages `SetupPage`, `DataPage`, `ExportPage`, tour of 10 steps, `/studies/:id` redirects to `/setup`, tests (`tests/test_dashboard_sections.py`, unit, `web/e2e/dashboard.spec.js`), docs page `export.md`, decision in `docs/architecture.md`.
+- Not done: Power (split off into its own follow-up issue; the section is still one sentence); the docs-site data dictionary page is still a stub (the dictionary is in the bundle); no `cli export` command.
+- Next: Power section, then #53, #55, #72.
+
+### Earlier session (#107)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#107)
 - Done (branch `feat/explain-decisions`): explain route returns `decisions` and `decisions_by_kind` from `engine/step_text.explain_decisions` (config-driven: design type and counterbalancing, server scoring, practice not scored, comprehension attempt limit, scratch pad only when recorded, attention item without naming it, aid label and display, exclusions fixed in advance); the panel shows them under "Design decisions behind it" (practice-feedback screen uses the practice list). Tests: engine, API, web unit, e2e. Learning note C17. Strings listed on #69.
 - Not done: nothing from the issue.

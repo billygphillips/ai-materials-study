@@ -114,27 +114,91 @@ class StudySession(Base):
         ),
     )
 
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)  # random, not guessable
+    id: Mapped[str] = mapped_column(
+        String(32),
+        primary_key=True,
+        info={"description": "Session id: random, not guessable; joins the three files."},
+    )  # random, not guessable
     study_pk: Mapped[int] = mapped_column(ForeignKey("studies.id"), index=True)
     # Copied from the study row so the unique index above can name it directly.
     study_id: Mapped[str] = mapped_column(String(100))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)  # SHA-256 hex
-    participant_id: Mapped[str] = mapped_column(String(200))
-    experiment_id: Mapped[str] = mapped_column(String(200))
-    participant_type: Mapped[str] = mapped_column(String(20))
-    cell_id: Mapped[str] = mapped_column(String(100))
-    seed: Mapped[int] = mapped_column(BigInteger)
-    demo_chosen: Mapped[bool] = mapped_column(Boolean, default=False)
+    participant_id: Mapped[str] = mapped_column(
+        String(200),
+        info={
+            "description": (
+                "Participant id as given in the study link (a platform id for live "
+                "studies); bots and agents use their own labels."
+            )
+        },
+    )
+    experiment_id: Mapped[str] = mapped_column(
+        String(200),
+        info={
+            "description": (
+                "Experiment id from the study link; empty or a default when the link had none."
+            )
+        },
+    )
+    participant_type: Mapped[str] = mapped_column(
+        String(20),
+        info={
+            "description": (
+                "Who took the session: human, human_demo (a demo visitor), bot (a "
+                "scripted bot), llm_agent or simulated. Analyse each type on its own; "
+                "never pool them."
+            )
+        },
+    )
+    cell_id: Mapped[str] = mapped_column(
+        String(100), info={"description": "Counterbalancing cell the session was assigned."}
+    )
+    seed: Mapped[int] = mapped_column(
+        BigInteger,
+        info={"description": "Seed that produced the session's selection of items and aids."},
+    )
+    demo_chosen: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        info={
+            "description": (
+                "True when a demo visitor chose their own condition, so it was not "
+                "randomised; always excluded."
+            )
+        },
+    )
     revision: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(
+        String(20), info={"description": "in_progress, complete or screened_out."}
+    )
     state: Mapped[dict[str, Any]] = mapped_column(JsonType)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime)
-    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, info={"description": "When the session started (UTC)."}
+    )
+    ended_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime,
+        default=None,
+        info={"description": "When the session ended (UTC); empty while in progress."},
+    )
     # The commit of the code that started the session (for provenance); null if unknown.
-    git_commit: Mapped[str | None] = mapped_column(String(100), default=None)
+    git_commit: Mapped[str | None] = mapped_column(
+        String(100),
+        default=None,
+        info={"description": "Commit of the code that started the session; empty if unknown."},
+    )
     # True for the sessions of the shared demo dataset (`cli demo-dataset` marks them). The
     # demo cleanup never deletes them, even the undeclared bots stored as `human_demo`.
-    shared_dataset: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    shared_dataset: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
+        info={
+            "description": (
+                "True for sessions of the shared demo dataset (simulated people and bot "
+                "runs produced through the real API)."
+            )
+        },
+    )
 
 
 class ResponseRow(Base):

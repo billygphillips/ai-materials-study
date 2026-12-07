@@ -103,38 +103,50 @@ test('the tour opens on first visit, waits for Generate, and follows the keyboar
   await page.goto('/studies/strategy_demo/design')
   const box = page.getByRole('dialog', { name: 'The study dashboard' })
   await expect(box).toBeVisible()
-  await expect(box).toContainText('Guided tour · step 1 of 7')
+  await expect(box).toContainText('Guided tour · step 1 of 10')
   // Focus is in the box; no backdrop (the page behind is not covered).
   await expect(box.getByRole('heading')).toBeFocused()
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 2 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 2 of 10')).toBeVisible()
   await expect(page.locator('section[aria-labelledby="design-cells"]')).toHaveClass(/tour-target/)
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 3 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 3 of 10')).toBeVisible()
   await page.keyboard.press('ArrowLeft')
-  await expect(page.getByText('Guided tour · step 2 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 2 of 10')).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   // Step 4 is on Results and waits for Generate.
   await expect(page).toHaveURL(/\/studies\/strategy_demo\/results$/)
-  await expect(page.getByText('Guided tour · step 4 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 4 of 10')).toBeVisible()
   const next = page.getByRole('button', { name: 'Next' })
   await expect(next).toBeDisabled()
   await expect(page.getByText('Next is enabled once you have generated a dataset.')).toBeVisible()
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 4 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 4 of 10')).toBeVisible()
   await page.getByRole('button', { name: 'Generate' }).click()
   await expect(next).toBeEnabled()
   // Arrow keys in a slider move the slider, not the tour.
   await page.getByLabel('True aid effect (points)').focus()
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 4 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 4 of 10')).toBeVisible()
   await next.focus()
   await next.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 5 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 5 of 10')).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 7 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 7 of 10')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/\/setup$/)
+  await expect(page.getByText('Guided tour · step 8 of 10')).toBeVisible()
+  await expect(page.locator('section[aria-labelledby="setup-validation"]')).toHaveClass(
+    /tour-target/,
+  )
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/\/data$/)
+  await expect(page.getByText('Guided tour · step 9 of 10')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/\/export$/)
+  await expect(page.getByText('Guided tour · step 10 of 10')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Finish' })).toBeVisible()
   await page.getByRole('button', { name: 'Finish' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -142,14 +154,14 @@ test('the tour opens on first visit, waits for Generate, and follows the keyboar
   // Escape closes it; the sidebar restarts it from step 1.
   await page.getByRole('button', { name: 'Restart guided tour' }).click()
   await expect(page).toHaveURL(/\/design$/)
-  await expect(page.getByText('Guided tour · step 1 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 1 of 10')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Restart guided tour' })).toBeFocused()
 
   // A link with ?tour=5 opens at step 5 (the dataset is still there, so the step can show it).
   await page.goto('/studies/strategy_demo/design?tour=2')
-  await expect(page.getByText('Guided tour · step 2 of 7')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 2 of 10')).toBeVisible()
   await expect(page).toHaveURL(/\/design$/)
 })
 
@@ -219,5 +231,88 @@ test('live copy: the dashboard asks for the researcher token and sends it in a h
   // The stubbed list accepted the token; the real API (a demo copy) ignores it.
   await expect(page.getByRole('heading', { name: 'Results', level: 1 })).toBeVisible()
   expect(seen).toEqual(['good-token'])
+  expect(page.url()).not.toContain('good-token')
+})
+
+// Setup, Data and Export (#114) --------------------------------------------------------------
+
+test('Setup: the config summary, validation and the hash from the API', async ({ page }) => {
+  await page.goto('/studies/strategy_demo')
+  await expect(page.getByRole('heading', { name: 'Setup', level: 1 })).toBeVisible()
+  await expect(page.getByRole('status').first()).toContainText('Passes')
+  const config = page.locator('section[aria-labelledby="setup-config"]')
+  await expect(config).toContainText('AI-written strategy (ai) vs No aid (none)')
+  await expect(config).toContainText('failed_attention_item')
+  await expect(config).toContainText('160 sessions at most')
+  await expect(config.locator('.hash-full')).toHaveText(/^[0-9a-f]{64}$/)
+  const items = page.locator('section[aria-labelledby="setup-items"] tbody tr')
+  await expect(items).toHaveCount(3)
+  await expect(page.locator('section[aria-labelledby="setup-flow"]')).toContainText('consent')
+})
+
+test('Data: sessions are listed by participant type, never as one pooled row', async ({ page }) => {
+  await page.goto('/studies/strategy_demo/data')
+  await expect(page.getByRole('heading', { name: 'Data', level: 1 })).toBeVisible()
+  await expect(page.locator('section[aria-labelledby="data-sessions"]')).toBeVisible()
+  await expect(page.getByText('no participant identifiers on this page')).toBeVisible()
+  const rows = page.locator('section[aria-labelledby="data-sessions"] tbody tr')
+  if ((await rows.count()) > 0) {
+    await expect(rows.first().locator('th')).toContainText(/Demo|Human|Bot|People|Bots|visitors/)
+    const names = await rows.locator('th').allTextContents()
+    expect(names.every((n) => !/total|all participants|pooled/i.test(n))).toBeTruthy()
+  } else {
+    await expect(page.getByText('No sessions have been recorded for this study yet.')).toBeVisible()
+  }
+})
+
+test('Export: the button downloads a zip named for the study', async ({ page }) => {
+  await page.goto('/studies/strategy_demo/export')
+  await expect(page.getByRole('heading', { name: 'Export', level: 1 })).toBeVisible()
+  await expect(page.getByText('sessions.csv')).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download the export bundle' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^strategy_demo_[0-9a-f]{8}_export\.zip$/)
+  const path = await file.path()
+  const { readFileSync } = await import('node:fs')
+  expect(readFileSync(path).subarray(0, 2).toString()).toBe('PK')
+  await expect(page.getByText(/^Downloaded strategy_demo_/)).toBeVisible()
+})
+
+test('Setup, Data and Export work from the keyboard and do not scroll sideways at 390px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/studies/strategy_demo')
+  const over = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(await over()).toBe(0)
+  await page.getByRole('link', { name: 'Data' }).click()
+  await expect(page.getByRole('heading', { name: 'Data', level: 1 })).toBeVisible()
+  expect(await over()).toBe(0)
+  await page.getByRole('link', { name: 'Export' }).click()
+  const button = page.getByRole('button', { name: 'Download the export bundle' })
+  await button.focus()
+  await expect(button).toBeFocused()
+  expect(await over()).toBe(0)
+})
+
+test('live copy: the export is requested with the researcher token in a header', async ({
+  page,
+}) => {
+  await page.route('**/api/about', (route) => route.fulfill({ json: LIVE_ABOUT }))
+  await page.route('**/api/studies', (route) => route.fulfill({ json: { studies: [] } }))
+  let sent = null
+  await page.route('**/api/studies/strategy_demo/export', async (route) => {
+    sent = route.request().headers()['x-researcher-token'] ?? null
+    await route.continue()
+  })
+  await page.goto('/studies/strategy_demo/export')
+  await page.getByRole('button', { name: 'Researcher access' }).click()
+  await page.getByLabel('Researcher token').fill('good-token')
+  await page.getByRole('button', { name: 'Show studies' }).click()
+  await page.getByRole('button', { name: 'Download the export bundle' }).click()
+  await expect(page.getByText(/^Downloaded /)).toBeVisible()
+  expect(sent).toBe('good-token')
   expect(page.url()).not.toContain('good-token')
 })

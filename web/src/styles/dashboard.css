@@ -310,3 +310,8 @@ table.results th[scope='row'] {
 table.results th[scope='col'] {
   white-space: nowrap;
 }
+
+.hash-full {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}

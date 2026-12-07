@@ -16,7 +16,11 @@ work starts), at most `SIMULATIONS_PER_HOUR` runs per address, and one run at a 
 server (a second request while one is running gets a 503, not a queue). Seeded: the same
 study, parameters and seed give the same numbers.
 
-Nothing returned contains an item, an answer key or a participant's answers: only design cells
+`GET /setup`, `GET /data` and `GET /export` (#114) read the study's config and its stored
+sessions. `/data` reports every participant type on its own, never pooled. `/export` is the zip
+built by `api/export.py`. All three sit behind the same researcher-token dependency.
+
+The JSON routes return no item, answer key or participant's answers: only design cells
 and aggregate numbers.
 """
 
@@ -24,17 +28,23 @@ from __future__ import annotations
 
 import math
 import threading
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 import engine
-from analysis.analyze import accuracy_by_condition, analyze, sessions_to_frame
+from analysis.analyze import SessionRecord, accuracy_by_condition, analyze, sessions_to_frame
 from analysis.power import cached_yaml
 from analysis.simulate import SimParams, simulate
+from api import export as export_bundle
+from api.models import StudySession
 from api.routes_studies import (
     ConditionInfo,
     require_researcher,
@@ -42,8 +52,11 @@ from api.routes_studies import (
     study_conditions,
 )
 from api.studies import LoadedStudy
-from engine.config import config_hash
+from engine.aids import load_aids
+from engine.config import StudyConfig, config_hash
 from engine.design import BalanceReport, Cell, balance_report
+from engine.materials import MaterialsError, load_items
+from engine.validate import validate_loaded_study
 
 MAX_N = 500  # simulated participants per run (the engine itself allows 5000)
 MAX_BOOTSTRAP = 2000  # bootstrap resamples per interval
@@ -342,3 +355,301 @@ def post_simulation(study_id: str, body: SimulationRequest, request: Request) ->
         raise HTTPException(status_code=429, detail=TOO_MANY)
     settings = request.app.state.settings
     return run_simulation(loaded, body, settings.study_root, settings.git_commit)
+
+
+# ---------------------------------------------------------------- Setup
+
+
+class TaskTypeCounts(BaseModel):
+    task_type: str = Field(description="Task type.")
+    scored_items: int = Field(description="Scored items in the materials file.")
+    practice_items: int = Field(description="Practice items in the materials file.")
+    attention_items: int = Field(description="Attention-check items in the materials file.")
+    aids: int = Field(description="Aids in the aid library for this task type.")
+
+
+class FlowStep(BaseModel):
+    kind: str = Field(description="The kind of step, as recorded in responses.")
+    detail: str = Field(description="One plain sentence on the step, from the config.")
+
+
+class ValidationInfo(BaseModel):
+    ok: bool = Field(description="True when `cli validate` would report no errors.")
+    errors: list[str] = Field(description="Errors from the same checks as `cli validate`.")
+    warnings: list[str] = Field(description="Warnings from the same checks.")
+
+
+class CapsInfo(BaseModel):
+    max_sessions: int = Field(description="Maximum sessions allocated, incomplete included.")
+    starts_per_ip_per_hour: int = Field(description="Session starts allowed per address per hour.")
+    allowlist: bool = Field(description="Whether only listed participant ids may start.")
+
+
+class SetupResponse(BaseModel):
+    study_id: str = Field(description="The study's id.")
+    version: str = Field(description="The config's version.")
+    title: str = Field(description="Researcher-facing title.")
+    mode: Literal["demo", "live"] = Field(description="The study's mode.")
+    config_hash: str = Field(description="SHA-256 of the normalised config.")
+    design: Literal["within", "between"] = Field(description="Within or between design.")
+    conditions: list[ConditionInfo] = Field(description="Conditions, labelled by aid source.")
+    aid_label: str = Field(description="What participants see the aid called.")
+    aid_display: str = Field(description="Where the aid is shown.")
+    aid_selection: str = Field(description="How aids are chosen.")
+    task_types: list[TaskTypeCounts] = Field(description="Item and aid counts per task type.")
+    materials_fake: bool = Field(description="True if any item or aid is flagged as invented.")
+    flow: list[FlowStep] = Field(description="The participant flow, in order.")
+    exclusions: list[str] = Field(description="Exclusion rules, fixed before data collection.")
+    checks: list[str] = Field(description="Data-quality checks switched on.")
+    caps: CapsInfo = Field(description="Limits on sessions.")
+    planned_n: int = Field(description="Planned number of sessions.")
+    primary_analysis: str = Field(description="Name of the planned primary analysis.")
+    secondary_analyses: list[str] = Field(description="Secondary analyses.")
+    validation: ValidationInfo = Field(description="Result of the study checks, run now.")
+
+
+def _flow_steps(config: StudyConfig) -> list[FlowStep]:
+    flow, design, mat = config.flow, config.design, config.materials
+    steps: list[FlowStep] = []
+    if flow.consent:
+        steps.append(FlowStep(kind="consent", detail="Consent, before anything is recorded."))
+    steps.append(FlowStep(kind="instructions", detail="Instructions."))
+    if config.practice_items:
+        steps.append(
+            FlowStep(
+                kind="practice",
+                detail=f"{config.practice_items} practice items with feedback, never scored.",
+            )
+        )
+    check = flow.comprehension_check
+    if check is not None:
+        pass_rule = "must pass" if check.must_pass else "may fail"
+        steps.append(
+            FlowStep(
+                kind="comprehension",
+                detail=f"{len(check.questions)} questions, {check.max_attempts} attempts, "
+                f"{pass_rule}.",
+            )
+        )
+    shown = {
+        "before_block": "an aid step before each aided block",
+        "with_each_item": "the aid beside each aided item",
+        "both": "an aid step before each aided block and the aid beside each item",
+    }[mat.aid_display]
+    steps.append(
+        FlowStep(
+            kind="item",
+            detail=f"{len(design.task_types)} blocks of {design.items_per_block} scored items "
+            f"(one per task type); {shown}.",
+        )
+    )
+    if flow.worked_example:
+        steps.append(FlowStep(kind="example", detail="A worked example before each aided block."))
+    if config.checks.attention_item:
+        steps.append(FlowStep(kind="item", detail="One attention-check item among the items."))
+    if flow.recall_question_per_block:
+        steps.append(FlowStep(kind="recall", detail="A recall question after each block."))
+    if flow.feedback_after_block:
+        steps.append(FlowStep(kind="feedback", detail="Feedback after each block."))
+    for name in flow.final_questions:
+        steps.append(FlowStep(kind="final", detail=f"Final question: {name}."))
+    steps.append(FlowStep(kind="complete", detail="Completion screen."))
+    return steps
+
+
+def _task_counts(config: StudyConfig, root: str) -> tuple[list[TaskTypeCounts], bool]:
+    try:
+        items = load_items(Path(root) / config.materials.problems)
+        aids = load_aids(Path(root) / config.materials.aid_library)
+    except (MaterialsError, OSError):
+        return [], False
+    rows = []
+    for task in config.design.task_types:
+        mine = [i for i in items if i.task_type == task]
+        rows.append(
+            TaskTypeCounts(
+                task_type=task,
+                scored_items=sum(1 for i in mine if not i.is_practice and not i.is_attention),
+                practice_items=sum(1 for i in mine if i.is_practice),
+                attention_items=sum(1 for i in mine if i.is_attention),
+                aids=sum(1 for a in aids if a.task_type == task),
+            )
+        )
+    fake = any(i.is_fake for i in items) or any(a.is_fake for a in aids)
+    return rows, fake
+
+
+def _rule_name(rule: object) -> str:
+    return (
+        rule if isinstance(rule, str) else " ".join(map(str, next(iter(rule.model_dump().items()))))
+    )  # type: ignore[attr-defined]
+
+
+@router.get("/setup", response_model=SetupResponse, summary="The study's config summary")
+def get_setup(study_id: str, request: Request) -> SetupResponse:
+    loaded = _loaded(request, study_id)
+    config, root = loaded.config, request.app.state.settings.study_root
+    # The same checks as `cli validate`, run again now so a changed materials file shows up.
+    report = validate_loaded_study(config, (), Path(root), config.study_id)
+    tasks, fake = _task_counts(config, root)
+    checks = config.checks
+    on = [
+        f"attention item ({'on' if checks.attention_item else 'off'})",
+        f"minimum {checks.min_seconds_per_item:g} seconds per item",
+        f"honeypot field ({'on' if checks.honeypot_field else 'off'})",
+        "events logged: " + (", ".join(checks.log_events) or "none"),
+    ]
+    return SetupResponse(
+        study_id=config.study_id,
+        version=config.version,
+        title=config.title,
+        mode=config.mode,
+        config_hash=config_hash(config),
+        design=config.design.type,
+        conditions=study_conditions(config, root),
+        aid_label=config.materials.aid_label,
+        aid_display=config.materials.aid_display,
+        aid_selection=config.materials.aid_selection,
+        task_types=tasks,
+        materials_fake=fake,
+        flow=_flow_steps(config),
+        exclusions=[_rule_name(r) for r in config.exclusions],
+        checks=on,
+        caps=CapsInfo(
+            max_sessions=config.caps.max_sessions,
+            starts_per_ip_per_hour=config.caps.starts_per_ip_per_hour,
+            allowlist=config.participants.allowlist is not None,
+        ),
+        planned_n=config.analysis.planned_n,
+        primary_analysis=config.analysis.primary,
+        secondary_analyses=list(config.analysis.secondary),
+        validation=ValidationInfo(
+            ok=report.ok, errors=list(report.errors), warnings=list(report.warnings)
+        ),
+    )
+
+
+# ---------------------------------------------------------------- Data
+
+
+class TypeCounts(BaseModel):
+    participant_type: str = Field(description="Kind of participant. Types are never pooled.")
+    in_progress: int = Field(description="Sessions still in progress.")
+    complete: int = Field(description="Sessions that reached the end.")
+    screened_out: int = Field(description="Sessions screened out.")
+    total: int = Field(description="All sessions of this type.")
+    excluded: int = Field(description="Sessions the exclusion rules leave out.")
+    kept: int = Field(description="Sessions the exclusion rules keep.")
+
+
+class ReasonRow(BaseModel):
+    participant_type: str = Field(description="Kind of participant.")
+    kind: Literal["exclusion", "flag"] = Field(description="An exclusion rule or a quality flag.")
+    name: str = Field(description="Rule or flag name.")
+    sessions: int = Field(description="Sessions of this type it applies to.")
+
+
+class DataResponse(BaseModel):
+    study_id: str = Field(description="The study's id.")
+    version: str = Field(description="The config's version.")
+    mode: Literal["demo", "live"] = Field(description="The study's mode.")
+    config_hash: str = Field(description="SHA-256 of the normalised config.")
+    data: Literal["demo", "study"] = Field(description="demo for a demo study, else study.")
+    config_hashes: list[str] = Field(description="Config hashes the stored sessions carry.")
+    sessions: list[TypeCounts] = Field(description="Sessions by status, per participant type.")
+    reasons: list[ReasonRow] = Field(description="Exclusion rules and quality flags, per type.")
+    accuracy: list[AccuracyRow] = Field(description="Accuracy by condition, per type.")
+    unreadable: int = Field(description="Sessions in an older stored format, not analysed.")
+
+
+DATA_BOOTSTRAP = 500  # resamples for the accuracy intervals (fixed, seeded)
+
+
+@router.get("/data", response_model=DataResponse, summary="Sessions, flags and accuracy")
+def get_data(study_id: str, request: Request) -> DataResponse:
+    loaded = _loaded(request, study_id)
+    config, root = loaded.config, request.app.state.settings.study_root
+    with Session(request.app.state.engine) as db:
+        rows = list(db.scalars(select(StudySession).where(StudySession.study_id == study_id)))
+    judged = export_bundle.judge_sessions(rows)
+    types = sorted({r.participant_type for r in rows})
+    statuses = {t: Counter(r.status for r in rows if r.participant_type == t) for t in types}
+    excluded = Counter(j.row.participant_type for j in judged if j.verdict and j.verdict.excluded)
+    sessions = [
+        TypeCounts(
+            participant_type=t,
+            in_progress=statuses[t]["in_progress"],
+            complete=statuses[t]["complete"],
+            screened_out=statuses[t]["screened_out"],
+            total=sum(statuses[t].values()),
+            excluded=excluded[t],
+            kept=sum(statuses[t].values()) - excluded[t],
+        )
+        for t in types
+    ]
+    counts: Counter[tuple[str, str, str]] = Counter()
+    for j in judged:
+        if j.verdict is None:
+            continue
+        for reason in j.verdict.reasons:
+            counts[(j.row.participant_type, "exclusion", reason.split(":")[0])] += 1
+        for flag in j.verdict.quality.flags:
+            counts[(j.row.participant_type, "flag", flag.name)] += 1
+    reasons = [
+        ReasonRow(participant_type=t, kind=k, name=n, sessions=c)  # type: ignore[arg-type]
+        for (t, k, n), c in sorted(counts.items())
+    ]
+    records = [
+        SessionRecord(j.row.participant_id, j.row.participant_type, j.state)
+        for j in judged
+        if j.state is not None
+    ]
+    accuracy: list[AccuracyRow] = []
+    if records:
+        frame = sessions_to_frame(records)
+        label = {c.aided: c.label for c in study_conditions(config, root)}
+        table = accuracy_by_condition(frame, n_boot=DATA_BOOTSTRAP, seed=0)
+        order = {t: i for i, t in enumerate(config.design.task_types)}
+        table = table.assign(order=table["task_type"].map(order)).sort_values(
+            ["participant_type", "order", "aided"]
+        )
+        accuracy = [_accuracy_row(r, label) for r in table.itertuples(index=False)]
+    return DataResponse(
+        study_id=config.study_id,
+        version=config.version,
+        mode=config.mode,
+        config_hash=config_hash(config),
+        data="demo" if config.mode == "demo" else "study",
+        config_hashes=sorted({j.state.config_hash for j in judged if j.state is not None}),
+        sessions=sessions,
+        reasons=reasons,
+        accuracy=accuracy,
+        unreadable=sum(1 for j in judged if j.state is None),
+    )
+
+
+# ---------------------------------------------------------------- Export
+
+
+@router.get(
+    "/export",
+    summary="Download the export bundle (zip)",
+    response_class=Response,
+    responses={200: {"content": {"application/zip": {}}, "description": "The export bundle."}},
+)
+def get_export(study_id: str, request: Request) -> Response:
+    loaded = _loaded(request, study_id)
+    settings = request.app.state.settings
+    with Session(request.app.state.engine) as db:
+        data = export_bundle.build_bundle(
+            db, config=loaded.config, study_id=study_id, git_commit=settings.git_commit
+        )
+    name = export_bundle.bundle_filename(loaded.config)
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
