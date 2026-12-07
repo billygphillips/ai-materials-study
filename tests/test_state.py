@@ -1009,3 +1009,14 @@ def test_attention_item_has_a_hint_in_aided_hints_demo_and_none_when_unaided() -
         # it is still in "Puzzle N of M" and never scored
         assert seen[step_i].progress.total == 9
         assert next(r for r in state.responses if r.is_attention).correct is None
+
+
+def test_public_state_tells_item_steps_which_events_and_honeypot_the_study_uses() -> None:
+    config, cells = load("strategy_demo")
+    item_state = public_state(first_item_state(config, cells[0]))
+    assert set(item_state.log_events) == set(config.checks.log_events)
+    assert item_state.honeypot_field is config.checks.honeypot_field
+    # Other steps carry neither field.
+    first = public_state(start(config, cells[0]))
+    assert first.log_events is None
+    assert first.honeypot_field is None

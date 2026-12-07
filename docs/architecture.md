@@ -4,6 +4,12 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ## Decisions
 
+### 2026-12-07: The participant screens follow the server's state (#88, #26)
+- **Decision:** the browser shows one screen per `kind` in the public state and nothing else decides the flow. After every submit it shows whatever state the server returns; it never counts steps, never checks an answer and never skips a step. The only local step is the practice feedback page: the server's next state already carries `practice_feedback`, and a Continue button reveals the next screen without a request. Submits freeze their payload: a failed send is retried with exactly the same revision and payload (events included) as long as the answer has not changed, so the server counts it once; a 409 reloads the state. All study text is rendered as React text children (a test fails if any source file sets HTML from a string). The public state gained `log_events` and `honeypot_field` on practice and item steps so the client collects only the events the study records and sends the honeypot on scored items only (the API refuses it on practice).
+- **Why:** the server owns the rules and the answer keys; a client that decides things can disagree with the stored state after a reload, a second tab or a retry. Plain text rendering means a study's own text cannot inject markup.
+- **End-to-end test:** `cd web && npm run e2e` starts uvicorn (SQLite, both demo configs) and the built app and walks a session in each demo study. It runs in CI as its own job (`e2e`, not a required check), about 25 seconds plus the browser download.
+- **Alternatives:** counting steps in the browser (rejected: duplicates the engine); sending every event kind and letting the server filter (rejected: the issue says nothing is sent that the config does not log).
+
 ### 2026-12-07: What blocks a review
 - **Decision:** a Reviewer requests changes only for correctness, security, leaks of answer keys or private data, research rigour, the honesty of participant-facing or docs text, failing checks, missing tests for new behaviour, or the workflow's required files. Style and wording nits are suggestions that do not block; the Architect turns worthwhile ones into follow-up issues. The build order was also changed so the browser screens and the analysis come before hardening for real studies; nothing was dropped.
 - **Why:** several pull requests needed three review rounds, which delayed the screens; the blocking reasons above are the ones that protect a study.

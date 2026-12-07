@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Merged: participant API (#48, PR #52), aid source (#57, PR #78), instructions from the config (#67, PR #80), attention item (#76, PR #81), drafted text (#68, PR #82), API demo and live mode (#25, PR #84). In review: studies' own step text (#83, PR #85). In progress: app shell (#86). Next: participant screens (#88), then #87, #58, #89, #90. Phases A and B are complete (2026-12-06).
+**C. Participant API and screens** (see `private/design.md` section 14). Merged: participant API (#48, PR #52), aid source (#57, PR #78), instructions from the config (#67, PR #80), attention item (#76, PR #81), drafted text (#68, PR #82), API demo and live mode (#25, PR #84). Merged: studies' own step text (#83, PR #85). Merged: app shell (#86, PR #97). In review: participant screens (#88). Next: #58, #89, #90. Phases A and B are complete (2026-12-06).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs scaffold (#59, `docs-site/`, CI job `docs`, Pages deploy) is in review; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -14,11 +14,17 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#88, closes #26)
+- Done (branch `feat/participant-screens`): all participant screens in `web/src/screens/` (one per step kind, chosen by `state.kind`), plain-text rendering (`web/src/plainText.js`, a test forbids setting HTML from strings), submit states with a frozen-payload retry and 409 reload, browser events and honeypot as configured (`web/src/session/`), practice feedback page, resume after reload, phone layout (strategy box closed on phones). `PublicState` gained `log_events` and `honeypot_field` on practice and item steps. `npm run e2e` (Playwright, uvicorn on SQLite, both demo configs, 10 tests, about 20 s) and a CI job `e2e` (not required). Screenshot script `web/scripts/participant-shots.mjs`. All new strings are in `web/src/strings.js` and listed on #69. Learning note C11.
+- Not done: explain mode and embedding (own issues); the completion code or redirect is not shown (the API has no field for it yet); the studies table.
+- Next: #58, #89, #90.
+
+
+### Earlier session (#91)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#91)
 - Done (branch `feat/simulate-analyze`): `analysis/simulate.py` (seeded simulated participants through `make_state` and `advance`, five behaviour profiles, labelled `simulated`), `analysis/analyze.py` (table from sessions, primary within and between analyses with bootstrap CIs, with and without exclusions, split by participant type), `cli simulate` and `cli analyze`, `tests/test_simulate_analyze.py` (including parameter recovery: CI covers the true 10 pp in 91 to 95% of seeded runs, test needs 85%), decision in `docs/architecture.md`, pandas and numpy added. Learning note D1 in `private/LEARNING_NOTES.md`.
 - Not done: the secondary clustered logistic model, response-time analysis and the power curve (design section 9; not in #91); saving simulated sessions to the database.
 - Next: the researcher dashboard, power curve.
-
 
 ### Earlier session (#86, web shell)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#86)

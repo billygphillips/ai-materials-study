@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The participant screens: a whole session in the browser, one screen per step kind (consent, instructions, practice with feedback, comprehension check, aid, worked example, puzzles with the strategy box and scratch pad, recall, group feedback, final question, debrief, screened out), driven only by the state the API returns. Study text is shown as plain text. Submits show their state, retry safely and handle a stale revision; paste, copy, blur and visibility events and the honeypot are sent only as the study configures. The public state now says which events a study logs (`log_events`) and whether items carry the honeypot (`honeypot_field`). `npm run e2e` runs a browser test of a full session in both demo studies against a local API.
 - The web app shell: routing for the studies list, study dashboard and participant session, an API client that keeps the session token out of URLs, shared styles from the style guide, self-hosted Roboto fonts, an app bar and a participant header, and a screenshot script.
 - Phase A (foundations): a Python and React project with continuous integration, a health
   check, a database connection and a live demo site.

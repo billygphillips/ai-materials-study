@@ -106,11 +106,13 @@ def test_events_and_honeypot_never_appear_in_public_state() -> None:
     state = at_first_item(config, cells[0])
     done = submit(state, events=[event("paste")], honeypot="sneaky-bot-text")
     for s in (state, done):
-        dumped = public_state(s).model_dump_json()
-        assert "sneaky-bot-text" not in dumped
-        assert "paste" not in dumped
-        assert "honeypot" not in dumped
-        assert "events" not in dumped
+        public = public_state(s)
+        assert "sneaky-bot-text" not in public.model_dump_json()
+        # What was recorded has no field. The state does carry the study's settings, so the
+        # client knows what to send: which event kinds are logged and whether there is a
+        # honeypot (a yes or no), never a recorded value.
+        assert "events" not in public.model_fields and "honeypot" not in public.model_fields
+        assert public.honeypot_field in (None, True, False)
 
 
 def test_retry_with_datetime_events_is_recognised() -> None:

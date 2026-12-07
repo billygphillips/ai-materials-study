@@ -41,7 +41,10 @@
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-5);
+  padding: var(--space-6) var(--space-5) var(--space-8);
+}
+.pmain .muted {
+  color: var(--text-secondary); /* the lighter grey is under 4.5:1 on the grey panels */
 }
 .pmain h1 {
   font-size: 20px;
@@ -61,8 +64,8 @@
   background: var(--accent-hover);
 }
 .pbtn:disabled {
-  background: var(--border);
-  color: var(--text-muted);
+  background: #bdbdbd;
+  color: #424242;
   cursor: not-allowed;
 }
 .pfield {
@@ -84,7 +87,280 @@
   text-align: center;
 }
 
+/* Screens */
+.pform {
+  display: grid;
+  gap: var(--space-5);
+}
+.pform > * {
+  min-width: 0;
+}
+.pheading {
+  margin: 0;
+  outline: none; /* focus lands here after a step; the page change itself is the cue */
+}
+.plain p {
+  margin: 0 0 var(--space-3);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.plain p:last-child {
+  margin-bottom: 0;
+}
+.progress {
+  display: grid;
+  gap: 6px;
+}
+.progress .progress-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border);
+}
+.bar > div {
+  height: 100%;
+  background: var(--accent);
+}
+.practice-tag {
+  margin: 0;
+  color: var(--demo-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.aidbox {
+  padding: var(--space-4) var(--space-5);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.aidbox summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.aidbox:not([open]) summary::after {
+  content: ' · show';
+  color: var(--accent);
+  white-space: pre;
+}
+.aidbox[open] summary {
+  margin-bottom: 6px;
+}
+.aidbox .plain {
+  font-size: 16px;
+}
+.aidbox-page {
+  font-size: 17px;
+}
+.puzzle {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow-panel);
+}
+.prompt p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.prompt p.ask {
+  margin-top: var(--space-3);
+  margin-bottom: 0;
+  font-weight: 500;
+}
+.opts {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+.opts legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: #fff;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.opt:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.opt input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.opts-static .opt {
+  cursor: default;
+}
+.opt-right {
+  border-color: var(--success);
+  background: #edf7ee;
+}
+.optid {
+  width: 1.2em;
+  font-weight: 500;
+}
+.exnote {
+  margin: var(--space-3) 0 0;
+  color: var(--success);
+  font-weight: 500;
+}
+.subhead {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.scratch {
+  display: grid;
+  gap: 6px;
+}
+.scratch label {
+  font-size: 15px;
+  font-weight: 500;
+}
+.scratch textarea {
+  padding: 10px var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: #fff;
+  font: 15px/1.5 var(--font-mono);
+  resize: vertical;
+}
+.help {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.count {
+  white-space: nowrap;
+}
+/* The honeypot: off screen, not display:none (some bots skip hidden fields). */
+.hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.pactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+.statusbox {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+  min-width: 0;
+}
+.status {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-align: right;
+}
+.status.error {
+  max-width: 460px;
+  color: var(--error);
+  font-weight: 500;
+}
+.notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--demo-bg);
+}
+.qcard {
+  display: grid;
+  gap: var(--space-2);
+}
+.qcard .opts {
+  margin-top: var(--space-2);
+}
+.qlegend {
+  padding: 0;
+  font-size: 14px;
+}
+.qprompt {
+  margin: 0;
+  font-weight: 500;
+}
+.qwrong {
+  box-shadow:
+    inset 3px 0 0 var(--error),
+    var(--shadow-panel);
+}
+.qflag {
+  color: var(--error);
+  font-weight: 500;
+}
+.fb {
+  border-left: 4px solid var(--border);
+}
+.fb-right {
+  border-left-color: var(--success);
+}
+.fb-wrong {
+  border-left-color: var(--warning);
+}
+.fb p:last-child {
+  margin-bottom: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+
 @media (max-width: 600px) {
+  .puzzle {
+    padding: var(--space-4);
+  }
+  .pactions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .statusbox {
+    justify-items: start;
+  }
+  .status {
+    text-align: left;
+  }
+  .pbtn {
+    width: 100%;
+  }
   .pbar {
     flex-wrap: wrap;
     padding: var(--space-2) var(--space-4);
