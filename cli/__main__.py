@@ -217,14 +217,14 @@ def build_parser() -> argparse.ArgumentParser:
         "effect they were generated with.",
     )
     ana.add_argument("data", help="CSV written by `simulate` (or a real export in that format)")
-    ana.add_argument("--n-boot", type=int, default=2000, help="bootstrap resamples (default 2000)")
+    ana.add_argument("--n-boot", type=int, default=1000, help="bootstrap resamples (default 1000)")
     ana.add_argument("--seed", type=int, default=0, help="seed for the bootstrap (default 0)")
     ana.add_argument("--out", default=None, help="also write the results to this CSV")
     ana.add_argument(
         "--secondary",
         action="store_true",
-        help="also print the secondary analysis: logistic regression of correctness on "
-        "condition with task-type effects and participant-clustered SEs (odds ratios)",
+        help="also print the secondary analysis: a logit of each response being correct on the "
+        "aid, with task type as a covariate and participant-clustered errors (odds ratios)",
     )
     ana.set_defaults(func=_analyze)
 
@@ -235,8 +235,9 @@ def build_parser() -> argparse.ArgumentParser:
         "each n, runs the planned primary analysis, and reports the share of runs whose 95%% "
         "bootstrap CI excludes 0 in the direction of the true effect (for an effect of 0, on "
         "either side: the false-positive rate). Seeded and repeatable. The defaults are quick "
-        "(40 runs, 200 resamples; power is then uncertain by up to about 8 pp); for a number "
-        "to plan with try --reps 500 --n-boot 1000, which takes minutes.",
+        "(40 runs; power is then uncertain by up to about 8 pp); for a number to plan with "
+        "try --reps 500, which takes minutes. Fewer bootstrap resamples than the default "
+        "1000 inflate the false-positive rate.",
     )
     pw.add_argument("config", help="path to the study YAML file")
     pw.add_argument("--root", default=None, help="directory the config's paths are relative to")
@@ -245,7 +246,7 @@ def build_parser() -> argparse.ArgumentParser:
     pw.add_argument("--step", type=int, default=20, help="n grid step (default 20)")
     pw.add_argument("--ns", default=None, help="explicit comma-separated n values (overrides)")
     pw.add_argument("--reps", type=int, default=40, help="simulated studies per n (default 40)")
-    pw.add_argument("--n-boot", type=int, default=200, help="bootstrap resamples (default 200)")
+    pw.add_argument("--n-boot", type=int, default=1000, help="bootstrap resamples (default 1000)")
     pw.add_argument("--seed", type=int, default=1, help="seed (default 1)")
     pw.add_argument("--target", type=float, default=0.8, help="target power (default 0.8)")
     pw.add_argument(

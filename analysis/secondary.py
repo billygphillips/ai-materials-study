@@ -22,6 +22,12 @@ import warnings
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
+from scipy.stats import norm
+from statsmodels.tools.sm_exceptions import (
+    ConvergenceWarning,
+    HessianInversionWarning,
+    PerfectSeparationWarning,
+)
 
 SECONDARY_COLUMNS = [
     "participant_type",
@@ -38,7 +44,16 @@ SECONDARY_COLUMNS = [
 ]
 
 MIN_PARTICIPANTS = 10  # below this the model is not fitted
-FEW_CLUSTERS = 30  # below this clustered SEs are known to be too small
+FEW_CLUSTERS = 30  # below this clustered SEs tend to be too small
+# Only these warnings mean the fit cannot be trusted; any other warning (for example a
+# deprecation notice after a library upgrade) must pass through untouched.
+FIT_WARNINGS = (
+    ConvergenceWarning,
+    PerfectSeparationWarning,
+    HessianInversionWarning,
+    RuntimeWarning,
+)
+Z_975 = float(norm.ppf(0.975))
 
 
 def _empty(ptype: str, setting: str, data: pd.DataFrame, note: str) -> dict:
@@ -76,7 +91,8 @@ def fit_logistic(data: pd.DataFrame) -> tuple[dict | None, str]:
     )
     try:
         with warnings.catch_warnings():
-            warnings.simplefilter("error")  # convergence and separation warnings become errors
+            for category in FIT_WARNINGS:  # these become errors, caught below
+                warnings.simplefilter("error", category)
             fit = smf.logit(formula, data=work).fit(
                 disp=0,
                 maxiter=100,
@@ -84,14 +100,17 @@ def fit_logistic(data: pd.DataFrame) -> tuple[dict | None, str]:
                 cov_kwds={"groups": pd.factorize(work["pid"])[0]},
             )
     except Exception as exc:  # statsmodels raises several kinds; none should crash a report
-        return None, f"model did not converge or is not estimable ({type(exc).__name__})"
+        return None, f"model did not converge or is not estimable ({type(exc).__name__}: {exc})"
     beta, se = float(fit.params["aided"]), float(fit.bse["aided"])
     if not np.isfinite(beta) or not np.isfinite(se) or se <= 0:
         return None, "model gave no usable standard error (possible separation)"
-    low, high = beta - 1.96 * se, beta + 1.96 * se
+    low, high = beta - Z_975 * se, beta + Z_975 * se
     note = ""
     if n_people < FEW_CLUSTERS:
-        note = f"fewer than {FEW_CLUSTERS} participants: clustered standard errors are too small"
+        note = (
+            f"fewer than {FEW_CLUSTERS} participants: clustered standard errors may be too "
+            "small; prefer the bootstrap result"
+        )
     return {
         "log_odds": beta,
         "odds_ratio": float(np.exp(beta)),

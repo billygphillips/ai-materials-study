@@ -40,7 +40,7 @@ uv run python -m cli schema > docs/config.schema.json      # regenerate after ch
 uv run python -m cli simulate config/strategy_demo.yaml --n 200 --aid-effect-pp 10 --seed 1 --out sim.csv  # seeded simulated participants
 uv run python -m cli analyze sim.csv                       # primary analysis, bootstrap CI, with and without exclusions
 uv run python -m cli analyze sim.csv --secondary           # plus the clustered logistic model (odds ratios, per participant type)
-uv run python -m cli power config/strategy_demo.yaml --effect-pp 10 --n-max 120 --step 20  # power curve and smallest n for 80% (quick; --reps 500 --n-boot 1000 for a planning number)
+uv run python -m cli power config/strategy_demo.yaml --effect-pp 10 --n-max 120 --step 20  # power curve and smallest n for 80% (quick: 40 runs; use --reps 500 for a planning number)
 # Planned (not built yet):
 uv run python -m cli bots config/strategy_demo.yaml --n 20
 uv run python -m cli export config/strategy_demo.yaml --out bundle.zip

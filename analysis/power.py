@@ -18,9 +18,12 @@ first participants, see simulate.py). So a curve costs `reps` simulations, not
 the same arguments give the same curve. `n_for_power` is the smallest n on the grid whose
 power is at least the target (default 80%), or None when no n on the grid reaches it.
 
-Speed: quick settings (the defaults: 40 repetitions, 200 bootstrap resamples) suit CI and a
-first look; the power then has a Monte Carlo standard error of up to about 8 pp. For a number
-to plan with use `--reps 500 --n-boot 1000` or more; the run takes minutes.
+Speed and accuracy: the defaults are 40 repetitions and 1000 bootstrap resamples. The
+resamples are cheap next to the simulation, and they matter: with few resamples (for example
+200) the percentile CI tails are noisy and the false-positive rate rises above 5% (about 7.5%
+at 200), which makes power look better than it is. Forty repetitions suit CI and a first look,
+but power then has a Monte Carlo standard error of up to about 8 pp; for a number to plan with
+use `--reps 500` or more (minutes).
 """
 
 from __future__ import annotations
@@ -101,7 +104,7 @@ def power_curve(
     effect_pp: float,
     grid: Sequence[int] | None = None,
     reps: int = 40,
-    n_boot: int = 200,
+    n_boot: int = 1000,
     seed: int = 1,
     target: float = 0.8,
     params: SimParams | None = None,

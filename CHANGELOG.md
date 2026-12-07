@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `cli power`: a simulation-based power curve for the configured design and the smallest sample size with 80% power; `cli analyze --secondary` adds a logistic regression of correctness on condition with task-type effects and participant-clustered standard errors. `statsmodels` (and `scipy`) added.
+- `cli power`: a simulation-based power curve for the configured design and the smallest sample size with 80% power; `cli analyze --secondary` adds a secondary model: a logit of each response being correct on the aid, with task type as a covariate and errors clustered by participant. `statsmodels` (and `scipy`) added.
 - The web app shell: routing for the studies list, study dashboard and participant session, an API client that keeps the session token out of URLs, shared styles from the style guide, self-hosted Roboto fonts, an app bar and a participant header, and a screenshot script.
 - Phase A (foundations): a Python and React project with continuous integration, a health
   check, a database connection and a live demo site.

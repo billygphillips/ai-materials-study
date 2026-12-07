@@ -7,15 +7,20 @@ fails the same way every time.
   between successive n (Monte Carlo noise: SE is up to 0.09 per point); the last point must
   be above the first. For a large effect (40 pp) the smallest n for 80% power must exist and
   be at most 40.
-* False positives at an effect of 0: with 60 runs at n=40 the rate of CI excluding 0 on
-  either side must be at most 0.20 (nominal 0.05; the bar leaves room for the binomial
-  spread of 60 runs and for bootstrap CIs being a little narrow with few resamples).
+* False positives at an effect of 0: n=40, 200 runs, 1000 resamples, seed 5; the number of runs
+  whose CI excludes 0 on either side must be between 2 and 19 (rate 0.01 to 0.095; nominal 0.05,
+  observed 10). Chance of a false failure for a correct analysis: 0.3% at a true rate of 5%,
+  1.8% at 6%, 3.7% at 6.5%. A rate of 15% (for example, resampling responses rather than
+  participants) passes with probability about 1.5%; a rate near 0 (a within design analysed as
+  two groups) almost never passes. The run is seeded, so these are the chances that a later,
+  harmless change trips it.
 * Logistic model: simulated 10 pp effect, 120 participants of hints_demo: the aided
   coefficient is positive; clustered SEs differ from naive ones.
 """
 
 import copy
 import functools
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -77,8 +82,16 @@ def test_no_n_reaches_target_gives_none():
 
 
 def test_false_positive_rate_at_zero_effect_is_near_alpha():
-    result = curve(0, [40], 60, seed=5)
-    assert result.curve["power"].iloc[0] <= 0.20
+    result = power_curve(
+        config_of("strategy_demo"),
+        root=ROOT,
+        effect_pp=0,
+        grid=[40],
+        reps=200,
+        n_boot=1000,
+        seed=5,
+    )
+    assert 2 <= result.curve["detections"].iloc[0] <= 19
 
 
 def test_power_options_are_validated():
@@ -138,9 +151,32 @@ def test_tiny_samples_and_degenerate_data_give_a_note_not_a_crash():
     sep = big.assign(correct=big["aided"])
     numbers, note = fit_logistic(sep)
     assert numbers is None and note
-    few = fit_logistic(frame_of("strategy_demo", 12, seed=3))
-    if few[0] is not None:
-        assert "fewer than 30" in few[1]
+    numbers, note = fit_logistic(frame_of("strategy_demo", 12, seed=3))
+    assert numbers is not None
+    assert "may be too small" in note
+
+
+def test_only_fit_warnings_become_notes(monkeypatch):
+    import statsmodels.formula.api as smf
+    from statsmodels.tools.sm_exceptions import ConvergenceWarning
+
+    frame = frame_of("strategy_demo", 30, seed=3)
+    real = smf.logit
+
+    def noisy(category):
+        def logit(*args, **kwargs):
+            warnings.warn("library notice", category, stacklevel=2)
+            return real(*args, **kwargs)
+
+        return logit
+
+    monkeypatch.setattr(smf, "logit", noisy(DeprecationWarning))
+    with pytest.warns(DeprecationWarning, match="library notice"):
+        numbers, _ = fit_logistic(frame)
+    assert numbers is not None  # a deprecation notice neither crashes nor blocks the fit
+    monkeypatch.setattr(smf, "logit", noisy(ConvergenceWarning))
+    numbers, note = fit_logistic(frame)
+    assert numbers is None and "ConvergenceWarning" in note
 
 
 def test_cli_power_and_analyze_secondary(tmp_path, capsys):
