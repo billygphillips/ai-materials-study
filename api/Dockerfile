@@ -21,8 +21,11 @@ RUN uv sync --locked --no-dev --no-install-project
 # App code and migration config change often, so they come last.
 COPY alembic.ini ./
 COPY api ./api
-# The engine and the study files the configs point to (paths are relative to /app).
+# The engine, the analysis (the dashboard routes import it) and the study files the configs
+# point to (paths are relative to /app). Every package api/ imports must be copied here; the
+# `docker` CI job starts the image to catch a missing one.
 COPY engine ./engine
+COPY analysis ./analysis
 COPY config ./config
 COPY materials ./materials
 COPY aids ./aids
