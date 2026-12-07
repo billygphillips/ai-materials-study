@@ -252,3 +252,129 @@ export function accuracyAlt(groups) {
     .join('; ')
   return D.accuracyChartAlt(rows)
 }
+
+// Power curve: one line per planned comparison, a shaded 95% band on the main one, a dashed
+// line at the planned n and a faint one at the target power. Percent on the y axis.
+export function powerChart({ series, plannedN, target }) {
+  const main = series.find((s) => s.smallest) ?? series[0]
+  const others = series.filter((s) => s !== main)
+  const colors = [COLORS.second, COLORS.noAid, COLORS.textSecondary]
+  const ns = series.flatMap((s) => s.points.map((p) => p.n))
+  const lo = Math.min(...ns, plannedN)
+  const hi = Math.max(...ns, plannedN)
+  const pad = Math.max((hi - lo) * 0.08, 4)
+  const pctValue = (v) => v * 100
+  const data = []
+  const xs = main.points.map((p) => p.n)
+  // The band: the upper edge, then the lower edge filled up to it.
+  data.push(
+    {
+      type: 'scatter',
+      mode: 'lines',
+      x: xs,
+      y: main.points.map((p) => pctValue(p.ci_high)),
+      line: { width: 0 },
+      hoverinfo: 'skip',
+      showlegend: false,
+    },
+    {
+      type: 'scatter',
+      mode: 'lines',
+      x: xs,
+      y: main.points.map((p) => pctValue(p.ci_low)),
+      line: { width: 0 },
+      fill: 'tonexty',
+      fillcolor: 'rgba(21, 101, 192, 0.16)',
+      hoverinfo: 'skip',
+      showlegend: false,
+    },
+  )
+  const lineFor = (s, color, width) => ({
+    type: 'scatter',
+    mode: 'lines+markers',
+    name: plain(s.name),
+    x: s.points.map((p) => p.n),
+    y: s.points.map((p) => pctValue(p.power)),
+    line: { color, width },
+    marker: { color, size: width > 2 ? 8 : 6 },
+    customdata: s.points.map((p) => [
+      `${(p.ci_low * 100).toFixed(1)}% to ${(p.ci_high * 100).toFixed(1)}%`,
+      p.reps,
+    ]),
+    hovertemplate: `${plain(s.name)}<br>n = %{x}<br>power %{y:.1f}%<br>95% interval %{customdata[0]}<br>%{customdata[1]} simulated studies<extra></extra>`,
+  })
+  others.forEach((s, i) => data.push(lineFor(s, colors[i % colors.length], 2)))
+  data.push(lineFor(main, COLORS.aid, 3))
+  // Direct labels at the right end of each line (only when there are several lines).
+  if (series.length > 1) {
+    for (const [s, color] of [
+      ...others.map((s, i) => [s, colors[i % colors.length]]),
+      [main, COLORS.aid],
+    ]) {
+      const last = s.points[s.points.length - 1]
+      data.push({
+        ...labelTrace(last.n, pctValue(last.power), s.name, 'middle right'),
+        textfont: { size: 13, color },
+      })
+    }
+  }
+  const targetPct = Math.round(target * 100)
+  const layout = {
+    ...baseLayout(series.length > 1 ? 360 : 320),
+    margin: { l: 64, r: series.length > 1 ? 190 : 24, t: 28, b: 56 },
+    xaxis: { ...axis(D.powerAxisX), range: [lo - pad, hi + pad] },
+    yaxis: {
+      ...axis(D.powerAxisY),
+      range: [-5, 100],
+      ticksuffix: '%',
+      tickvals: [0, 20, 40, 60, 80, 100],
+    },
+    shapes: [
+      {
+        type: 'line',
+        xref: 'paper',
+        x0: 0,
+        x1: 1,
+        yref: 'y',
+        y0: targetPct,
+        y1: targetPct,
+        line: { color: COLORS.zero, width: 1, dash: 'dot' },
+      },
+      {
+        type: 'line',
+        xref: 'x',
+        x0: plannedN,
+        x1: plannedN,
+        yref: 'paper',
+        y0: 0,
+        y1: 1,
+        line: { color: COLORS.trueValue, width: 2, dash: 'dash' },
+      },
+    ],
+    annotations: [
+      {
+        xref: 'paper',
+        yref: 'y',
+        x: 0,
+        y: targetPct,
+        xanchor: 'left',
+        yanchor: 'bottom',
+        showarrow: false,
+        text: plain(D.powerTargetLabel(targetPct)),
+        font: { size: 13, color: COLORS.textSecondary },
+      },
+      {
+        xref: 'x',
+        yref: 'paper',
+        x: plannedN,
+        y: 1,
+        xanchor: plannedN > (lo + hi) / 2 ? 'right' : 'left',
+        yanchor: 'bottom',
+        showarrow: false,
+        text: plain(D.powerPlannedLabel(plannedN)),
+        font: { size: 13, color: COLORS.trueValue },
+      },
+    ],
+  }
+  return { data, layout, config: CONFIG }
+}

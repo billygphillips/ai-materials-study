@@ -10,7 +10,6 @@ Merged in phase C:
 - Analysis: simulation and planned analysis (#91), power curve and secondary model (#92), demo sample sizes from the power analysis (#104).
 - Web: app shell (#86), participant screens (#88, also closing #26), studies list page (#58), explain mode (#89) with design decisions (#107), study dashboard Design and Results with a guided tour (#94).
 
-In progress: flaky explain-mode e2e test (#112).
 
 Next, in order (as in "Next steps" below): the remaining dashboard sections (#114), #53 (client IP and participant allowlist), #55 (robustness), #72 (production Docker), #70 (language models as participants), the docs pages (#60, #61, #65, #66, #62, #63, #64, #71), follow-ups on #96, then #75 (release as a template).
 
@@ -23,10 +22,15 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#115)
+- Done (branch `feat/dashboard-power`): the dashboard Power section. `GET /api/studies/{id}/power` (stored curve with Wilson intervals, planned n, assumptions read back from the config's `Reproduce:` command, per-comparison series and the smallest declared contrast for arm studies); `POST` for a small bounded check (4 values of n, 20 to 160, 12 runs per n, one at a time, `POWER_RUNS_PER_HOUR`); `analysis/power_plan.py`, `api/routes_power.py`, `PowerPage.jsx`, tour step 10 of 11; tests (`tests/test_api_power.py`, web unit, `dashboard.spec.js`); `docker` CI job calls the Power route. Measured at 0.5 CPU / 512 MB: largest check 11.4 s (within) and 12.8 s (arms), peak 151 MiB. Decision in `docs/architecture.md`; learning note E3.
+- Not done: the on-demand check always uses the demos' fixed assumptions (no baseline, person SD or problem-share fields); the stored curve and the config's comment are trusted to match each other (nothing re-computes them); the docs-site has no Power page.
+- Next: #55, #72, the docs pages, follow-ups on #96.
+
+### Earlier session (#117)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#117)
-- Done (branch `feat/aid-arms`): aid arms in one PR (engine, records, analysis, recovery, power, demo). `arms` config block; cells for between and within designs; `Response.arm` and migration `0007`; `analysis/arms.py` (declared contrasts, bootstrap CIs, Holm); `--arm-effect` in `cli simulate` and `cli power`, `cli analyze --config`; `config/arms_demo.yaml` (planned n 252 from the power analysis, a multiple of the 9 cells); tests in `tests/test_arms.py`; browser tests run the arms demo; decision in `docs/architecture.md`; learning note D4. Both old demo hashes unchanged. Review round 1: the simulator again applies the difficulty slope to unaided items (pinned test against main), arm studies are labelled pooled on the dashboard Results page, the secondary model says it pools arms, a family-wise null test, n 252 from 2400 runs.
-- Not done: the dashboard, export and explain mode do not describe arms (companion issue); the secondary logistic model pools arms; `render.yaml` does not list `arms_demo` (no change to the live deployment; add it to `STUDY_CONFIGS` when wanted).
-- Next: the remaining dashboard sections (#114).
+- Done (branch `feat/aid-arms`): aid arms in one PR (engine, records, analysis, recovery, power, demo); see `docs/architecture.md` "aid arms".
+- Not done: the dashboard, export and explain mode did not describe arms (companion issue); the secondary logistic model pools arms; `render.yaml` does not list `arms_demo`.
 
 ### Earlier session (#53, #121)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#53)

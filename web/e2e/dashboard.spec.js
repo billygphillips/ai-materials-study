@@ -27,12 +27,12 @@ test('Design: 18 cells and the balance report from the engine', async ({ page })
   await expect(
     page.locator('section[aria-labelledby="design-balance"] tbody tr').first(),
   ).toContainText('truth_chain')
-  // The sidebar: six sections; the unbuilt ones say in one sentence what they will contain.
+  // The sidebar: six sections, all built.
   const links = page.getByRole('complementary', { name: 'Study sections' }).getByRole('link')
   await expect(links).toHaveText(['Setup', 'Design', 'Data', 'Results', 'Power', 'Export'])
   await page.getByRole('link', { name: 'Power' }).click()
   await expect(page.getByRole('heading', { name: 'Power', level: 1 })).toBeVisible()
-  await expect(page.getByText('Power will show how many participants')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Power by number of sessions' })).toBeVisible()
 })
 
 test('Design of a between study lists the condition of each cell', async ({ page }) => {
@@ -123,50 +123,54 @@ test('the tour opens on first visit, waits for Generate, and follows the keyboar
   await page.goto('/studies/strategy_demo/design')
   const box = page.getByRole('dialog', { name: 'The study dashboard' })
   await expect(box).toBeVisible()
-  await expect(box).toContainText('Guided tour · step 1 of 10')
+  await expect(box).toContainText('Guided tour · step 1 of 11')
   // Focus is in the box; no backdrop (the page behind is not covered).
   await expect(box.getByRole('heading')).toBeFocused()
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 2 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 2 of 11')).toBeVisible()
   await expect(page.locator('section[aria-labelledby="design-cells"]')).toHaveClass(/tour-target/)
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 3 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 3 of 11')).toBeVisible()
   await page.keyboard.press('ArrowLeft')
-  await expect(page.getByText('Guided tour · step 2 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 2 of 11')).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   // Step 4 is on Results and waits for Generate.
   await expect(page).toHaveURL(/\/studies\/strategy_demo\/results$/)
-  await expect(page.getByText('Guided tour · step 4 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 4 of 11')).toBeVisible()
   const next = page.getByRole('button', { name: 'Next' })
   await expect(next).toBeDisabled()
   await expect(page.getByText('Next is enabled once you have generated a dataset.')).toBeVisible()
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 4 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 4 of 11')).toBeVisible()
   await page.getByRole('button', { name: 'Generate' }).click()
   await expect(next).toBeEnabled()
   // Arrow keys in a slider move the slider, not the tour.
   await page.getByLabel('True aid effect (points)').focus()
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 4 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 4 of 11')).toBeVisible()
   await next.focus()
   await next.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 5 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 5 of 11')).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Guided tour · step 7 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 7 of 11')).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(page).toHaveURL(/\/setup$/)
-  await expect(page.getByText('Guided tour · step 8 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 8 of 11')).toBeVisible()
   await expect(page.locator('section[aria-labelledby="setup-validation"]')).toHaveClass(
     /tour-target/,
   )
   await page.keyboard.press('ArrowRight')
   await expect(page).toHaveURL(/\/data$/)
-  await expect(page.getByText('Guided tour · step 9 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 9 of 11')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/\/power$/)
+  await expect(page.getByText('Guided tour · step 10 of 11')).toBeVisible()
+  await expect(page.locator('section[aria-labelledby="power-curve"]')).toHaveClass(/tour-target/)
   await page.keyboard.press('ArrowRight')
   await expect(page).toHaveURL(/\/export$/)
-  await expect(page.getByText('Guided tour · step 10 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 11 of 11')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Finish' })).toBeVisible()
   await page.getByRole('button', { name: 'Finish' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -174,14 +178,14 @@ test('the tour opens on first visit, waits for Generate, and follows the keyboar
   // Escape closes it; the sidebar restarts it from step 1.
   await page.getByRole('button', { name: 'Restart guided tour' }).click()
   await expect(page).toHaveURL(/\/design$/)
-  await expect(page.getByText('Guided tour · step 1 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 1 of 11')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Restart guided tour' })).toBeFocused()
 
   // A link with ?tour=5 opens at step 5 (the dataset is still there, so the step can show it).
   await page.goto('/studies/strategy_demo/design?tour=2')
-  await expect(page.getByText('Guided tour · step 2 of 10')).toBeVisible()
+  await expect(page.getByText('Guided tour · step 2 of 11')).toBeVisible()
   await expect(page).toHaveURL(/\/design$/)
 })
 
@@ -337,4 +341,112 @@ test('live copy: the export is requested with the researcher token in a header',
   await expect(page.getByText(/^Downloaded /)).toBeVisible()
   expect(sent).toBe('good-token')
   expect(page.url()).not.toContain('good-token')
+})
+
+// Power (#115) -----------------------------------------------------------------------------------
+
+const REDIRECT_WEB = `http://127.0.0.1:${Number(process.env.E2E_WEB_PORT ?? 4175) + 1}`
+
+test('Power: the stored curve, the planned n, the assumptions and the command', async ({
+  page,
+}) => {
+  await page.goto('/studies/strategy_demo/power')
+  await expect(page.getByRole('heading', { name: 'Power', level: 1 })).toBeVisible()
+  const curve = page.locator('section[aria-labelledby="power-curve"]')
+  // Drawn (Plotly loads on first use) with the dashed planned-n line, and a text alternative.
+  await expect(curve.locator('.js-plotly-plot')).toHaveCount(1)
+  await expect(
+    curve.locator('.js-plotly-plot .shapelayer path[style*="dash"]').first(),
+  ).toBeAttached()
+  await expect(curve.locator('.chart')).toHaveAttribute('aria-label', /planned n is 160/)
+  const sentences = page.getByTestId('power-sentences')
+  await expect(sentences).toContainText('At the planned n of 160, power for aid vs no aid is 81.2%')
+  await expect(sentences).toContainText('95% interval')
+  await expect(sentences).toContainText('500 simulated studies')
+  await expect(sentences).toContainText(
+    'smallest n on this curve whose estimated power reaches 80% is 160',
+  )
+  await curve.getByText('Show the numbers as a table').click()
+  await expect(curve.locator('tbody tr').filter({ hasText: '(planned n)' })).toContainText('81.2%')
+  const assumptions = page.locator('section[aria-labelledby="power-assumptions"]')
+  await expect(assumptions).toContainText('+10 points')
+  await expect(assumptions).toContainText(
+    '5% inattentive, 3% too fast, 5% who quit, 2% undeclared bots',
+  )
+  await expect(assumptions).toContainText('Simulated studies per n')
+  await expect(assumptions).toContainText('analysis/power_results/strategy_demo_power.csv')
+  const command = page.locator('pre.command')
+  await expect(command).toContainText(
+    'python -m cli power config/strategy_demo.yaml --effect-pp 10',
+  )
+})
+
+test('Power: a study with aid arms shows each comparison and marks the smallest', async ({
+  page,
+}) => {
+  await page.goto('/studies/arms_demo/power')
+  const table = page.getByTestId('contrasts')
+  await expect(table.locator('tbody tr')).toHaveCount(3)
+  const first = table.locator('tbody tr').first()
+  await expect(first).toContainText('ai_strategy vs generic_tip')
+  await expect(first).toContainText('Smallest declared contrast')
+  await expect(first).toContainText('81.7%')
+  await expect(table.locator('tbody tr').nth(2)).toContainText('not reached')
+  await expect(page.getByTestId('power-sentences')).toContainText('2400 simulated studies')
+  await expect(page.locator('section[aria-labelledby="power-assumptions"]')).toContainText(
+    'ai_strategy +12, generic_tip +4; no aid is 0 points',
+  )
+  await expect(page.locator('section[aria-labelledby="power-curve"] .js-plotly-plot')).toHaveCount(
+    1,
+  )
+})
+
+test('Power: the small check runs from the keyboard and shows its own intervals', async ({
+  page,
+}) => {
+  await page.goto('/studies/hints_demo/power')
+  await page.getByLabel('True aid effect (points)').fill('10')
+  await page.getByLabel('Values of n (separated by commas)').fill('20, 30')
+  await page.getByLabel('Simulated studies per n').fill('2')
+  // A bad value is named and nothing is sent.
+  await page.getByLabel('Seed').fill('abc')
+  await page.getByRole('button', { name: 'Run the check' }).click()
+  await expect(page.getByText('Use a whole number from 0 to 2147483647.')).toBeVisible()
+  await expect(page.getByTestId('power-run')).toHaveCount(0)
+  await page.getByLabel('Seed').fill('3')
+  await page.getByLabel('Seed').press('Enter')
+  const result = page.getByTestId('power-run')
+  await expect(result).toContainText('Result of the small check')
+  await expect(result).toContainText('Only 2 simulated studies per n: this curve is rough')
+  await expect(result.locator('.js-plotly-plot')).toHaveCount(1)
+  await expect(result.locator('table.kv')).toContainText('Simulated studies per n')
+})
+
+test('Power: a study with no stored curve says so and still offers the check', async ({ page }) => {
+  await page.goto(`${REDIRECT_WEB}/studies/redirect_demo/power`)
+  await expect(page.getByText('This study has no stored power curve.')).toBeVisible()
+  await expect(page.locator('section[aria-labelledby="power-assumptions"]')).toHaveCount(0)
+  await page.getByLabel('Values of n (separated by commas)').fill('20, 40')
+  await page.getByLabel('Simulated studies per n').fill('1')
+  await page.getByRole('button', { name: 'Run the check' }).click()
+  await expect(page.getByTestId('power-run')).toContainText('Result of the small check')
+})
+
+test('Power at 390px: nothing scrolls the page sideways, the command scrolls on its own', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const over = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  for (const study of ['strategy_demo', 'arms_demo']) {
+    await page.goto(`/studies/${study}/power`)
+    await expect(
+      page.locator('section[aria-labelledby="power-curve"] .js-plotly-plot'),
+    ).toHaveCount(1)
+    await expect(page.locator('pre.command')).toBeVisible()
+    expect(await over()).toBe(0)
+  }
+  // The long command is reachable with the keyboard.
+  await page.locator('pre.command').focus()
+  await expect(page.locator('pre.command')).toBeFocused()
 })
