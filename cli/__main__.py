@@ -15,8 +15,9 @@ import pandas as pd
 
 from analysis.analyze import analyze as run_analysis
 from analysis.analyze import sessions_to_frame
-from analysis.power import default_grid, power_curve
-from analysis.secondary import secondary_analysis
+from analysis.arms import analyze_arms
+from analysis.power import arms_power_curve, default_grid, power_curve
+from analysis.secondary import has_arms, secondary_analysis
 from analysis.simulate import SimParams, params_json, simulate_file
 from engine.config import ConfigError, config_json_schema, load_config
 from engine.state import StateError
@@ -58,6 +59,20 @@ def _baseline(values: list[str] | None, default: float) -> float | dict[str, flo
     return out
 
 
+def _arm_effects(values: list[str] | None) -> dict[str, float] | None:
+    """Parse repeated `--arm-effect name=pp` options into a mapping."""
+    if not values:
+        return None
+    out: dict[str, float] = {}
+    for v in values:
+        name, _, number = v.partition("=")
+        try:
+            out[name] = float(number)
+        except ValueError:
+            raise ValueError(f"--arm-effect must be arm=number, got {v!r}") from None
+    return out
+
+
 def _simulate(args: argparse.Namespace) -> int:
     try:
         params = SimParams(
@@ -65,6 +80,7 @@ def _simulate(args: argparse.Namespace) -> int:
             seed=args.seed,
             baseline=_baseline(args.baseline, 0.6),
             aid_effect_pp=args.aid_effect_pp,
+            arm_effects_pp=_arm_effects(args.arm_effect),
             person_sd_pp=args.person_sd_pp,
             aid_effect_sd_pp=args.aid_effect_sd_pp,
             difficulty_slope_pp=args.difficulty_slope_pp,
@@ -102,13 +118,82 @@ def _analyze(args: argparse.Namespace) -> int:
     if args.out:
         results.to_csv(args.out, index=False)
         print(f"results -> {args.out}")
+    if args.config:
+        config, _ = load_config(Path(args.config))
+        if config.arms is not None:
+            arm_results = analyze_arms(frame, config.arms, n_boot=args.n_boot, seed=args.seed)
+            print(
+                "\nPlanned arm comparisons (first arm minus second; the CI is unadjusted; "
+                "significance uses p_holm, which is Holm-adjusted across all planned "
+                "comparisons, per participant type)"
+            )
+            print(
+                arm_results.drop(columns=["arm_a", "arm_b", "true_contrast_pp"]).to_string(
+                    index=False, float_format=lambda x: f"{x:.3f}"
+                )
+            )
+            if args.out:
+                arm_path = Path(args.out).with_suffix(".arms.csv")
+                arm_results.to_csv(arm_path, index=False)
+                print(f"arm comparisons -> {arm_path}")
     if args.secondary:
         second = secondary_analysis(frame)
+        if has_arms(frame):
+            print(
+                "\nNote: this study has aid arms. The model below treats all aid arms together "
+                "as 'aided' (pooled); it is not arm-aware and is not the planned comparison "
+                "(see the arm comparisons above, with --config)."
+            )
         print(
             "\nSecondary: logistic regression, correct ~ aided + task type, SEs clustered "
             "by participant (odds ratio > 1 favours the aid)"
         )
         print(second.to_string(index=False, float_format=lambda x: f"{x:.3f}"))
+    return 0
+
+
+def _arms_power(args: argparse.Namespace, config, grid, params) -> int:
+    effects = _arm_effects(args.arm_effect)
+    if effects is None:
+        raise ValueError(
+            "this study has aid arms: give each arm's true effect with --arm-effect name=pp"
+        )
+    result = arms_power_curve(
+        config,
+        root=args.root or ".",
+        arm_effects_pp=effects,
+        grid=grid,
+        reps=args.reps,
+        n_boot=args.n_boot,
+        seed=args.seed,
+        target=args.target,
+        params=params,
+    )
+    print(
+        f"Power for {config.study_id} ({config.design.type} design with aid arms), true effects "
+        f"{effects} pp (no_aid 0), {args.reps} runs per n, {args.n_boot} bootstrap resamples, "
+        "Holm correction over all planned comparisons"
+    )
+    print(
+        f"Smallest declared contrast: {result.contrast} ({result.contrast_pp:+g} pp). Power for it:"
+    )
+    print(result.curve.to_string(index=False, float_format=lambda x: f"{x:.3f}"))
+    print("Power for every planned comparison:")
+    print(
+        result.by_contrast.pivot(index="n", columns="contrast", values="power").to_string(
+            float_format=lambda x: f"{x:.3f}"
+        )
+    )
+    if result.n_for_power is None:
+        print(f"No n on the grid reaches {args.target:.0%} power; try a larger grid.")
+    else:
+        print(f"Smallest n with at least {args.target:.0%} power: {result.n_for_power}")
+    if args.out:
+        result.curve.to_csv(args.out, index=False)
+        print(f"curve -> {args.out}")
+        by = Path(args.out).with_suffix(".by_contrast.csv")
+        result.by_contrast.to_csv(by, index=False)
+        print(f"every comparison -> {by}")
     return 0
 
 
@@ -126,6 +211,8 @@ def _power(args: argparse.Namespace) -> int:
             quitting=args.quitting,
             undeclared_bot=args.undeclared_bot,
         )
+        if config.arms is not None:
+            return _arms_power(args, config, grid, params)
         result = power_curve(
             config,
             root=args.root or ".",
@@ -345,6 +432,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=3.0,
         help="accuracy lost per unit of item difficulty above the task average (pp)",
     )
+    sim.add_argument(
+        "--arm-effect",
+        action="append",
+        metavar="ARM=PP",
+        help="studies with aid arms: the true effect of one aid arm in pp (repeat per arm; "
+        "an arm left out gets --aid-effect-pp)",
+    )
     sim.add_argument("--inattentive", type=float, default=0.0, help="share inattentive (0 to 1)")
     sim.add_argument("--too-fast", type=float, default=0.0, help="share too fast (0 to 1)")
     sim.add_argument("--quitting", type=float, default=0.0, help="share who quit (0 to 1)")
@@ -364,6 +458,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ana.add_argument("data", help="CSV written by `simulate` (or a real export in that format)")
     ana.add_argument("--n-boot", type=int, default=2000, help="bootstrap resamples (default 2000)")
+    ana.add_argument(
+        "--config",
+        default=None,
+        help="the study YAML file: when it has aid arms, also run the planned arm comparisons",
+    )
     ana.add_argument("--seed", type=int, default=0, help="seed for the bootstrap (default 0)")
     ana.add_argument("--out", default=None, help="also write the results to this CSV")
     ana.add_argument(
@@ -397,6 +496,12 @@ def build_parser() -> argparse.ArgumentParser:
     pw.add_argument("--target", type=float, default=0.8, help="target power (default 0.8)")
     pw.add_argument(
         "--baseline", action="append", help="unaided accuracy 0 to 1, or task=number (repeatable)"
+    )
+    pw.add_argument(
+        "--arm-effect",
+        action="append",
+        metavar="ARM=PP",
+        help="studies with aid arms: the true effect of one aid arm in pp (repeat per arm)",
     )
     pw.add_argument("--person-sd-pp", type=float, default=8.0, help="person SD of accuracy (pp)")
     pw.add_argument("--inattentive", type=float, default=0.0, help="share inattentive")

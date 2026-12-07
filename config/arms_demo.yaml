@@ -1,0 +1,115 @@
+# Demo study: which kind of written help works best? Within-subjects, three task types, three arms.
+# Every participant solves all three task types. One type comes with an AI-written strategy, one with
+# a generic one-line tip and one with no aid; which type gets which arm rotates across participants
+# (9 cells: 3 task orders x 3 rotations). All aids here are invented demo text drafted by agents
+# (flagged is_fake); no aid is labelled human-written, because none is.
+# Paths below are relative to the repo root (run commands from there).
+# Check this file with: uv run python -m cli validate config/arms_demo.yaml
+
+study_id: arms_demo
+version: 0.1.0
+title: "Does an AI-written strategy help more than a generic tip, or than no aid?"  # researcher-facing; may state the hypothesis (never shown to participants)
+public_description: "A demonstration study with invented reasoning puzzles of three types. Each participant solves all three types, one with an AI-written strategy, one with a generic one-line tip and one with no aid. It compares accuracy between the three arms within each person."
+participant_title: "Solving short reasoning puzzles"  # what participants see; neutral on purpose (drafted, see #69)
+
+mode: demo          # demo allows fake materials; live refuses them (the launch guard)
+explain_mode: true  # show explanations of the design (always off in live mode)
+practice_items: 3   # unscored practice before the comprehension check: one puzzle of each task type
+
+design:
+  type: within
+  task_types: [truth_chain, swap_tracking, order_deduction]  # one block each; one arm per block
+  blocks: one_per_task_type
+  items_per_block: 3
+  condition_assignment: balanced_per_task
+  task_order: latin_square
+  starting_condition: balanced
+
+materials:
+  problems: materials/puzzles.yaml                # invented puzzles
+  aid_kind: text
+  aid_display: both                    # an aid step before each aided block, and the text beside each puzzle
+  aid_label: "Tip"            # participant-facing; the one label every arm shares, so it does not reveal which kind of aid it is (drafted, see #69)
+  aid_selection: random_within_task
+
+# Aid arms: each has its own library and a declared source. Participants never see the source.
+arms:
+  include_no_aid: true
+  aid_arms:
+    - name: ai_strategy
+      aid_library: aids/demo_strategies_v1.jsonl  # invented AI-written strategies
+      source: ai
+    - name: generic_tip
+      aid_library: aids/arms_demo_tips_v1.jsonl   # invented one-line tips, the same for any puzzle of a type
+      source: generic
+  # Comparisons between aid arms, declared before any data. Each aid arm against no_aid is planned too.
+  # Holm's correction covers all three comparisons (ai_strategy vs no_aid, generic_tip vs no_aid, and this one).
+  contrasts:
+    - {a: ai_strategy, b: generic_tip}
+
+flow:
+  consent: true
+  comprehension_check:
+    must_pass: true
+    max_attempts: 2
+    # false: a failed attempt does not say which questions were wrong. With 4 options and 2
+    # attempts, a guesser cannot pass by elimination (see docs/architecture.md).
+    show_wrong_questions: false
+    questions:  # drafted text, see #69
+      - id: q1
+        prompt: "What happens if you do not pass the comprehension check within 2 attempts?"
+        options:
+          - {id: A, text: "You get more attempts"}
+          - {id: B, text: "You skip it and go on"}
+          - {id: C, text: "The study ends"}
+          - {id: D, text: "You repeat the practice puzzles"}
+        answer: C
+      - id: q2
+        prompt: "Some groups of puzzles come with a tip. What is said about it?"
+        options:
+          - {id: A, text: "You are required to follow it exactly"}
+          - {id: B, text: "You can decide for yourself whether to use it"}
+          - {id: C, text: "You are not allowed to read it"}
+          - {id: D, text: "You are asked to copy it into the scratch pad"}
+        answer: B
+  worked_example: false  # no solved example: with one, the aided arms would differ from no aid by more than the aid
+  scratch_pad: {enabled: true, record: true}  # record: store what participants type
+  recall_question_per_block: true
+  feedback_after_block: true
+  final_questions: [used_outside_help]
+
+checks:
+  attention_item: true       # materials/puzzles.yaml has an attention item
+  min_seconds_per_item: 3
+  honeypot_field: true
+  log_events: [paste, copy, blur, visibility]
+
+# max_sessions = planned_n: an honest stopping rule, no second margin. planned_n counts sessions STARTED; its power already
+# allows for the simulated 15% problem participants.
+caps: {max_sessions: 252, starts_per_ip_per_hour: 20}
+
+participants:
+  completion: {mode: code, code_prefix: DEMO}
+
+exclusions:
+  - failed_attention_item
+  - incomplete_session
+  - fraction_fast_above: 0.5
+  - bot_flag_score_at_least: 2
+
+analysis:
+  primary: arm_contrasts_bootstrap_ci_holm
+  # The logistic model pools the aid arms as "aided" (it is not arm-aware yet, #118); it is listed as pooled, not as a planned comparison.
+  secondary: [logit_clustered_by_participant_pooled_across_arms, response_time_by_condition]
+  # planned_n = sessions started (not analysed): 252 = 28 full cycles of the 9 cells, so the design is exactly balanced.
+  # Power for the smallest declared contrast (ai_strategy vs generic_tip, 8 pp) with Holm's correction over all three planned
+  # comparisons: 81.7% at n=252 (95% Monte Carlo interval 80.1% to 83.2%, from 2400 runs; 234: 77.8%, 243: 79.6%, 261: 83.0%,
+  # 270: 84.7%). At n=252 the other comparisons have power about 98.6% (ai_strategy vs no_aid) and 27.8% (generic_tip vs no_aid,
+  # a 4 pp effect: this study is not sized to detect it).
+  # Assumed true effects: ai_strategy +12 pp, generic_tip +4 pp, no_aid 0. These are assumptions for a demonstration, not findings.
+  # Simulation assumptions: unaided accuracy 0.60, person_sd_pp 8, difficulty_slope_pp 3, aid_effect_sd_pp 0; bad participants
+  # 5% inattentive, 3% too fast, 5% quitting, 2% undeclared bots; the exclusion rules above; 1000 bootstrap resamples.
+  # Curves: analysis/power_results/arms_demo_power.csv (every comparison: arms_demo_power.by_contrast.csv).
+  # Reproduce: run this command for seed 1, 2, 3 and 4 (600 runs each, 2400 in all) and add up the detections:
+  # uv run python -m cli power config/arms_demo.yaml --arm-effect ai_strategy=12 --arm-effect generic_tip=4 --baseline 0.6 --person-sd-pp 8 --reps 600 --n-boot 1000 --seed 1 --inattentive 0.05 --too-fast 0.03 --quitting 0.05 --undeclared-bot 0.02 --ns 234,243,252,261,270
+  planned_n: 252

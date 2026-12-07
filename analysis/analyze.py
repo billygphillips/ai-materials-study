@@ -49,6 +49,8 @@ FRAME_COLUMNS = [
     "exclusion_reasons",
     "bot_flag_score",
     "true_effect_pp",
+    "arm",
+    "aid_source",
 ]
 
 RESULT_COLUMNS = [
@@ -76,6 +78,8 @@ class SessionRecord:
     state: SessionState
     profile: str = ""  # simulated behaviour profile; empty for real sessions
     true_effect_pp: float | None = None  # known only for simulated data
+    # Studies with aid arms, simulated data only: the true effect (pp) of each aid arm.
+    true_arm_effects_pp: dict | None = None
 
 
 def record_rows(record: SessionRecord, verdict: ExclusionResult) -> list[dict]:
@@ -103,6 +107,8 @@ def record_rows(record: SessionRecord, verdict: ExclusionResult) -> list[dict]:
                 "exclusion_reasons": "; ".join(r.split(":")[0] for r in verdict.reasons),
                 "bot_flag_score": verdict.quality.bot_flag_score,
                 "true_effect_pp": record.true_effect_pp,
+                "arm": response.arm,
+                "aid_source": response.aid_source,
             }
         )
     return rows
@@ -277,7 +283,15 @@ def analyze(frame: pd.DataFrame, *, n_boot: int = 2000, seed: int = 0) -> pd.Dat
                     "true_effect_pp": float(true.iloc[0]) if len(true) else np.nan,
                 }
             )
-    return pd.DataFrame(rows, columns=RESULT_COLUMNS)
+    result = pd.DataFrame(rows, columns=RESULT_COLUMNS)
+    if "arm" in frame.columns and frame["arm"].notna().any():
+        # Several aids in one study: this table compares all aid arms together with no aid,
+        # which is not the planned analysis. Say so on every row.
+        result["note"] = (
+            "all aid arms pooled; the planned analysis is analysis.arms.analyze_arms"
+            + result["note"].map(lambda n: f" ({n})" if n else "")
+        )
+    return result
 
 
 ACCURACY_COLUMNS = [

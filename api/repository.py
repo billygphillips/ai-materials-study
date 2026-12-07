@@ -26,6 +26,7 @@ from api.models import (
     Study,
     StudySession,
 )
+from engine.aids import aid_library_hashes, combined_aid_sha256
 from engine.allowlist import allowlist_sha256, read_allowlist
 from engine.config import StudyConfig, config_hash
 from engine.state import Response, SessionState
@@ -109,7 +110,7 @@ def create_study(db: Session, config: StudyConfig, *, root: str | Path, now: dat
         # The config hash does not cover the material files, so a changed file (for example
         # the migrated aid library) leaves the row's file hashes stale: refresh them.
         existing.problems_sha256 = _sha256_file(root / materials.problems)
-        existing.aid_library_sha256 = _sha256_file(root / materials.aid_library)
+        existing.aid_library_sha256 = combined_aid_sha256(aid_library_hashes(config, root))
         existing.worked_examples_sha256 = (
             _sha256_file(root / materials.worked_examples) if materials.worked_examples else None
         )
@@ -119,7 +120,7 @@ def create_study(db: Session, config: StudyConfig, *, root: str | Path, now: dat
         config_hash=digest,
         config=stored,
         problems_sha256=_sha256_file(root / materials.problems),
-        aid_library_sha256=_sha256_file(root / materials.aid_library),
+        aid_library_sha256=combined_aid_sha256(aid_library_hashes(config, root)),
         worked_examples_sha256=(
             _sha256_file(root / materials.worked_examples) if materials.worked_examples else None
         ),
@@ -341,6 +342,7 @@ def _insert_new_responses(
                 task_type=r.task_type,
                 aided=r.aided,
                 aid_source=r.aid_source,
+                arm=r.arm,
                 chosen_option=r.chosen_option,
                 correct=r.correct,
                 value=r.value,

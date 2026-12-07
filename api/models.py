@@ -218,6 +218,9 @@ class ResponseRow(Base):
     # shown. NULL means "recorded before aid sources existed" (rows older than migration
     # 0004). Code always sets a real value on new rows; there is no database default.
     aid_source: Mapped[str | None] = mapped_column(String(20), default=None)
+    # Aid arm of the item's block (no_aid when it had no aid) in a study with aid arms. NULL for
+    # studies without arms and for rows older than migration 0007.
+    arm: Mapped[str | None] = mapped_column(String(50), default=None)
     chosen_option: Mapped[str | None] = mapped_column(String(100), default=None)
     correct: Mapped[bool | None] = mapped_column(Boolean, default=None)
     value: Mapped[str | None] = mapped_column(Text, default=None)
