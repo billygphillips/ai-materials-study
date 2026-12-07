@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows
   session, and the `validate` and `schema` command-line tools.
 - Phase C (participant API), in progress: database tables and a repository for studies,
   sessions and responses (migration `0002`).
+- The studies list and "About this copy" routes (`GET /api/studies`, `GET /api/about`), and the
+  `RESEARCHER_TOKEN` setting: the list is public in demo and needs the token once any study is
+  live.
 - The participant API: start a session (token returned once), resume it, and advance it step
   by step, with caps, a per-IP start rate limit, a request size limit and a `git_commit`
   recorded for every session (migration `0003`). The API loads the studies named in
