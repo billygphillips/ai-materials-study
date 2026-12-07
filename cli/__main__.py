@@ -1,12 +1,21 @@
-"""Command-line interface: `python -m cli validate <config>` and `python -m cli schema`."""
+"""Command-line interface: `validate`, `schema`, `simulate` and `analyze`.
+
+Run `python -m cli <command> --help` for the options of each command."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+from pathlib import Path
 
-from engine.config import config_json_schema
+import pandas as pd
+
+from analysis.analyze import analyze as run_analysis
+from analysis.analyze import sessions_to_frame
+from analysis.simulate import SimParams, params_json, simulate_file
+from engine.config import ConfigError, config_json_schema
+from engine.state import StateError
 from engine.validate import validate_study
 
 
@@ -28,6 +37,70 @@ def _schema(_: argparse.Namespace) -> int:
     return 0
 
 
+def _baseline(values: list[str] | None, default: float) -> float | dict[str, float]:
+    """`--baseline 0.7` for every task type, or `--baseline truth_chain=0.7` (repeatable)."""
+    if not values:
+        return default
+    if all("=" not in v for v in values):
+        if len(values) > 1:
+            raise ValueError("give one --baseline number, or task=number for each task type")
+        return float(values[0])
+    out: dict[str, float] = {}
+    for v in values:
+        task, _, number = v.partition("=")
+        if not task or not number:
+            raise ValueError(f"--baseline must be a number or task=number, got {v!r}")
+        out[task] = float(number)
+    return out
+
+
+def _simulate(args: argparse.Namespace) -> int:
+    try:
+        params = SimParams(
+            n=args.n,
+            seed=args.seed,
+            baseline=_baseline(args.baseline, 0.6),
+            aid_effect_pp=args.aid_effect_pp,
+            person_sd_pp=args.person_sd_pp,
+            aid_effect_sd_pp=args.aid_effect_sd_pp,
+            difficulty_slope_pp=args.difficulty_slope_pp,
+            inattentive=args.inattentive,
+            too_fast=args.too_fast,
+            quitting=args.quitting,
+            undeclared_bot=args.undeclared_bot,
+        )
+        simulation = simulate_file(args.config, params, root=args.root or ".")
+    except (ValueError, ConfigError, StateError) as exc:
+        print(f"ERROR  {exc}")
+        return 1
+    frame = sessions_to_frame(simulation.records)
+    out = Path(args.out)
+    frame.to_csv(out, index=False)
+    params_path = out.with_suffix(".params.json")
+    params_path.write_text(params_json(simulation) + "\n", encoding="utf-8")
+    sessions = len(simulation.records)
+    print(f"OK  {sessions} simulated sessions, {len(frame)} scored responses -> {out}")
+    print(f"    parameters -> {params_path}")
+    return 0
+
+
+def _analyze(args: argparse.Namespace) -> int:
+    try:
+        frame = pd.read_csv(args.data)
+        results = run_analysis(frame, n_boot=args.n_boot, seed=args.seed)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"ERROR  {exc}")
+        return 1
+    if results.empty:
+        print("ERROR  the data has no scored responses")
+        return 1
+    print(results.to_string(index=False, float_format=lambda x: f"{x:.1f}"))
+    if args.out:
+        results.to_csv(args.out, index=False)
+        print(f"results -> {args.out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m cli", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -41,6 +114,61 @@ def build_parser() -> argparse.ArgumentParser:
     validate.set_defaults(func=_validate)
     schema = sub.add_parser("schema", help="print the JSON Schema of the config")
     schema.set_defaults(func=_schema)
+
+    sim = sub.add_parser(
+        "simulate",
+        help="simulate participants through the real engine and write a response table",
+        description="Simulated participants start real sessions and answer them step by step, "
+        "so scoring, quality flags and exclusions are the engine's own. All are labelled "
+        "'simulated'. Writes a CSV (one row per scored response) and PATH.params.json.",
+    )
+    sim.add_argument("config", help="path to the study YAML file")
+    sim.add_argument("--out", default="simulated.csv", help="CSV to write (default simulated.csv)")
+    sim.add_argument("--root", default=None, help="directory the config's paths are relative to")
+    sim.add_argument("--n", type=int, default=120, help="number of participants (default 120)")
+    sim.add_argument("--seed", type=int, default=1, help="seed for everything (default 1)")
+    sim.add_argument(
+        "--baseline",
+        action="append",
+        help="unaided accuracy 0 to 1: one number, or task=number (repeatable); default 0.6",
+    )
+    sim.add_argument(
+        "--aid-effect-pp", type=float, default=10.0, help="true aid effect, percentage points"
+    )
+    sim.add_argument(
+        "--person-sd-pp", type=float, default=8.0, help="between-person SD of accuracy (pp)"
+    )
+    sim.add_argument(
+        "--aid-effect-sd-pp", type=float, default=0.0, help="between-person SD of the aid effect"
+    )
+    sim.add_argument(
+        "--difficulty-slope-pp",
+        type=float,
+        default=3.0,
+        help="accuracy lost per unit of item difficulty above the task average (pp)",
+    )
+    sim.add_argument("--inattentive", type=float, default=0.0, help="share inattentive (0 to 1)")
+    sim.add_argument("--too-fast", type=float, default=0.0, help="share too fast (0 to 1)")
+    sim.add_argument("--quitting", type=float, default=0.0, help="share who quit (0 to 1)")
+    sim.add_argument(
+        "--undeclared-bot", type=float, default=0.0, help="share of undeclared bots (0 to 1)"
+    )
+    sim.set_defaults(func=_simulate)
+
+    ana = sub.add_parser(
+        "analyze",
+        help="run the planned analysis on a response table",
+        description="Primary analysis for the study's design (within: mean per-person "
+        "difference; between: difference in proportions), with a 95%% percentile bootstrap CI "
+        "resampling participants, without and with the study's exclusions, separately for each "
+        "participant type. Effects are percentage points. Simulated data also report the "
+        "effect they were generated with.",
+    )
+    ana.add_argument("data", help="CSV written by `simulate` (or a real export in that format)")
+    ana.add_argument("--n-boot", type=int, default=2000, help="bootstrap resamples (default 2000)")
+    ana.add_argument("--seed", type=int, default=0, help="seed for the bootstrap (default 0)")
+    ana.add_argument("--out", default=None, help="also write the results to this CSV")
+    ana.set_defaults(func=_analyze)
     return parser
 
 
