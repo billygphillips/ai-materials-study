@@ -40,6 +40,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run format:check
+      - run: npm test
 
   # The job id `docs` is to be added to the required status checks by hand.
   docs:

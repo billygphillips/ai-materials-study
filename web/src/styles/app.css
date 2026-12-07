@@ -1,0 +1,298 @@
+/* Shared styles for the researcher side: base, app bar, page, panels, tables, tags, buttons. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+h1 {
+  margin: 0 0 var(--space-3);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+h2 {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: 17px;
+  font-weight: 500;
+}
+p {
+  margin: 0 0 var(--space-3);
+}
+a {
+  color: var(--accent);
+}
+a:hover {
+  color: var(--accent-hover);
+}
+code,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* "Skip to content": hidden until it gets keyboard focus. */
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: -64px;
+  z-index: 10;
+  padding: var(--space-2) var(--space-3);
+  background: #fff;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  font-weight: 500;
+}
+.skip-link:focus {
+  top: var(--space-2);
+}
+
+/* App bar: blue, 44px. The accent-blue focus ring would vanish here, so the ring is white. */
+.appbar :focus-visible {
+  outline-color: #fff;
+  outline-offset: -2px; /* inside the 44px bar so the ring is not cut off */
+}
+.appbar {
+  background: var(--accent);
+  box-shadow: var(--shadow-bar);
+  color: #fff;
+}
+.appbar-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-5);
+}
+.appbar a {
+  color: #fff;
+  text-decoration: none;
+}
+.appbar a:hover {
+  text-decoration: underline;
+}
+.appname {
+  font-weight: 500;
+  font-size: 16px;
+}
+.appdesc {
+  padding-left: var(--space-3);
+  border-left: 1px solid rgba(255, 255, 255, 0.4);
+  color: var(--accent-tint);
+  font-size: 13px;
+}
+.appnav {
+  display: flex;
+  gap: var(--space-4);
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 500;
+}
+.appnav a[aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.appnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+}
+
+/* Page and panels */
+.page {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-5);
+  min-width: 0;
+}
+.page-narrow {
+  max-width: 720px;
+}
+.lead {
+  max-width: 72ch;
+  color: var(--text-secondary);
+}
+.muted {
+  color: var(--text-muted);
+}
+.panel {
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-panel);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.notice {
+  max-width: 72ch;
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--accent-tint);
+  border-radius: var(--radius);
+}
+.breadcrumbs {
+  margin-bottom: var(--space-2);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.breadcrumbs a {
+  color: var(--text-muted);
+}
+
+.appfoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  background: #fff;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Tables: white header with muted labels, 1px row rules */
+table.plain {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+table.plain th,
+table.plain td {
+  padding: 6px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+table.plain thead th {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tags: 2px radius, 12px, sentence case, always with a word */
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: var(--radius-tag);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.tag-demo {
+  background: var(--demo-bg);
+  color: var(--demo-text);
+}
+/* On the blue bar: white text with a white outline */
+.appbar .tag-demo {
+  background: transparent;
+  color: #fff;
+  border: 1px solid #fff;
+}
+
+/* Buttons: 36px (40px on participant screens), 4px radius, sentence case */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover {
+  background: var(--accent-tint);
+  color: var(--accent-hover);
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+.btn:disabled {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.error-text {
+  color: var(--error);
+}
+
+@media (max-width: 600px) {
+  .appbar-inner {
+    flex-wrap: wrap;
+    padding: 0 var(--space-4);
+    column-gap: var(--space-3);
+  }
+  .appnav {
+    width: 100%;
+    margin-left: 0;
+    gap: var(--space-3);
+    overflow-x: auto;
+  }
+  .appnav a {
+    min-height: 40px;
+  }
+  .page {
+    padding: var(--space-4);
+  }
+  h1 {
+    font-size: 24px;
+  }
+}

@@ -202,6 +202,16 @@ def test_mixed_designs_and_empty_data_are_handled():
     assert analyze(within.iloc[0:0]).empty
 
 
+def test_note_warns_about_small_groups_and_missing_ci():
+    _, frame = frame_of("hints_demo", 8)
+    result = analyze(frame, n_boot=50)
+    assert result["note"].str.contains("fewer than 10").all()
+    _, tiny = frame_of("hints_demo", 2)
+    assert analyze(tiny, n_boot=50)["note"].str.contains("too few").all()
+    _, enough = frame_of("hints_demo", 40)
+    assert (analyze(enough, n_boot=50)["note"] == "").all()
+
+
 def test_real_style_records_need_no_simulator_fields():
     sim, _ = frame_of("hints_demo", 4)
     record = sim.records[0]
@@ -214,30 +224,50 @@ def test_real_style_records_need_no_simulator_fields():
 # ---------------------------------------------------------------- parameter recovery
 
 
-def coverage(name, runs, n, **kwargs):
-    """Per exclusion setting: share of runs whose CI holds the true effect, and mean estimate."""
+def coverage(name, runs, n, true_effect=TRUE_EFFECT, **kwargs):
+    """Per exclusion setting: share of runs whose CI holds the true effect, the mean estimate
+    and the mean CI width divided by 3.92 times the spread (SD) of the estimates across runs.
+    For a well-calibrated 95% interval that last ratio is about 1; a CI that is far too wide
+    still covers the truth, so only this ratio catches it."""
     config = config_of(name)
-    hits = {"without": 0, "with": 0}
-    estimates = {"without": [], "with": []}
+    keys = ("without", "with")
+    hits = dict.fromkeys(keys, 0)
+    estimates = {k: [] for k in keys}
+    widths = {k: [] for k in keys}
     for i in range(runs):
-        params = SimParams(n=n, seed=1000 + i, aid_effect_pp=TRUE_EFFECT, **kwargs)
+        params = SimParams(n=n, seed=1000 + i, aid_effect_pp=true_effect, **kwargs)
         frame = sessions_to_frame(simulate(config, params, root=ROOT).records)
         for _, row in analyze(frame, n_boot=300, seed=i).iterrows():
-            hits[row["exclusions"]] += row["ci_low_pp"] <= TRUE_EFFECT <= row["ci_high_pp"]
-            estimates[row["exclusions"]].append(row["estimate_pp"])
-    return {k: hits[k] / runs for k in hits}, {k: float(np.mean(v)) for k, v in estimates.items()}
+            k = row["exclusions"]
+            hits[k] += row["ci_low_pp"] <= true_effect <= row["ci_high_pp"]
+            estimates[k].append(row["estimate_pp"])
+            widths[k].append(row["ci_high_pp"] - row["ci_low_pp"])
+    rate = {k: hits[k] / runs for k in keys}
+    mean = {k: float(np.mean(estimates[k])) for k in keys}
+    width_ratio = {
+        k: float(np.mean(widths[k]) / (3.92 * np.std(estimates[k], ddof=1))) for k in keys
+    }
+    return rate, mean, width_ratio
 
 
 @pytest.mark.parametrize("name,n", [("hints_demo", 80), ("strategy_demo", 40)])
 def test_parameter_recovery_clean_participants(name, n):
-    rate, mean = coverage(name, runs=100, n=n)
+    rate, mean, ratio = coverage(name, runs=100, n=n)
     assert rate["without"] >= 0.85 and rate["with"] >= 0.85, rate
     assert abs(mean["without"] - TRUE_EFFECT) < 2.0, mean
+    assert 0.8 < ratio["without"] < 1.25, ratio  # not far too wide or too narrow
+
+
+def test_parameter_recovery_of_a_zero_effect():
+    rate, mean, ratio = coverage("hints_demo", runs=60, n=80, true_effect=0.0)
+    assert rate["without"] >= 0.85, rate
+    assert abs(mean["without"]) < 2.0, mean
+    assert 0.8 < ratio["without"] < 1.25, ratio
 
 
 @pytest.mark.parametrize("name,n", [("hints_demo", 100), ("strategy_demo", 60)])
 def test_parameter_recovery_with_bad_participants_after_exclusions(name, n):
-    rate, mean = coverage(name, runs=60, n=n, **MIX)
+    rate, mean, _ = coverage(name, runs=60, n=n, **MIX)
     # Exclusions remove most bad participants, so the planned analysis still recovers the
     # effect; without them the estimate is pulled toward zero or noisy, so only the
     # exclusion-applied result is held to the recovery rate here.

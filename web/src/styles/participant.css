@@ -1,0 +1,95 @@
+/* Participant screens: spacious, 17px body, no app links. */
+.participant {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  font-size: 17px;
+}
+.pbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: 0 var(--space-5);
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.ptitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+.pspacer {
+  flex: 1;
+}
+.pswitch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+}
+.pswitch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.pmain {
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5);
+}
+.pmain h1 {
+  font-size: 20px;
+  font-weight: 500;
+}
+.pbtn {
+  height: 44px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font: 500 16px var(--font-sans);
+  cursor: pointer;
+}
+.pbtn:hover {
+  background: var(--accent-hover);
+}
+.pbtn:disabled {
+  background: var(--border);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.pfield {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+.pfield input {
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.pfoot {
+  padding: var(--space-4);
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .pbar {
+    flex-wrap: wrap;
+    padding: var(--space-2) var(--space-4);
+  }
+  .pmain {
+    padding: var(--space-5) var(--space-4);
+  }
+}

@@ -28,6 +28,15 @@ curl https://<api>.onrender.com/health/db   # {"db":"ok"}
 ```
 Then open `https://<web>.onrender.com` in a private window: it should show "API: ok". If it shows an error, check `VITE_API_URL` and `CORS_ORIGINS`.
 
+## The researcher token (live studies)
+While every study is `mode: demo`, `GET /api/studies` (the studies list) is public and no token is needed. As soon as any loaded study is `mode: live`, that route needs the token in an `X-Researcher-Token` header, and answers 401 without it. `render.yaml` declares `RESEARCHER_TOKEN` with `sync: false`, so Render asks for the value in the dashboard (`ams-api`, Environment); the value is never in the repository. It must be at least 16 characters: a shorter one stops the API starting, with a clear error that does not show the value. Make it long and random (`python -c "import secrets; print(secrets.token_urlsafe(32))"`). The API compares it in constant time and never logs it. If a study is live and no token is set (empty or spaces only counts as not set), the API logs an error at startup and refuses everyone on that route. Check it:
+```
+curl -i https://<api>.onrender.com/api/studies                                  # 401 on a live copy
+curl -i -H "X-Researcher-Token: <token>" https://<api>.onrender.com/api/studies   # 200
+curl https://<api>.onrender.com/api/about                                       # public
+```
+Rotate it by changing the variable and redeploying. `SOURCE_URL` (optional) changes the link shown in "About this copy".
+
 ## Client IP and the start rate limit
 The API limits session starts per client IP. Behind Render's proxy the socket peer is the proxy, so the image runs uvicorn with `--proxy-headers` and `FORWARDED_ALLOW_IPS` (set to `*` in `render.yaml`, which is safe only because the API is reachable solely through Render's proxy). Then uvicorn takes the client address from `X-Forwarded-For`.
 

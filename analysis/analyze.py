@@ -32,8 +32,6 @@ import pandas as pd
 from engine.quality import apply_exclusions
 from engine.state import SessionState
 
-PARTICIPANT_TYPES = ("human", "human_demo", "bot", "llm_agent", "simulated")
-
 # Columns of the response table (one row per scored item response).
 FRAME_COLUMNS = [
     "participant_id",
@@ -65,6 +63,7 @@ RESULT_COLUMNS = [
     "n_unaided",
     "n_excluded",
     "true_effect_pp",
+    "note",
 ]
 
 
@@ -205,13 +204,30 @@ def _estimate(
     }
 
 
+MIN_PER_GROUP = 10  # below this the interval rests on very few distinct resamples
+
+
+def _note(est: dict) -> str:
+    """A warning for results that should not be over-read (empty when there is none)."""
+    sizes = [est["n"]] if est.get("design") == "within" else [est["n_aided"], est["n_unaided"]]
+    if est["n"] == 0:
+        return "no participants"
+    if np.isnan(est["ci_low_pp"]):
+        return "too few participants for a CI"
+    if min(sizes) < MIN_PER_GROUP:
+        return f"fewer than {MIN_PER_GROUP} participants per group: the CI is unreliable"
+    return ""
+
+
 def analyze(frame: pd.DataFrame, *, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
     """The primary analysis, for every participant type, without and with exclusions.
 
     Returns one row per participant type and exclusion setting (`without` first, then
     `with`), with the estimate, its 95% bootstrap CI, the number of participants used `n`
-    and how many were left out by the exclusion rules. `true_effect_pp` is filled for
-    simulated data and empty otherwise."""
+    and how many were left out by the exclusion rules (`n_excluded` counts only participants
+    with at least one scored response; a session that ended before its first scored item is not
+    in the table at all). `note` warns when a group has fewer than 10 participants.
+    `true_effect_pp` is filled for simulated data and empty otherwise."""
     if frame.empty:
         return pd.DataFrame(columns=RESULT_COLUMNS)
     designs = frame["design"].unique()
@@ -237,12 +253,14 @@ def analyze(frame: pd.DataFrame, *, n_boot: int = 2000, seed: int = 0) -> pd.Dat
                 }
             else:
                 est = _estimate(data, design, rng, n_boot)
+            est["design"] = design
             rows.append(
                 {
                     "design": design,
                     "participant_type": ptype,
                     "exclusions": setting,
-                    **est,
+                    **{k: v for k, v in est.items() if k != "design"},
+                    "note": _note(est),
                     "n_excluded": n_excluded if setting == "with" else 0,
                     "true_effect_pp": float(true.iloc[0]) if len(true) else np.nan,
                 }

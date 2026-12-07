@@ -23,6 +23,10 @@ services:
       # URL, so Billy pastes this once after the first deploy (docs/deploy.md).
       - key: CORS_ORIGINS
         sync: false
+      # Secret, filled in by Billy in the dashboard (at least 16 characters, long and random).
+      # Needed by the studies list once any study is live (docs/deploy.md). Not in the repo.
+      - key: RESEARCHER_TOKEN
+        sync: false
       # The studies this deployment serves (plain value, no secrets). Invalid configs stop
       # the API from starting.
       - key: STUDY_CONFIGS

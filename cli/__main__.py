@@ -161,8 +161,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Primary analysis for the study's design (within: mean per-person "
         "difference; between: difference in proportions), with a 95%% percentile bootstrap CI "
         "resampling participants, without and with the study's exclusions, separately for each "
-        "participant type. Effects are percentage points. For simulated data the true effect "
-        "is shown.",
+        "participant type. Effects are percentage points. Simulated data also report the "
+        "effect they were generated with.",
     )
     ana.add_argument("data", help="CSV written by `simulate` (or a real export in that format)")
     ana.add_argument("--n-boot", type=int, default=2000, help="bootstrap resamples (default 2000)")

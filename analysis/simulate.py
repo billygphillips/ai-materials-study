@@ -12,7 +12,7 @@ Behaviour profiles (shares are parameters; the rest are `normal`):
 * normal: answers correctly with a probability built from the task's baseline accuracy, a
   person effect, the true aid effect (on aided items) and item difficulty.
 * inattentive: answers at chance, usually fails the attention item, normal timing.
-* too_fast: answers at chance in under two seconds an item.
+* too_fast: answers at chance in under two seconds per item.
 * quitting: behaves normally, then stops partway (the session stays in progress).
 * undeclared_bot: chance accuracy, near-constant 1 s timing, fills the hidden field and
   reports paste events. It goes through the human route and is caught only by the quality

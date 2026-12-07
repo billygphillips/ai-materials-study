@@ -1,47 +1,31 @@
-import { useEffect, useState } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import AppLayout from './components/AppLayout.jsx'
+import ParticipantLayout from './components/ParticipantLayout.jsx'
+import { InstanceProvider } from './instance.jsx'
+import DashboardPage from './pages/DashboardPage.jsx'
+import NotFoundPage from './pages/NotFoundPage.jsx'
+import RootPage from './pages/RootPage.jsx'
+import SessionPage from './pages/SessionPage.jsx'
 
-// Set at build/dev time (see .env.example). Not a secret: it ends up in the bundle.
-// A trailing slash is stripped because Render URLs may be pasted with one, which would
-// make the request go to "//health".
-const API_URL = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
-
+// Routes:
+//   /                  studies list (demo) or one neutral sentence (live)
+//   /studies/:id/...   study dashboard
+//   /s/:studyId        participant session (its own layout: no app bar)
 export default function App() {
-  // One state object: { kind: 'loading' | 'ok' | 'error', ... }
-  const [status, setStatus] = useState({ kind: 'loading' })
-
-  useEffect(() => {
-    // Stops a late response from updating state after the component went away.
-    const controller = new AbortController()
-
-    async function checkHealth() {
-      if (!API_URL) {
-        setStatus({ kind: 'error', message: 'VITE_API_URL is not set' })
-        return
-      }
-      try {
-        const response = await fetch(`${API_URL}/health`, { signal: controller.signal })
-        if (!response.ok) {
-          throw new Error(`API answered ${response.status}`)
-        }
-        const body = await response.json()
-        // The API reports a full commit hash; show the short form.
-        setStatus({ kind: 'ok', commit: String(body.git_commit).slice(0, 7) })
-      } catch (error) {
-        if (error.name === 'AbortError') return
-        setStatus({ kind: 'error', message: error.message })
-      }
-    }
-
-    checkHealth()
-    return () => controller.abort()
-  }, [])
-
   return (
-    <main>
-      <h1>StudyRig</h1>
-      {status.kind === 'loading' && <p>API: checking...</p>}
-      {status.kind === 'ok' && <p>API: ok (commit {status.commit})</p>}
-      {status.kind === 'error' && <p className="error">API: error ({status.message})</p>}
-    </main>
+    <BrowserRouter>
+      <InstanceProvider>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<RootPage />} />
+            <Route path="/studies/:id/*" element={<DashboardPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+          <Route element={<ParticipantLayout />}>
+            <Route path="/s/:studyId" element={<SessionPage />} />
+          </Route>
+        </Routes>
+      </InstanceProvider>
+    </BrowserRouter>
   )
 }

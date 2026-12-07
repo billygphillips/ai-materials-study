@@ -1,0 +1,36 @@
+/* Design tokens from the style guide: colour, type, spacing, radius, elevation. */
+:root {
+  --accent: #1565c0;
+  --accent-hover: #0d47a1;
+  --accent-tint: #e3f2fd;
+  --text: #111418;
+  --text-secondary: #4a4f55;
+  --text-muted: #6b7280;
+  --border: #e0e0e0;
+  --control-border: #8c8c8c; /* 3.3:1 on white: controls need 3:1 */
+  --surface: #f5f5f5;
+  --page: #fafafa;
+  --success: #2e7d32;
+  --warning: #b26b00;
+  --error: #b3261e;
+  --demo-text: #8a4b00;
+  --demo-bg: #fff3e0;
+
+  --font-sans: Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius: 4px;
+  --radius-tag: 2px;
+  --shadow-panel: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.08);
+  --shadow-bar: 0 2px 4px rgba(0, 0, 0, 0.2);
+  --shadow-tour: 0 4px 12px rgba(0, 0, 0, 0.18);
+}

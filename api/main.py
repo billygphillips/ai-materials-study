@@ -12,6 +12,7 @@ from api.db import make_engine
 from api.middleware import BodySizeLimitMiddleware
 from api.ratelimit import SlidingWindowLimiter
 from api.routes_participant import router as participant_router
+from api.routes_studies import router as studies_router
 from api.settings import Settings
 from api.studies import load_studies
 
@@ -28,6 +29,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.studies = load_studies(settings, engine)
+    if settings.researcher_token is None and any(
+        s.config.mode == "live" for s in app.state.studies.values()
+    ):
+        logger.error(
+            "a study is live but RESEARCHER_TOKEN is not set: the studies list refuses everyone"
+        )
     app.state.start_limiter = SlidingWindowLimiter(window_seconds=3600)
 
     # Added before CORS so CORS is the outer layer and a 413 still gets CORS headers.
@@ -62,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"db": "ok"}
 
     app.include_router(participant_router)
+    app.include_router(studies_router)
     return app
 
 

@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+
+- The web app shell: routing for the studies list, study dashboard and participant session, an API client that keeps the session token out of URLs, shared styles from the style guide, self-hosted Roboto fonts, an app bar and a participant header, and a screenshot script.
 - Phase A (foundations): a Python and React project with continuous integration, a health
   check, a database connection and a live demo site.
 - Phase B (the study engine): a validated study config (demo and live modes, with a JSON
@@ -16,6 +18,9 @@ All notable changes to this project are documented here. The format follows
   session, and the `validate` and `schema` command-line tools.
 - Phase C (participant API), in progress: database tables and a repository for studies,
   sessions and responses (migration `0002`).
+- The studies list and "About this copy" routes (`GET /api/studies`, `GET /api/about`), and the
+  `RESEARCHER_TOKEN` setting: the list is public in demo and needs the token once any study is
+  live.
 - The participant API: start a session (token returned once), resume it, and advance it step
   by step, with caps, a per-IP start rate limit, a request size limit and a `git_commit`
   recorded for every session (migration `0003`). The API loads the studies named in
@@ -42,6 +47,7 @@ All notable changes to this project are documented here. The format follows
   runs. New dependencies: pandas and numpy.
 
 ### Changed
+
 - Drafted text replaces every `TODO(Billy)` placeholder: the researcher `title` and
   `public_description` and the comprehension questions (four options each, with answers) in both
   demo configs, the text of the consent, comprehension, recall, feedback, final-question,

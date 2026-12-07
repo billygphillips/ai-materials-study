@@ -1,0 +1,205 @@
+"""Researcher-facing routes: the studies list and "About this copy".
+
+`GET /api/studies` feeds the app's start page. It lists each loaded study with what a
+researcher needs to recognise it (id, title, question, design, conditions, mode) and how many
+sessions each participant type has. It never returns answer keys, participant ids, tokens or
+any session content: counts only.
+
+Access: in a copy where every study is `mode: demo` the list is public. As soon as any loaded
+study is `mode: live` it needs the researcher token in the `X-Researcher-Token` header. The
+token is read from the `RESEARCHER_TOKEN` setting, compared in constant time and never logged.
+If a study is live and no token is set, nobody gets in (fail closed).
+
+`GET /api/about` is always public and holds nothing secret: version, mode, a data policy
+sentence, the source URL and the engine commit.
+"""
+
+from __future__ import annotations
+
+import secrets
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import APIKeyHeader
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from api.models import PARTICIPANT_TYPES, StudySession
+from api.studies import LoadedStudy
+from engine.aids import load_aids
+from engine.config import StudyConfig
+from engine.materials import MaterialsError
+
+router = APIRouter(prefix="/api", tags=["researcher"])
+researcher_header = APIKeyHeader(
+    name="X-Researcher-Token",
+    auto_error=False,
+    description="The researcher token (RESEARCHER_TOKEN). Needed when any study is live.",
+)
+
+# Drafted text, listed on tracking issue #69.
+UNAUTHORIZED = "A researcher token is needed. Send it in the X-Researcher-Token header."
+DATA_POLICY = {
+    "demo": "This is a demo copy: all study materials are invented, no personal data is "
+    "requested, and nothing recorded here is real research data.",
+    "live": "This copy runs live studies: what is stored and for how long is set by each "
+    "study's own data governance, and the researcher running this copy is responsible for it.",
+}
+
+_AID_NOUN = {"strategy_text": "strategy", "hint_text": "hint", "text": "aid"}
+_SOURCE_WORDING = {
+    "ai": "AI-written",
+    "human": "Human-written",
+    "generic": "Generic",
+    "mixed": "Mixed-source",
+}
+
+
+class ConditionInfo(BaseModel):
+    name: str = Field(description="The condition's name in the config, or aided/unaided.")
+    aided: bool = Field(description="Whether this condition shows the aid.")
+    aid_source: Literal["ai", "human", "generic", "mixed", "none"] = Field(
+        description="Where the aid came from: ai, human, generic, mixed (more than one), or "
+        "none for a condition without an aid."
+    )
+    label: str = Field(description="Readable label, for example 'AI-written strategy'.")
+
+
+class StudySummary(BaseModel):
+    study_id: str = Field(description="The study's id from its config.")
+    title: str = Field(description="Researcher-facing title (may state the hypothesis).")
+    research_question: str = Field(
+        description="Researcher-facing description of what the study compares (the config's "
+        "public_description). Never shown to participants."
+    )
+    design: Literal["within", "between"] = Field(description="Within or between design.")
+    conditions: list[ConditionInfo] = Field(description="Conditions, labelled by aid source.")
+    mode: Literal["demo", "live"] = Field(description="The study's mode.")
+    sessions: dict[str, int] = Field(
+        description="Session counts by participant type (human, human_demo, bot, llm_agent), "
+        "including incomplete sessions. Counts only; no ids."
+    )
+
+
+class StudiesResponse(BaseModel):
+    studies: list[StudySummary]
+
+
+class AboutResponse(BaseModel):
+    version: str = Field(description="The app version.")
+    mode: Literal["demo", "live"] = Field(
+        description="live if any loaded study is live, otherwise demo."
+    )
+    data_policy: str = Field(description="One sentence on what data this copy holds.")
+    source_url: str = Field(description="Where this copy's source code is.")
+    engine_commit: str = Field(description="The git commit being served (unknown if not set).")
+
+
+def any_live(studies: dict[str, LoadedStudy]) -> bool:
+    return any(s.config.mode == "live" for s in studies.values())
+
+
+def require_researcher(
+    request: Request, supplied: Annotated[str | None, Depends(researcher_header)] = None
+) -> None:
+    """Public while every study is demo; otherwise the researcher token is required."""
+    if not any_live(request.app.state.studies):
+        return
+    expected = request.app.state.settings.researcher_token
+    # Always compare something so a missing token costs the same as a wrong one; with no
+    # token configured the empty string never matches because we also check `expected`.
+    ok = secrets.compare_digest(
+        (supplied or "").encode("utf-8"),
+        (expected.get_secret_value() if expected else "").encode("utf-8"),
+    )
+    if expected is None or not expected.get_secret_value() or not supplied or not ok:
+        raise HTTPException(
+            status_code=401, detail=UNAUTHORIZED, headers={"WWW-Authenticate": "X-Researcher-Token"}
+        )
+
+
+def _aid_source(
+    config: StudyConfig, root: str
+) -> Literal["ai", "human", "generic", "mixed", "none"]:
+    """The source of the study's aids, from its aid library ('mixed' when more than one)."""
+    try:
+        aids = load_aids(f"{root}/{config.materials.aid_library}")
+    except (MaterialsError, OSError):
+        return "none"
+    sources = {a.source for a in aids if a.source != "none"}
+    if not sources:
+        return "none"
+    if len(sources) > 1:
+        return "mixed"
+    return next(iter(sources))  # type: ignore[return-value]
+
+
+def _conditions(config: StudyConfig, root: str) -> list[ConditionInfo]:
+    source = _aid_source(config, root)
+    noun = _AID_NOUN[config.materials.aid_kind]
+    aided_label = f"{_SOURCE_WORDING[source]} {noun}" if source != "none" else f"Aid ({noun})"
+    aided = ConditionInfo(name="aided", aided=True, aid_source=source, label=aided_label)
+    unaided = ConditionInfo(name="unaided", aided=False, aid_source="none", label="No aid")
+    if config.design.type == "within":
+        return [aided, unaided]
+    # Between: keep the config's condition names, in the config's order.
+    return [
+        aided.model_copy(update={"name": name})
+        if name == config.design.aided_condition
+        else unaided.model_copy(update={"name": name})
+        for name in config.design.conditions or ()
+    ]
+
+
+def _session_counts(db: Session) -> dict[str, dict[str, int]]:
+    rows = db.execute(
+        select(StudySession.study_id, StudySession.participant_type, func.count()).group_by(
+            StudySession.study_id, StudySession.participant_type
+        )
+    )
+    counts: dict[str, dict[str, int]] = {}
+    for study_id, participant_type, n in rows:
+        counts.setdefault(study_id, {})[participant_type] = n
+    return counts
+
+
+@router.get(
+    "/studies",
+    response_model=StudiesResponse,
+    dependencies=[Depends(require_researcher)],
+    responses={401: {"description": "Live copy: the researcher token is missing or wrong."}},
+    summary="The studies on this copy",
+)
+def list_studies(request: Request) -> StudiesResponse:
+    studies: dict[str, LoadedStudy] = request.app.state.studies
+    root: str = request.app.state.settings.study_root
+    with Session(request.app.state.engine) as db:
+        counts = _session_counts(db)
+    return StudiesResponse(
+        studies=[
+            StudySummary(
+                study_id=study_id,
+                title=loaded.config.title,
+                research_question=loaded.config.public_description,
+                design=loaded.config.design.type,
+                conditions=_conditions(loaded.config, root),
+                mode=loaded.config.mode,
+                sessions={t: counts.get(study_id, {}).get(t, 0) for t in PARTICIPANT_TYPES},
+            )
+            for study_id, loaded in studies.items()
+        ]
+    )
+
+
+@router.get("/about", response_model=AboutResponse, summary="About this copy")
+def about(request: Request) -> AboutResponse:
+    settings = request.app.state.settings
+    mode = "live" if any_live(request.app.state.studies) else "demo"
+    return AboutResponse(
+        version=settings.app_version,
+        mode=mode,
+        data_policy=DATA_POLICY[mode],
+        source_url=settings.source_url,
+        engine_commit=settings.git_commit,
+    )
