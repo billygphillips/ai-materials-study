@@ -550,8 +550,21 @@
             }
           ],
           "default": null,
-          "description": "Recruited participant IDs allowed in; null means open.",
+          "description": "Recruited participant IDs allowed in (written in the config); only these may start a session. null means open. Never exported or sent to the browser.",
           "title": "Allowlist"
+        },
+        "allowlist_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Path (relative to the repo root) of a text file with one allowed participant ID per line (blank lines and lines starting with # are ignored); an alternative to `allowlist` for a long list, kept out of the config hash. Set at most one of the two.",
+          "title": "Allowlist File"
         },
         "completion": {
           "$ref": "#/$defs/Completion",

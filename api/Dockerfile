@@ -28,12 +28,15 @@ COPY materials ./materials
 COPY aids ./aids
 
 RUN useradd --system --uid 1000 --no-create-home app
+# Render mounts secret files (the participant allowlist file) at /etc/secrets with group 1000
+# access (https://render.com/docs/docker-secrets): put the app user in that group.
+RUN (getent group 1000 >/dev/null || groupadd --gid 1000 secrets) && usermod -a -G 1000 app
 USER app
 
 EXPOSE 8000
 # Apply migrations, then serve. exec makes uvicorn PID 1 so it receives stop signals.
 # --no-access-log: no per-request log lines, so client IP addresses are not written by the app.
-# --proxy-headers makes uvicorn use X-Forwarded-For for the client address, but only when the
-# request comes from an address in FORWARDED_ALLOW_IPS (default: this machine only). The
-# start rate limit is per client address, so behind a proxy it needs this.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --no-access-log --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]
+# --no-proxy-headers: uvicorn must not rewrite the client address from X-Forwarded-For itself
+# (with FORWARDED_ALLOW_IPS=* it would take the left-most, client-supplied entry). The app finds
+# the client address in api/clientip.py, per CLIENT_IP_MODE (default: the socket peer).
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers --no-access-log"]

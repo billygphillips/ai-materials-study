@@ -51,6 +51,7 @@ from analysis.analyze import (
 from analysis.power import cached_yaml
 from analysis.simulate import SimParams, simulate
 from api import export as export_bundle
+from api.clientip import client_ip
 from api.routes_studies import (
     ConditionInfo,
     any_live,
@@ -355,7 +356,7 @@ def _accuracy_row(row: tuple, label: dict[bool, str]) -> AccuracyRow:
 )
 def post_simulation(study_id: str, body: SimulationRequest, request: Request) -> SimulationResponse:
     loaded = _loaded(request, study_id)
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     if not request.app.state.simulation_limiter.allow(
         ip, request.app.state.settings.simulations_per_hour
     ):
@@ -519,7 +520,7 @@ def get_setup(study_id: str, request: Request) -> SetupResponse:
         caps=CapsInfo(
             max_sessions=config.caps.max_sessions,
             starts_per_ip_per_hour=config.caps.starts_per_ip_per_hour,
-            allowlist=config.participants.allowlist is not None,
+            allowlist=loaded.allowed_ids is not None,
         ),
         planned_n=config.analysis.planned_n,
         primary_analysis=config.analysis.primary,
@@ -581,7 +582,7 @@ def _shared_only(request: Request) -> bool:
 
 
 def _limit_reads(request: Request) -> None:
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     if not request.app.state.read_limiter.allow(ip, request.app.state.settings.reads_per_hour):
         raise HTTPException(status_code=429, detail=READ_TOO_MANY)
 

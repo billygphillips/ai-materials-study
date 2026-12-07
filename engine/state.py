@@ -463,8 +463,13 @@ def make_state(
             for item in frozen_items
         )
 
+    # The hash is of the real config; the frozen copy keeps no participant allowlist, so a
+    # session row never holds a list of recruited ids (the engine does not use it).
+    frozen_participants = config.participants.model_copy(
+        update={"allowlist": None, "allowlist_file": None}
+    )
     return SessionState(
-        config=config,
+        config=config.model_copy(update={"participants": frozen_participants}),
         config_hash=config_hash(config),
         problems_sha256=hashlib.sha256(problems_bytes).hexdigest(),
         aid_library_sha256=hashlib.sha256(aid_bytes).hexdigest(),

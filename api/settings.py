@@ -1,5 +1,7 @@
 """Configuration, read from environment variables (and a local .env file)."""
 
+from typing import Literal
+
 from pydantic import AliasChoices, Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -53,6 +55,16 @@ class Settings(BaseSettings):
     # Data page loads and export downloads per hour from one address (they read every session
     # of a study, so they are limited too; see api/routes_dashboard.py).
     reads_per_hour: int = Field(default=30, ge=1)
+    # How the client address (the per-address rate-limit key; never stored) is found. See
+    # api/clientip.py and docs/deploy.md. `direct`: the socket peer, headers ignored (safe for
+    # a single machine or docker compose with nothing in front). `forwarded_rightmost`:
+    # X-Forwarded-For, counting TRUSTED_PROXIES proxies from the right. `header`: the header
+    # named in CLIENT_IP_HEADER, which the hosting edge must set itself (Render: CF-Connecting-IP);
+    # if it is missing, the right-most X-Forwarded-For entry (TRUSTED_PROXIES counts here too),
+    # then the socket peer.
+    client_ip_mode: Literal["direct", "forwarded_rightmost", "header"] = "direct"
+    trusted_proxies: int = Field(default=1, ge=1, le=10)
+    client_ip_header: str = Field(default="CF-Connecting-IP", pattern=r"^[A-Za-z0-9-]{1,64}$")
     # Mixed into the key of every completion code (api/completion.py), so codes cannot be
     # worked out from a copy of the database alone. Required when any study is `mode: live`
     # (the app refuses to start without it); a demo copy may leave it unset (a warning is

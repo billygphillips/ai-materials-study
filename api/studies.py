@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from api import repository as repo
 from api.settings import Settings
+from engine.allowlist import read_allowlist
 from engine.config import StudyConfig, load_config
 from engine.design import Cell, build_cells
 from engine.validate import validate_study
@@ -34,6 +35,9 @@ class LoadedStudy:
     config: StudyConfig
     cells: tuple[Cell, ...]
     study_pk: int  # primary key of the study row (the counter belongs to it)
+    # The allowed participant ids (from the config or its allowlist file); None: open study.
+    # A set, so a lookup takes about the same time for a short and a long list.
+    allowed_ids: frozenset[str] | None = None
 
 
 def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
@@ -69,5 +73,7 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
     with Session(engine) as db, db.begin():
         for config in configs:
             row = repo.create_study(db, config, root=root, now=datetime.now(UTC))
-            loaded[config.study_id] = LoadedStudy(config, build_cells(config), row.id)
+            loaded[config.study_id] = LoadedStudy(
+                config, build_cells(config), row.id, read_allowlist(config, root)
+            )
     return loaded
