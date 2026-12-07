@@ -24,8 +24,8 @@ If an Engineer session fails the same thing twice, stop and hand the issue to Op
 ## Git responsibilities
 
 ### Engineer
-1. Sync main: `git switch main && git pull`.
-2. Create the branch (naming below).
+1. Sync: `git fetch origin`.
+2. Create the branch from `origin/main` (naming below). When other agents may be working at the same time, create it in your own worktree (`git worktree add ../ams-<name> -b <branch> origin/main`) and leave the main checkout alone.
 3. Commit with Conventional Commits.
 4. Push the branch.
 5. Open the pull request with `gh pr create`, filling in `.github/pull_request_template.md`, and link the issue (`Closes #<n>`).
@@ -43,7 +43,7 @@ For phase A issues #2 to #6 and all of phase B, Billy has given a standing go-ah
 Then the agent Billy asks to merge (usually the Architect or the Engineer who opened the pull request, never in the same session as the review):
 
 1. `gh pr merge <n> --squash --delete-branch`
-2. `git switch main && git pull`
+2. Update the main checkout: `git pull` there (in a worktree, `git fetch origin` is enough).
 3. Closes the issue (`Closes #<n>` usually does this; check it and close it by hand if not).
 4. Records the merge in `PROGRESS.md` in the next pull request.
 
