@@ -119,6 +119,9 @@ def make_app(
         study_root=str(study_root),
         agent_token=token,
         load_demo_dataset=False,  # the builder fills this database itself
+        # Not the deployment's mode: the bots have no proxy header, so `header` would log a
+        # warning and use up the one-warning-per-process flag real visitors rely on.
+        client_ip_mode="direct",
     )
     app = _create_app(settings, clock.now, session_seed)
     if unlimited_starts:
@@ -308,4 +311,5 @@ def build_demo_dataset(
         for report in session_reports(api, study_id):
             counts[report.participant_type] = counts.get(report.participant_type, 0) + 1
         summary[study_id] = counts
+    api.app.state.engine.dispose()  # type: ignore[attr-defined]  # close the file handle
     return summary

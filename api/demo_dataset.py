@@ -24,13 +24,13 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, insert, select
+from sqlalchemy import Engine, delete, insert, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
-from agents.harness import DEMO_CONFIGS, build_demo_dataset
 from api.db import make_engine
 from api.models import ResponseRow, SharedDatasetLoad, Study, StudySession
+from engine.config import load_config
 
 logger = logging.getLogger(__name__)
 
@@ -63,8 +63,34 @@ def _claim(db: Session, study_pk: int, now: datetime) -> bool:
     return result.scalar() is not None
 
 
-def _copy_study(source: Session, target: Session, source_pk: int, target_pk: int) -> int:
-    """Copy one study's sessions and their responses; returns the number of sessions."""
+def _drop_old_versions(db: Session, study_id: str, keep_pk: int) -> None:
+    """Delete the shared dataset (sessions, their responses and events, marker rows) that other
+    config versions of this study hold. One dataset per study id: the old one would otherwise
+    pile up, and its fixed participant ids would collide with the new one (the unique index
+    on human participants spans every config version)."""
+    other_pks = select(Study.id).where(Study.study_id == study_id, Study.id != keep_pk)
+    old = select(StudySession.id).where(
+        StudySession.study_pk.in_(other_pks), StudySession.shared_dataset.is_(True)
+    )
+    db.execute(delete(ResponseRow).where(ResponseRow.session_id.in_(old)))
+    db.execute(
+        delete(StudySession).where(
+            StudySession.study_pk.in_(other_pks), StudySession.shared_dataset.is_(True)
+        )
+    )
+    db.execute(delete(SharedDatasetLoad).where(SharedDatasetLoad.study_pk.in_(other_pks)))
+
+
+def _copy_study(
+    source: Session, target: Session, source_pk: int, target_pk: int, study_id: str
+) -> int:
+    """Copy one study's sessions and their responses; returns the number of sessions.
+
+    A visitor may already have typed an id the dataset uses (the unique index would refuse the
+    row and fail the whole load): the dataset's copy then gets a suffix."""
+    taken = set(
+        target.scalars(select(StudySession.participant_id).where(StudySession.study_id == study_id))
+    )
     session_cols = [c.name for c in StudySession.__table__.columns]
     response_cols = [c.name for c in ResponseRow.__table__.columns if c.name != "id"]
     ids = list(
@@ -81,6 +107,8 @@ def _copy_study(source: Session, target: Session, source_pk: int, target_pk: int
         for row in rows:
             values = {name: getattr(row, name) for name in session_cols}
             values["study_pk"] = target_pk
+            if values["participant_id"] in taken:
+                values["participant_id"] = f"{values['participant_id']}-dataset"
             values["shared_dataset"] = True
             batch.append(values)
         target.execute(insert(StudySession), batch)
@@ -114,19 +142,17 @@ def load_demo_dataset(app) -> dict[str, int]:  # noqa: ANN001
     if not needed:
         return {}
 
-    # Build both demo studies, as `cli demo-dataset` does: the server's session seeds come from
+    # Build every demo config, as `cli demo-dataset` does: the server's session seeds come from
     # one stream across the studies, so building a single study would give different data.
-    demo_configs = (
-        tuple(
-            name
-            for name in settings.study_config_list
-            if any(
-                loaded.config.mode == "demo" and name.endswith(f"{sid}.yaml")
-                for sid, loaded in studies.items()
-            )
-        )
-        or DEMO_CONFIGS
+    # Found from the config files this deployment loads, whatever they are called.
+    demo_configs = tuple(
+        name
+        for name in settings.study_config_list
+        if load_config(Path(settings.study_root) / name)[0].mode == "demo"
     )
+    # Imported here: the builder pulls in the test client, which a start with nothing to load
+    # (or the load turned off) never needs.
+    from agents.harness import build_demo_dataset
 
     loaded_counts: dict[str, int] = {}
     with Session(engine) as db, db.begin():
@@ -146,9 +172,10 @@ def load_demo_dataset(app) -> dict[str, int]:  # noqa: ANN001
                                 Study.config_hash == db.get(Study, target_pk).config_hash,  # type: ignore[union-attr]
                             )
                         )
+                        _drop_old_versions(db, sid, target_pk)
                         if src is None:
                             raise RuntimeError(f"built dataset has no study {sid} at this config")
-                        loaded_counts[sid] = _copy_study(source, db, src.id, target_pk)
+                        loaded_counts[sid] = _copy_study(source, db, src.id, target_pk, sid)
             finally:
                 source_engine.dispose()
     return loaded_counts
@@ -164,7 +191,8 @@ def start_background_load(app) -> asyncio.Task | None:  # noqa: ANN001
         try:
             counts = await asyncio.to_thread(load_demo_dataset, app)
             if counts:
-                logger.info("loaded the shared demo dataset: %s", counts)
+                # A warning: the API's loggers show only warnings, and this must be in the log.
+                logger.warning("loaded the shared demo dataset (sessions per study): %s", counts)
         except Exception:
             logger.exception("loading the shared demo dataset failed")
 

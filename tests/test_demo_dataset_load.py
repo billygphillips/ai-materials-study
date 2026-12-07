@@ -116,7 +116,7 @@ def test_a_failed_build_leaves_no_marker(tmp_path: Path, monkeypatch: pytest.Mon
     def boom(*_a, **_k):
         raise RuntimeError("build failed")
 
-    monkeypatch.setattr("api.demo_dataset.build_demo_dataset", boom)
+    monkeypatch.setattr("agents.harness.build_demo_dataset", boom)
     with pytest.raises(RuntimeError):
         load_demo_dataset(api.app)
     with Session(api.app.state.engine) as db:
@@ -185,3 +185,107 @@ def test_building_never_changes_the_process_environment(tmp_path: Path) -> None:
     before = dict(os.environ)
     make_app(f"sqlite:///{tmp_path / 'env.db'}")
     assert dict(os.environ) == before
+
+
+# Config changes, the builder's environment, caps and visitor ids (review of #124) ------------
+
+
+def _change_config(tmp_path: Path, name: str, title_suffix: str) -> Path:
+    """A copy of the repo's study files with `name`'s title changed (so its hash changes)."""
+    import shutil
+
+    from tests.session_builders import ROOT
+
+    root = tmp_path / "repo"
+    if not root.exists():
+        for folder in ("config", "materials", "aids"):
+            shutil.copytree(ROOT / folder, root / folder)
+    path = root / "config" / f"{name}.yaml"
+    text = path.read_text()
+    assert "title:" in text
+    path.write_text(text.replace("title:", f"title: {title_suffix} ", 1))
+    return root
+
+
+def test_a_changed_config_gets_its_own_dataset_and_the_old_one_goes(tmp_path: Path) -> None:
+    root = _change_config(tmp_path, "hints_demo", "")  # a copy, unchanged yet
+    url = f"sqlite:///{tmp_path / 'c.db'}"
+    kwargs = {"study_root": root}
+    api = make_app(url, **kwargs)
+    first = load_demo_dataset(api.app)
+    assert set(first) == set(STUDIES)
+    hash1 = api.app.state.studies["hints_demo"].config.model_dump_json()
+    _change_config(tmp_path, "hints_demo", "Changed")
+    api2 = make_app(url, **kwargs)
+    new_pk = api2.app.state.studies["hints_demo"].study_pk
+    old_pk = api.app.state.studies["hints_demo"].study_pk
+    assert new_pk != old_pk
+    assert api2.app.state.studies["hints_demo"].config.model_dump_json() != hash1
+    assert set(load_demo_dataset(api2.app)) == {"hints_demo"}
+    engine = api2.app.state.engine
+    with Session(engine) as db:
+        rows = db.execute(
+            select(StudySession.study_pk, func.count())
+            .where(StudySession.study_id == "hints_demo")
+            .group_by(StudySession.study_pk)
+        ).all()
+        assert rows == [(new_pk, 75)]
+        marks = set(db.scalars(select(SharedDatasetLoad.study_pk)))
+        assert old_pk not in marks
+    assert counts(engine)[("strategy_demo", "simulated")] == 60  # the other study is untouched
+    assert load_demo_dataset(api2.app) == {}
+
+
+def test_the_build_leaves_the_client_address_warning_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api import clientip
+
+    monkeypatch.setenv("CLIENT_IP_MODE", "header")
+    monkeypatch.setattr(clientip, "_warned", False)
+    build_demo_dataset(f"sqlite:///{tmp_path / 'w.db'}", n_simulated=2, bots_per_kind=1)
+    assert clientip._warned is False
+
+
+def test_a_visitors_id_does_not_stop_the_load(tmp_path: Path) -> None:
+    from api import repository as repo
+    from engine.assign import assign
+    from engine.state import make_state
+    from tests.session_builders import ROOT, T0, load
+
+    api = make_app(f"sqlite:///{tmp_path / 'v.db'}")
+    with Session(api.app.state.engine) as db:
+        wanted = db.scalar(select(StudySession.participant_id).limit(1))
+    assert wanted is None
+    # Find an id the dataset uses by building one, then let a visitor take it first.
+    ref = f"sqlite:///{tmp_path / 'ref.db'}"
+    build_demo_dataset(ref, n_simulated=1, bots_per_kind=1)
+    with Session(make_engine(ref)) as db:
+        taken = db.scalar(
+            select(StudySession.participant_id).where(
+                StudySession.study_id == "hints_demo", StudySession.participant_type == "human_demo"
+            )
+        )
+    assert taken
+    config, cells = load("hints_demo")
+    study_pk = api.app.state.studies["hints_demo"].study_pk
+    with Session(api.app.state.engine) as db, db.begin():
+        study = db.get(__import__("api.models", fromlist=["Study"]).Study, study_pk)
+        state = make_state(config, assign(cells, 0, config=config).cell, 1, root=ROOT, now=T0)
+        repo.create_session(
+            db,
+            study,
+            state,
+            participant_id=taken,
+            experiment_id="e",
+            participant_type="human_demo",
+            now=T0,
+        )
+    assert set(load_demo_dataset(api.app)) == set(STUDIES)
+    with Session(api.app.state.engine) as db:
+        shared = db.scalar(
+            select(func.count())
+            .select_from(StudySession)
+            .where(StudySession.study_id == "hints_demo", StudySession.shared_dataset.is_(True))
+        )
+    assert shared == 75
