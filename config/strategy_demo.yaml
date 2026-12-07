@@ -5,8 +5,8 @@
 
 study_id: strategy_demo
 version: 0.1.0
-title: "TODO(Billy): text"
-public_description: "TODO(Billy): text"
+title: "Does a written strategy raise accuracy on reasoning puzzles?"  # researcher-facing; may state the hypothesis (never shown to participants)
+public_description: "A demonstration study with invented reasoning puzzles of three types. Each participant solves all three types, with a strategy for some types and none for the others. It compares each person's accuracy with and without a strategy."
 participant_title: "Solving short reasoning puzzles"  # what participants see; neutral on purpose (drafted, see #69)
 
 mode: demo          # demo allows fake materials; live refuses them (the launch guard)
@@ -39,23 +39,23 @@ flow:
     # false: a failed attempt does not say which questions were wrong. With 4 options and 2
     # attempts, a guesser cannot pass by elimination (see docs/architecture.md).
     show_wrong_questions: false
-    questions:  # TODO(Billy): the answer: values are placeholders; set the real answers with the wording
+    questions:  # drafted text, see #69
       - id: q1
-        prompt: "TODO(Billy): comprehension question 1"
+        prompt: "What happens if you do not pass the comprehension check within 2 attempts?"
         options:
-          - {id: A, text: "TODO(Billy): option A"}
-          - {id: B, text: "TODO(Billy): option B"}
-          - {id: C, text: "TODO(Billy): option C"}
-          - {id: D, text: "TODO(Billy): option D"}
-        answer: B
+          - {id: A, text: "You get more attempts"}
+          - {id: B, text: "You skip it and go on"}
+          - {id: C, text: "The study ends"}
+          - {id: D, text: "You repeat the practice puzzles"}
+        answer: C
       - id: q2
-        prompt: "TODO(Billy): comprehension question 2"
+        prompt: "Some groups of puzzles come with a strategy. What is said about it?"
         options:
-          - {id: A, text: "TODO(Billy): option A"}
-          - {id: B, text: "TODO(Billy): option B"}
-          - {id: C, text: "TODO(Billy): option C"}
-          - {id: D, text: "TODO(Billy): option D"}
-        answer: A
+          - {id: A, text: "You are required to follow it exactly"}
+          - {id: B, text: "You can decide for yourself whether to use it"}
+          - {id: C, text: "You are not allowed to read it"}
+          - {id: D, text: "You are asked to copy it into the scratch pad"}
+        answer: B
   worked_example: true  # an aided block shows a solved example of its task type (materials.worked_examples)
   scratch_pad: {enabled: true, record: true}  # record: store what participants type
   recall_question_per_block: true

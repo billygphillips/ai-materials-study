@@ -87,7 +87,7 @@ def test_text_mentions_recall_feedback_final_and_attempts_from_config() -> None:
     data["flow"]["comprehension_check"]["max_attempts"] = 3
     config, _ = validate_config(data)
     text = build_instructions(config)
-    assert "a short question and feedback" in text
+    assert "a short question and a short message" in text
     assert "2 short questions" in text
     assert "You have 3 attempts" in text and "the study ends" in text
     data["flow"]["comprehension_check"]["must_pass"] = False
@@ -180,7 +180,9 @@ def test_override_validated(bad: str) -> None:
         validate_config(data)
 
 
-def test_other_text_steps_unchanged() -> None:
+def test_consent_text_is_drafted() -> None:
     config, cells = load("strategy_demo")
     state = make_state(config, cells[0], 1, root=ROOT, now=T0)
-    assert public_state(state).text == "TODO(Billy): text"  # consent is still a placeholder
+    text = public_state(state).text
+    assert "voluntary" in text and "demonstration" in text  # demo mode says so
+    assert "TODO" not in text

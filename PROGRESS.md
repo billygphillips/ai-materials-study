@@ -14,9 +14,9 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
-- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C5, #76)
-- Done (branch `feat/attention-like-block`): the attention item looks like its block's other items. `AttentionPlacement` gained `option_ids` (options shown: the block's items' count, wrong options dropped by seed, right one kept; relabelled A, B, ... at session start) and `aid_id` (the block's aid, or under `per_item` its own aid); the step carries it according to `aid_display`; its response gets the matching `aid_source`. Demo attention prompt now names the option by its text; `cli validate` refuses a letter in an attention prompt and, under `per_item`, requires an aid for the attention item (`hint-attn-01` added to the hints library). Config hashes unchanged; material file hashes changed. Tests for aided and unaided blocks in both demos and all display modes. Decision in `docs/architecture.md`.
-- Next: #68 (replace the `TODO(Billy)` placeholders, including the consent and other text steps). PR #80 (C4, #67) may still be open. The web app does not render `title` yet.
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#68)
+- Done (branch `feat/drafted-text`): all `TODO(Billy)` placeholders replaced with drafts. Both demo configs have a researcher `title`, `public_description` and two comprehension questions with four options and answers (checked against the generated instructions by tests). New `engine/step_text.py` drafts the text of the consent, comprehension, recall, feedback, final-question, complete (debrief) and screened-out steps (no config override yet; only `flow.instructions_text` exists). README, `web/index.html` and `web/src/App.jsx` say StudyRig. Test: hints_demo questions and every text the unaided group sees contain no aid wording. `engine/validate.py`: word boundary in the letter rule, "the option labelled C" caught, `_names_option_by_letter_or_position`. Config hashes changed (see CHANGELOG); schema unchanged. Strings listed on #69.
+- Next: #25 (API and UI respect demo and live mode). Real studies need their own ethics-approved consent text; there is no config field for it yet.
 
 ### Earlier session (C4, instructions)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#67)
@@ -103,7 +103,7 @@ Issues #57 to #72.
 | HOME (#65) | C | Docs home page and Overview (questions researchers ask) | Agent draft |
 | AGENT (#66) | C | Agent guide: skill file and docs page | Engineer |
 | INSTR (#67) | C | Participant instructions built from the config (PR #80, in review) | Engineer |
-| DRAFT (#68) | C | Replace `TODO(Billy)` placeholders with drafted text | Engineer |
+| DRAFT (#68) | C | Replace `TODO(Billy)` placeholders with drafted text (PR open) | Engineer |
 | LLM (#70) | D | Language models as first-class participants | Engineer |
 | WALK (#71) | E | Walkthroughs: using the study dashboard; what participants see | Agent draft |
 | DOCKER (#72) | F | Production Docker setup for self-hosting | Engineer |
@@ -123,7 +123,7 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 
 ## Blockers and open questions for Billy
 - Round 2 mockups (participant puzzle page, explain mode) to approve before the participant screens.
-- The `TODO(Billy)` placeholders in both demo configs (comprehension questions and answers, `aid_label`) get drafts in #68; Billy edits them later (#69).
+- Drafted text (#68) is listed on #69 for Billy to edit.
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
 

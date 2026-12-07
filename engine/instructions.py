@@ -97,7 +97,7 @@ def build_instructions(config: StudyConfig, *, aided: bool = True) -> str:
     if config.flow.recall_question_per_block:
         during.append("a short question")
     if config.flow.feedback_after_block:
-        during.append("feedback")
+        during.append("a short message")
     if during:
         paragraphs.append("After each group of puzzles you will get " + _join(during) + ".")
     n_final = len(config.flow.final_questions)
