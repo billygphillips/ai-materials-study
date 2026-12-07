@@ -139,19 +139,22 @@ export function createApiClient({
     }
   }
 
-  // For a call that needs the session token: a missing token is a plain "start again".
-  function authed(studyId) {
+  // For a call that needs the session token. It is async, so a missing token is a rejected
+  // promise (never a synchronous throw). A 401 means the stored token is dead; a 409 saying the
+  // session came from an older version can never be resumed. Either way the token is forgotten
+  // so the participant can start again.
+  async function withToken(studyId, call) {
     const token = getToken(studyId)
     if (!token) throw new ApiError('No session is open for this study. Please start again.')
-    return token
-  }
-
-  // A 401 means the stored token is dead: forget it so the next load starts fresh.
-  async function withTokenCleanup(studyId, call) {
     try {
-      return await call()
+      return await call(token)
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) clearToken(studyId)
+      if (
+        error instanceof ApiError &&
+        (error.status === 401 || (error.status === 409 && /older version/i.test(error.message)))
+      ) {
+        clearToken(studyId)
+      }
       throw error
     }
   }
@@ -175,38 +178,33 @@ export function createApiClient({
         method: 'POST',
         body,
       })
-      const { token, ...session } = result
+      const { token, ...session } = result ?? {}
+      if (typeof token !== 'string' || !token) {
+        throw new ApiError('The server did not return a session. Please try again.')
+      }
       setToken(studyId, token)
       return session
     },
 
     // Resume after a reload.
-    getSession(studyId, options) {
-      const token = authed(studyId)
-      return withTokenCleanup(studyId, () =>
-        requestWithRetry('/api/session', { ...options, token }),
-      )
-    },
+    getSession: (studyId, options) =>
+      withToken(studyId, (token) => requestWithRetry('/api/session', { ...options, token })),
 
-    getExplain(studyId, options) {
-      const token = authed(studyId)
-      return withTokenCleanup(studyId, () =>
+    getExplain: (studyId, options) =>
+      withToken(studyId, (token) =>
         requestWithRetry('/api/session/explain', { ...options, token }),
-      )
-    },
+      ),
 
     // The caller passes the revision it saw. Every retry sends the same revision and payload.
-    advance(studyId, revision, payload, options) {
-      const token = authed(studyId)
-      return withTokenCleanup(studyId, () =>
+    advance: (studyId, revision, payload, options) =>
+      withToken(studyId, (token) =>
         requestWithRetry('/api/session/advance', {
           ...options,
           method: 'POST',
           body: { revision, payload },
           token,
         }),
-      )
-    },
+      ),
   }
 }
 

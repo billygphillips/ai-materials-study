@@ -84,7 +84,11 @@ code,
   top: var(--space-2);
 }
 
-/* App bar: blue, 44px */
+/* App bar: blue, 44px. The accent-blue focus ring would vanish here, so the ring is white. */
+.appbar :focus-visible {
+  outline-color: #fff;
+  outline-offset: -2px; /* inside the 44px bar so the ring is not cut off */
+}
 .appbar {
   background: var(--accent);
   box-shadow: var(--shadow-bar);
@@ -129,6 +133,7 @@ code,
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  padding: 0 var(--space-2);
 }
 
 /* Page and panels */

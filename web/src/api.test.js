@@ -140,3 +140,46 @@ test('about asks /api/about without a token', async () => {
   assert.equal(calls[0].url, 'https://api.example.test/api/about')
   assert.equal(calls[0].init.headers.Authorization, undefined)
 })
+
+test('calls without a stored token reject instead of throwing', async () => {
+  const { fetchFn, calls } = scripted([])
+  const client = createApiClient({ baseUrl: base, fetchFn, storage: fakeStorage() })
+  for (const call of [
+    () => client.getSession('demo'),
+    () => client.getExplain('demo'),
+    () => client.advance('demo', 1, {}),
+  ]) {
+    let promise
+    assert.doesNotThrow(() => {
+      promise = call()
+    })
+    await assert.rejects(promise, /start again/)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('a start response without a token stores nothing', async () => {
+  const storage = fakeStorage()
+  const { fetchFn } = scripted([jsonResponse(200, { revision: 0, state: {} })])
+  const client = createApiClient({ baseUrl: base, fetchFn, storage })
+  await assert.rejects(client.startSession('demo', { participantId: 'p', experimentId: 'e' }))
+  assert.equal(client.hasToken('demo'), false)
+  assert.equal(storage.data.size, 0)
+})
+
+test('a 409 about an older version forgets the token; other 409s keep it', async () => {
+  const storage = fakeStorage()
+  storage.setItem('studyrig.token.demo', 't')
+  const { fetchFn } = scripted([
+    jsonResponse(409, { detail: 'stale revision' }),
+    jsonResponse(409, {
+      detail: 'this session was created by an older version; please start a new session',
+    }),
+  ])
+  const client = createApiClient({ baseUrl: base, fetchFn, storage, retryDelaysMs: [] })
+  await assert.rejects(client.advance('demo', 1, {}))
+  assert.ok(client.hasToken('demo'))
+  await assert.rejects(client.getSession('demo'), /older version/)
+  assert.equal(client.hasToken('demo'), false)
+  assert.equal(storage.getItem('studyrig.token.demo'), null)
+})
