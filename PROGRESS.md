@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#92)
+- Done (branch `feat/power-secondary`): `analysis/power.py` (simulation-based power over a grid of n, detection = 95% bootstrap CI excludes 0 in the effect's direction, smallest n for 80%, seeded), `analysis/secondary.py` (clustered logistic regression, odds ratios per participant type, notes instead of crashes), `cli power` and `cli analyze --secondary`, `tests/test_power_secondary.py`, decision in `docs/architecture.md`, `statsmodels` and `scipy` added with `uv add`. Learning note D2 in `private/LEARNING_NOTES.md`. strategy_demo at +10 pp (300 runs, 300 resamples, defaults otherwise): about 140 participants for 80% power (76% at 120).
+- Not done: response-time analysis; a mixed-effects model; power for bad-participant mixes beyond the `--inattentive` and similar options (they exist, not tested at length).
+- Next: the researcher dashboard.
+
+### Earlier session (#91, simulate and analyze)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#91)
 - Done (branch `feat/simulate-analyze`): `analysis/simulate.py` (seeded simulated participants through `make_state` and `advance`, five behaviour profiles, labelled `simulated`), `analysis/analyze.py` (table from sessions, primary within and between analyses with bootstrap CIs, with and without exclusions, split by participant type), `cli simulate` and `cli analyze`, `tests/test_simulate_analyze.py` (including parameter recovery: CI covers the true 10 pp in 91 to 95% of seeded runs, test needs 85%), decision in `docs/architecture.md`, pandas and numpy added. Learning note D1 in `private/LEARNING_NOTES.md`.
 - Not done: the secondary clustered logistic model, response-time analysis and the power curve (design section 9; not in #91); saving simulated sessions to the database.
