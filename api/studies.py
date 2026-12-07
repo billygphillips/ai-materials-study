@@ -45,6 +45,10 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
         path = root / name
         report = validate_study(path, root)
         if not report.ok:
+            # One log line per problem, naming the study, so a refused launch (for example a
+            # live study with invented materials) is visible in the server log line by line.
+            for error in report.errors:
+                logger.error("study %s not loaded, app will not start: %s", name, error)
             problems.append(f"{name}:\n  " + "\n  ".join(report.errors))
             continue
         config, _warnings = load_config(path)
@@ -52,13 +56,11 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
     seen: set[str] = set()
     for config in configs:
         if config.study_id in seen:
-            problems.append(f"study_id {config.study_id!r} is listed more than once")
+            problem = f"study_id {config.study_id!r} is listed more than once"
+            logger.error("study not loaded, app will not start: %s", problem)
+            problems.append(problem)
         seen.add(config.study_id)
     if problems:
-        # One log line per problem, so a refused launch (for example a live study with
-        # invented materials) is visible in the server log, not only in the traceback.
-        for problem in problems:
-            logger.error("study not loaded, app will not start: %s", problem.replace("\n", " "))
         raise StudyLoadError("cannot start, invalid study config:\n" + "\n".join(problems))
 
     # TODO(#83): once studies can supply their own consent and debrief text, refuse a

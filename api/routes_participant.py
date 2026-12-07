@@ -15,7 +15,7 @@ from __future__ import annotations
 import secrets
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -112,6 +112,12 @@ class ExplainRecord(BaseModel):
     """One recorded response, as explain mode shows it. Never the answer key or the score."""
 
     step_kind: str
+    step: Literal["attention"] | None = Field(
+        default=None,
+        description='"attention" once the attention item has been answered. Explain mode is a '
+        "demo-only view of how a study works, so it names the check after the fact; it never "
+        "appears before the item is answered or outside this route.",
+    )
     task_type: str | None
     aided: bool | None
     aid_source: str | None
@@ -319,6 +325,7 @@ def get_explain(row: SessionRow, response: Response) -> ExplainResponse:
         recorded=[
             ExplainRecord(
                 step_kind=r.step_kind,
+                step="attention" if r.is_attention else None,
                 task_type=r.task_type,
                 aided=r.aided,
                 aid_source=r.aid_source,

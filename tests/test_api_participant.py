@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
@@ -22,9 +23,10 @@ from api.ratelimit import SlidingWindowLimiter
 from api.settings import Settings
 from api.studies import StudyLoadError
 from engine.assign import assign
-from engine.config import Caps
+from engine.config import Caps, load_config
 from engine.provenance import provenance
 from engine.state import advance, make_state
+from engine.validate import validate_study
 from tests.session_builders import ROOT, T0, load
 
 DEMOS = ["strategy_demo", "hints_demo"]
@@ -734,9 +736,16 @@ def make_live_root(tmp_path: Path, config_name: str) -> Path:
                 text = text.replace("is_fake: true", "is_fake: false")
                 text = text.replace('"is_fake": true', '"is_fake": false')
                 if folder == "config":
-                    text = text.replace("mode: demo ", "mode: live ", 1)
-                    text = text.replace("explain_mode: true", "explain_mode: false")
+                    # parse and set the fields, so the result does not depend on how the
+                    # file is formatted (a text replace missed configs without a trailing space)
+                    data = yaml.safe_load(text)
+                    data["mode"] = "live"
+                    data["explain_mode"] = False
+                    text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
                 (root / folder / path.name).write_text(text)
+    for path in (root / "config").glob("*.yaml"):
+        config, _ = load_config(path)
+        assert config.mode == "live" and config.explain_mode is False
     assert (root / "config" / config_name).exists()
     return root
 
@@ -791,7 +800,14 @@ def test_explain_data_works_in_demo_and_has_no_answer_keys(api: Api) -> None:
         assert data["step_kind"] == state["kind"] and data["purpose"]
         assert explain.headers["cache-control"] == "no-store"
         for record in data["recorded"]:
-            assert set(record) == {"step_kind", "task_type", "aided", "aid_source", "response_ms"}
+            assert set(record) == {
+                "step_kind",
+                "step",
+                "task_type",
+                "aided",
+                "aid_source",
+                "response_ms",
+            }
         advanced = api.client.post(
             "/api/session/advance",
             headers=auth(token),
@@ -800,6 +816,35 @@ def test_explain_data_works_in_demo_and_has_no_answer_keys(api: Api) -> None:
         body = advanced.json()
         state = body["state"]
     assert data["recorded"]  # something was recorded along the way
+
+
+def test_explain_names_the_attention_item_only_after_it_is_answered(api: Api) -> None:
+    """Explain mode (demo only) labels the attention record once it exists, never before;
+    the participant routes never mark it."""
+    started = api.start()
+    body = started.json()
+    token = body["token"]
+    state = body["state"]
+    config = api.app.state.studies["strategy_demo"].config
+    seen = 0
+    for _ in range(200):
+        explain = api.client.get("/api/session/explain", headers=auth(token)).json()
+        labelled = [r for r in explain["recorded"] if r["step"] == "attention"]
+        assert len(labelled) in (seen, seen + 1)  # appears once, after answering, then stays
+        seen = len(labelled)
+        if state["kind"] == "complete":
+            break
+        advanced = api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": body["revision"], "payload": payload_for(state, config)},
+        )
+        assert advanced.status_code == 200
+        assert '"attention"' not in advanced.text and "is_attention" not in advanced.text
+        body = advanced.json()
+        state = body["state"]
+    assert state["kind"] == "complete"
+    assert seen == 1
 
 
 def test_explain_needs_a_token_and_the_study_flag(api: Api) -> None:
@@ -902,4 +947,11 @@ def test_refused_launch_is_logged_at_startup(
             create_app(settings)
     finally:
         logger.removeHandler(handler)
-    assert any("launch guard" in r.getMessage() and r.levelname == "ERROR" for r in records)
+    # one ERROR line per launch-guard problem, each naming the study and on a single line
+    expected = validate_study(live, ROOT).errors
+    assert len(expected) > 1  # fake puzzles, aids and worked examples are all refused
+    messages = [r.getMessage() for r in records if r.levelname == "ERROR"]
+    assert len(messages) == len(expected)
+    for message, error in zip(messages, expected, strict=True):
+        assert "\n" not in message
+        assert str(live) in message and error in message
