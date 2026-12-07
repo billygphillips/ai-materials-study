@@ -41,20 +41,20 @@ flow:
     show_wrong_questions: false
     questions:  # drafted text, see #69
       - id: q1
-        prompt: "What happens if you do not pass the comprehension check?"
+        prompt: "What happens if you do not pass the comprehension check within 2 attempts?"
         options:
-          - {id: A, text: "You can keep trying until you pass"}
+          - {id: A, text: "You get more attempts"}
           - {id: B, text: "You skip it and go on"}
           - {id: C, text: "The study ends"}
           - {id: D, text: "You repeat the practice puzzles"}
         answer: C
       - id: q2
-        prompt: "Some groups of puzzles come with a strategy. What may you do with it?"
+        prompt: "Some groups of puzzles come with a strategy. What is said about it?"
         options:
-          - {id: A, text: "You must follow it exactly"}
-          - {id: B, text: "It is your choice whether to use it"}
-          - {id: C, text: "You must not read it"}
-          - {id: D, text: "You must copy it into the scratch pad"}
+          - {id: A, text: "You are required to follow it exactly"}
+          - {id: B, text: "You can decide for yourself whether to use it"}
+          - {id: C, text: "You are not allowed to read it"}
+          - {id: D, text: "You are asked to copy it into the scratch pad"}
         answer: B
   worked_example: true  # an aided block shows a solved example of its task type (materials.worked_examples)
   scratch_pad: {enabled: true, record: true}  # record: store what participants type

@@ -69,14 +69,15 @@ def test_questions_are_true_of_the_generated_instructions() -> None:
     right = {k: next(o.text for o in v.options if o.id == v.answer) for k, v in q.items()}
     instructions = build_instructions(hints, aided=True)
     assert "exactly one is correct" in instructions and right["q1"] == "Exactly one"
-    assert "without outside help" in instructions and "without outside help" in right["q2"]
+    assert "1 practice puzzle (not counted" in instructions
+    assert right["q2"] == "One, and it is not counted"
 
     strategy, _ = load("strategy_demo")
     q = {x.id: x for x in strategy.flow.comprehension_check.questions}
     right = {k: next(o.text for o in v.options if o.id == v.answer) for k, v in q.items()}
     instructions = build_instructions(strategy)
     assert "if you do not pass, the study ends" in instructions and right["q1"] == "The study ends"
-    assert right["q2"] == "It is your choice whether to use it"
+    assert right["q2"] == "You can decide for yourself whether to use it"
     assert "You may use it or not" in instructions
     assert strategy.flow.comprehension_check.questions[1].prompt.startswith(
         "Some groups of puzzles come with a strategy"
@@ -93,5 +94,46 @@ def test_text_steps_have_text_and_live_consent_has_no_demo_note() -> None:
     from engine.step_text import complete_text, consent_text
 
     assert "demonstration" in consent_text(config)
+    assert "24 hours" in consent_text(config)
     assert "demonstration" not in consent_text(live)
+    assert "24 hours" not in consent_text(live)
+    assert "invited to take part" in consent_text(live)
     assert "demonstration" not in complete_text(live)
+
+
+def _flow(config, **scratch):
+    pad = config.flow.scratch_pad.model_copy(update=scratch)
+    return config.model_copy(update={"flow": config.flow.model_copy(update={"scratch_pad": pad})})
+
+
+def test_consent_lists_what_is_recorded_from_the_config() -> None:
+    from engine.step_text import consent_text
+
+    strategy, _ = load("strategy_demo")
+    text = consent_text(strategy)
+    assert "ID from the link" in text and "how long each took" in text
+    assert "pasting text, copying text or leaving the tab" in text
+    assert "scratch pad is stored" in text  # strategy_demo records the scratch pad
+    assert "scratch pad is stored" not in consent_text(_flow(strategy, record=False))
+    assert "scratch pad is stored" not in consent_text(_flow(strategy, enabled=False))
+
+    hints, _ = load("hints_demo")
+    assert hints.flow.scratch_pad.record is False
+    assert "scratch pad is stored" not in consent_text(hints)
+
+    quiet = strategy.model_copy(
+        update={"checks": strategy.checks.model_copy(update={"log_events": ()})}
+    )
+    assert "browser activity" not in consent_text(quiet)
+    some = strategy.model_copy(
+        update={"checks": strategy.checks.model_copy(update={"log_events": ("paste",)})}
+    )
+    assert "browser activity: pasting text." in consent_text(some)
+
+
+def test_instructions_promise_what_the_feedback_step_gives() -> None:
+    from engine.step_text import feedback_text
+
+    config, _ = load("strategy_demo")
+    assert "a short question and a short message" in build_instructions(config)
+    assert feedback_text()  # a message, not scores

@@ -11,7 +11,10 @@ from __future__ import annotations
 
 from engine.config import StudyConfig
 
-_DEMO_NOTE = "This is a demonstration with invented puzzles. Nothing you enter is used in research."
+_DEMO_NOTE = (
+    "This is a demonstration with invented puzzles. Nothing you enter is used in research, "
+    "and the data is deleted after 24 hours."
+)
 
 _FINAL_QUESTIONS = {
     "used_outside_help": (
@@ -22,18 +25,53 @@ _FINAL_QUESTIONS = {
 }
 
 
+def _events_in_words(config: StudyConfig) -> list[str]:
+    """Plain words for the logged browser events (blur and visibility are both 'leaving')."""
+    events = config.checks.log_events
+    words = []
+    if "paste" in events:
+        words.append("pasting text")
+    if "copy" in events:
+        words.append("copying text")
+    if "blur" in events or "visibility" in events:
+        words.append("leaving the tab")
+    return words
+
+
+def _recorded(config: StudyConfig) -> str:
+    """What the study stores, built from the config so the consent matches what happens."""
+    text = (
+        "The study stores an ID from the link you followed (not your name), your answers, "
+        "when you gave them and how long each took."
+    )
+    words = _events_in_words(config)
+    if words:
+        joined = ", ".join(words[:-1]) + " or " + words[-1] if len(words) > 1 else words[0]
+        text += f" It also records some browser activity: {joined}."
+    flow = config.flow
+    if flow.scratch_pad.enabled and flow.scratch_pad.record:
+        text += " What you type in the scratch pad is stored too."
+    return text + " Do not type personal details anywhere in the study."
+
+
 def consent_text(config: StudyConfig) -> str:
+    demo = config.mode == "demo"
     parts = [
-        "You are invited to take part in a short research study. You will solve puzzles "
-        "on this page.",
+        (
+            "This is a demonstration of a short research study. You will solve puzzles on "
+            "this page."
+            if demo
+            else "You are invited to take part in a short research study. You will solve "
+            "puzzles on this page."
+        ),
         "Taking part is voluntary. You can stop at any time by closing the page. Answers "
         "given before you stop may still be stored.",
-        "The study stores your answers and the time each one takes, without your name. Do "
-        "not type personal details anywhere in the study. Results are reported for groups "
-        "of people, not for individuals.",
+        _recorded(config),
     ]
-    if config.mode == "demo":
+    if demo:
         parts.append(_DEMO_NOTE)
+    else:
+        parts.append("Results are reported for groups of people, not for individuals.")
     parts.append("Press continue to agree and take part.")
     return "\n\n".join(parts)
 
@@ -65,13 +103,14 @@ def final_text(name: str | None) -> str:
 
 
 def complete_text(config: StudyConfig) -> str:
-    parts = [
-        "Thank you for taking part. Your answers are saved.",
-        "The study looked at how people solve short puzzles under different conditions. "
-        "Results are reported for groups of people, not for individuals.",
-    ]
+    parts = ["Thank you for taking part. Your answers are saved."]
     if config.mode == "demo":
-        parts.append(_DEMO_NOTE)
+        parts.append("This demonstration showed how a short study works. " + _DEMO_NOTE)
+    else:
+        parts.append(
+            "The study looked at how people solve short puzzles under different conditions. "
+            "Results are reported for groups of people, not for individuals."
+        )
     return "\n\n".join(parts)
 
 

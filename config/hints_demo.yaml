@@ -50,12 +50,12 @@ flow:
           - {id: D, text: "All of them"}
         answer: B
       - id: q2
-        prompt: "What should you do about outside help?"
+        prompt: "How many practice puzzles do you do before the study puzzles, and do they count?"
         options:
-          - {id: A, text: "Look up the answers online"}
-          - {id: B, text: "Ask a friend"}
-          - {id: C, text: "Answer on your own, without outside help"}
-          - {id: D, text: "Use a chat assistant"}
+          - {id: A, text: "Three, and they are not counted"}
+          - {id: B, text: "One, and it is counted"}
+          - {id: C, text: "One, and it is not counted"}
+          - {id: D, text: "None"}
         answer: C
   scratch_pad: {enabled: true, record: false}  # offered, but nothing is stored
   final_questions: []

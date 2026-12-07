@@ -87,7 +87,7 @@ def test_text_mentions_recall_feedback_final_and_attempts_from_config() -> None:
     data["flow"]["comprehension_check"]["max_attempts"] = 3
     config, _ = validate_config(data)
     text = build_instructions(config)
-    assert "a short question and feedback" in text
+    assert "a short question and a short message" in text
     assert "2 short questions" in text
     assert "You have 3 attempts" in text and "the study ends" in text
     data["flow"]["comprehension_check"]["must_pass"] = False

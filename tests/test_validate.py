@@ -315,7 +315,7 @@ def test_attention_prompt_naming_the_option_by_text_passes(tmp_path: Path, demo:
     path = attention_variant(tmp_path, demo, "Choose the option that says Blue, please.")
     assert validate_study(path, root=tmp_path).errors == ()
     ordinary = "Read this. A person may choose an option and an answer."
-    for text in ("Read about adoption A, then", "Read the Caption B note, then"):
+    for text in ("Read about adoption A, then", "Read the adoption B note, then"):
         again = attention_variant(
             tmp_path / text[:8], demo, text + " choose the one that says Blue."
         )
