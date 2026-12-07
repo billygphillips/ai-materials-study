@@ -294,7 +294,7 @@
   color: var(--error);
   font-weight: 500;
 }
-.notice {
+.pmain .notice {
   margin: 0;
   padding: var(--space-3) var(--space-4);
   border-left: 3px solid var(--warning);
