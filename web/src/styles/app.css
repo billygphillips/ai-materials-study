@@ -296,3 +296,213 @@ table.plain thead th {
     font-size: 24px;
   }
 }
+
+/* Studies list page: a main column and a 320px column on the right */
+.start-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-6);
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5);
+}
+.start-main {
+  min-width: 0;
+}
+.start-main .lead {
+  font-size: 16px;
+}
+.start-side {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+}
+.sidebox {
+  padding: var(--space-4);
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-panel);
+}
+.sidebox h2 {
+  margin-top: 0;
+}
+.small {
+  font-size: 13px;
+}
+.add-study {
+  max-width: 72ch;
+  margin-top: var(--space-2);
+}
+.links-plain {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.links-plain a {
+  display: inline-block;
+  padding: var(--space-1) 0;
+}
+
+/* Tables in panels: no outer border, light elevation, no extra shadow inside panels */
+table.plain.studies,
+table.kv {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+  font-size: 14px;
+}
+table.kv {
+  box-shadow: none;
+}
+table.kv th,
+table.kv td {
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+table.kv th {
+  width: 80px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+table.kv tr:last-child th,
+table.kv tr:last-child td {
+  border-bottom: 0;
+}
+table.studies td {
+  padding: 10px 12px;
+}
+@media (min-width: 601px) {
+  table.studies {
+    table-layout: fixed;
+  }
+  table.studies th:nth-child(2) {
+    width: 14%;
+  }
+  table.studies th:nth-child(3) {
+    width: 17%;
+  }
+  table.studies th:nth-child(4) {
+    width: 9%;
+  }
+  table.studies th:nth-child(5) {
+    width: 13%;
+  }
+  table.studies th:nth-child(6) {
+    width: 13%;
+  }
+}
+table.studies .col-study {
+  width: 34%;
+}
+table.studies .q {
+  max-width: 46ch;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+table.studies .line {
+  display: block;
+}
+.acts a {
+  display: block;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.linklike {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.token-form {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin-top: var(--space-4);
+}
+.token-form h2 {
+  margin: 0;
+}
+.token-form input {
+  width: 100%;
+  max-width: 360px;
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.token-form .muted {
+  color: var(--text-secondary);
+}
+.token-form p {
+  margin: 0;
+}
+
+@media (max-width: 1000px) {
+  .start-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* On phones each row of the table becomes a card that keeps its labels */
+@media (max-width: 600px) {
+  .start-grid {
+    padding: var(--space-4);
+  }
+  table.plain.studies {
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+  table.studies thead {
+    display: none;
+  }
+  table.studies,
+  table.studies tbody,
+  table.studies tr,
+  table.studies td {
+    display: block;
+    width: 100%;
+  }
+  table.studies tr {
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) 0;
+    background: #fff;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-panel);
+  }
+  table.studies td {
+    padding: 2px var(--space-3);
+    border: 0;
+  }
+  table.studies td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .acts a {
+    display: inline-block;
+    margin-right: var(--space-4);
+    padding: 8px 0;
+  }
+}

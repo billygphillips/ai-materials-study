@@ -1,6 +1,9 @@
 """The FastAPI app: health endpoints and the participant routes."""
 
 import logging
+import secrets
+from collections.abc import Callable
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.db import make_engine
 from api.middleware import BodySizeLimitMiddleware
 from api.ratelimit import SlidingWindowLimiter
+from api.routes_agent import router as agent_router
 from api.routes_participant import router as participant_router
 from api.routes_studies import router as studies_router
 from api.settings import Settings
@@ -19,7 +23,11 @@ from api.studies import load_studies
 logger = logging.getLogger(__name__)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    clock: Callable[[], datetime] | None = None,
+    session_seed: Callable[[], int] | None = None,
+) -> FastAPI:
     # Taking settings as an argument lets tests build an app with their own database.
     settings = settings or Settings()
     app = FastAPI(title="StudyRig API", version=settings.app_version)
@@ -28,6 +36,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # start) if a configured study is invalid. The start rate limiter is per process.
     app.state.settings = settings
     app.state.engine = engine
+    # The time source for response times. Only scripted tests and the demo dataset builder
+    # pass their own (a virtual clock, so bots need not wait); the default is the real clock.
+    app.state.clock = clock or (lambda: datetime.now(UTC))
+    # The seed a new session is frozen with (it decides block and item order). Random unless
+    # the demo dataset builder passes a seeded source, to make two builds identical.
+    app.state.session_seed = session_seed or (lambda: secrets.randbits(62))
     app.state.studies = load_studies(settings, engine)
     if settings.researcher_token is None and any(
         s.config.mode == "live" for s in app.state.studies.values()
@@ -70,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(participant_router)
     app.include_router(studies_router)
+    app.include_router(agent_router)
     return app
 
 

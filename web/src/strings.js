@@ -64,4 +64,74 @@ export const S = {
   textLimit: (used, max) =>
     `${used.toLocaleString('en-US')} of ${max.toLocaleString('en-US')} characters`,
   textPlaceholder: 'Type your answer here',
+
+  // Researcher side: the studies list page (issue #58). Also listed on #69.
+  studiesHeading: 'Studies',
+  studiesLead:
+    'The studies on this copy. Each one tests people or language models on tasks that have a ' +
+    'correct answer, with or without an aid, and is defined by one config file.',
+  demoNoticeLead: 'This is a demo copy.',
+  demoNoticeRest:
+    ' The studies here are demonstrations: their sessions come from visitors trying the demo, and ' +
+    'nothing recorded is used for research. ' +
+    'Real studies run on your own copy; see ',
+  demoNoticeLink: 'Self-hosting your own copy',
+  colStudy: 'Study',
+  colDesign: 'Design',
+  colConditions: 'Conditions',
+  colStatus: 'Status',
+  colSessions: 'Sessions',
+  colActions: 'Actions',
+  designWithin: 'Within-subjects',
+  designBetween: 'Between-subjects',
+  statusDemo: 'Demo',
+  statusLive: 'Live',
+  conditionsJoin: ' vs ',
+  noSessions: 'No sessions yet',
+  sessionKinds: {
+    human: ['person', 'people'],
+    human_demo: ['demo visitor session', 'demo visitor sessions'],
+    bot: ['bot session', 'bot sessions'],
+    simulated: ['simulated person', 'simulated people'],
+    llm_agent: ['LLM agent session', 'LLM agent sessions'],
+  },
+  openDashboard: 'Open dashboard',
+  previewAsParticipant: 'Preview as participant',
+  openDashboardFor: (id) => `Open dashboard for ${id}`,
+  previewFor: (id) => `Preview ${id} as participant`,
+  noStudies: 'No studies are loaded on this copy.',
+  addStudyBefore: 'To add a study to your own copy, put its config file in ',
+  addStudyMiddle: ', check it with ',
+  addStudyAfter: ', then restart or redeploy the app; it then appears here. See ',
+  addStudyLink: 'Setting up a study from a config file',
+  loadingStudies: 'Loading studies…',
+  studiesFailed: 'The list of studies could not be loaded. Reload the page to try again.',
+  docsHeading: 'Documentation',
+  docsOverview: 'Overview',
+  docsQuickStart: 'Quick start',
+  docsDemo: 'The demo study',
+  docsDashboard: 'Using the study dashboard',
+  docsAll: 'All documentation',
+  aboutHeading: 'About this copy',
+  aboutVersion: 'Version',
+  aboutMode: 'Mode',
+  aboutData: 'Data',
+  aboutSource: 'Source',
+  aboutSourceLink: 'GitHub',
+  aboutDataUnknown: 'Not reported by the server.',
+
+  // A live copy: what a visitor without a study link sees, and the researcher token prompt.
+  liveNeutral:
+    'This server hosts research studies. If you are taking part in one, please open the link you were given.',
+  researcherAccess: 'Researcher access',
+  tokenHelp:
+    'The list of studies on this copy needs the researcher token set by whoever runs it. ' +
+    'It is kept in this browser tab only until you close or reload it, and is never put in the address.',
+  tokenLabel: 'Researcher token',
+  tokenSubmit: 'Show studies',
+  tokenChecking: 'Checking…',
+  tokenRejected: 'That token was not accepted. Check it and try again.',
+  tokenEmpty: 'Enter the researcher token to continue.',
+  tokenExpired: 'The token was not accepted, so it was forgotten. Enter it again.',
+  tokenError: 'The token could not be checked. Try again in a moment.',
 }

@@ -183,3 +183,30 @@ test('a 409 about an older version forgets the token; other 409s keep it', async
   assert.equal(client.hasToken('demo'), false)
   assert.equal(storage.getItem('studyrig.token.demo'), null)
 })
+
+test('the researcher token goes in a header, only when set, and can be forgotten', async () => {
+  const { fetchFn, calls } = scripted([
+    jsonResponse(200, { studies: [] }),
+    jsonResponse(200, { studies: [] }),
+    jsonResponse(401, { detail: 'A researcher token is needed.' }),
+  ])
+  const storage = fakeStorage()
+  const api = createApiClient({ baseUrl: base, fetchFn, storage, retryDelaysMs: [] })
+  assert.equal(api.hasResearcherToken(), false)
+  await api.studies()
+  assert.equal(calls[0].init.headers['X-Researcher-Token'], undefined)
+
+  api.setResearcherToken('  secret  ')
+  assert.equal(api.hasResearcherToken(), true)
+  await api.studies()
+  assert.equal(calls[1].init.headers['X-Researcher-Token'], 'secret')
+  // Never in the URL, never in storage.
+  assert.ok(!calls[1].url.includes('secret'))
+  assert.equal(storage.data.size, 0)
+
+  api.forgetResearcherToken()
+  assert.equal(api.hasResearcherToken(), false)
+  api.setResearcherToken('   ')
+  assert.equal(api.hasResearcherToken(), false)
+  await assert.rejects(api.studies(), (error) => error.status === 401)
+})

@@ -66,7 +66,7 @@ def test_demo_list_is_public_and_describes_each_study(api: Api) -> None:
 
 def test_session_counts_by_participant_type(api: Api) -> None:
     empty = by_id(api.client.get("/api/studies").json())["strategy_demo"]["sessions"]
-    assert empty == {"human": 0, "human_demo": 0, "bot": 0, "llm_agent": 0}
+    assert empty == dict.fromkeys(("human", "human_demo", "bot", "llm_agent", "simulated"), 0)
     for pid in ("a", "b"):
         assert api.start(participant_id=pid).status_code == 201
     assert api.start("hints_demo", participant_id="c").status_code == 201
@@ -79,6 +79,7 @@ def test_session_counts_by_participant_type(api: Api) -> None:
         "human_demo": 1,
         "bot": 1,
         "llm_agent": 0,
+        "simulated": 0,
     }
     assert studies["hints_demo"]["sessions"]["human_demo"] == 1
 
