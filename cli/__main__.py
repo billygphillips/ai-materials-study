@@ -1,4 +1,4 @@
-"""Command-line interface: `validate`, `schema`, `simulate` and `analyze`.
+"""Command-line interface: `validate`, `schema`, `simulate`, `analyze` and `power`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
@@ -13,8 +13,10 @@ import pandas as pd
 
 from analysis.analyze import analyze as run_analysis
 from analysis.analyze import sessions_to_frame
+from analysis.power import default_grid, power_curve
+from analysis.secondary import secondary_analysis
 from analysis.simulate import SimParams, params_json, simulate_file
-from engine.config import ConfigError, config_json_schema
+from engine.config import ConfigError, config_json_schema, load_config
 from engine.state import StateError
 from engine.validate import validate_study
 
@@ -98,6 +100,56 @@ def _analyze(args: argparse.Namespace) -> int:
     if args.out:
         results.to_csv(args.out, index=False)
         print(f"results -> {args.out}")
+    if args.secondary:
+        second = secondary_analysis(frame)
+        print(
+            "\nSecondary: logistic regression, correct ~ aided + task type, SEs clustered "
+            "by participant (odds ratio > 1 favours the aid)"
+        )
+        print(second.to_string(index=False, float_format=lambda x: f"{x:.3f}"))
+    return 0
+
+
+def _power(args: argparse.Namespace) -> int:
+    try:
+        config, _ = load_config(Path(args.config))
+        grid = (
+            [int(v) for v in args.ns.split(",")] if args.ns else default_grid(args.n_max, args.step)
+        )
+        params = SimParams(
+            baseline=_baseline(args.baseline, 0.6),
+            person_sd_pp=args.person_sd_pp,
+            inattentive=args.inattentive,
+            too_fast=args.too_fast,
+            quitting=args.quitting,
+            undeclared_bot=args.undeclared_bot,
+        )
+        result = power_curve(
+            config,
+            root=args.root or ".",
+            effect_pp=args.effect_pp,
+            grid=grid,
+            reps=args.reps,
+            n_boot=args.n_boot,
+            seed=args.seed,
+            target=args.target,
+            params=params,
+        )
+    except (ValueError, ConfigError, StateError, OSError) as exc:
+        print(f"ERROR  {exc}")
+        return 1
+    print(
+        f"Power for {config.study_id} ({config.design.type} design), true effect "
+        f"{args.effect_pp:+g} pp, {args.reps} runs per n, {args.n_boot} bootstrap resamples"
+    )
+    print(result.curve.to_string(index=False, float_format=lambda x: f"{x:.3f}"))
+    if result.n_for_power is None:
+        print(f"No n on the grid reaches {args.target:.0%} power; try a larger --n-max.")
+    else:
+        print(f"Smallest n with at least {args.target:.0%} power: {result.n_for_power}")
+    if args.out:
+        result.curve.to_csv(args.out, index=False)
+        print(f"curve -> {args.out}")
     return 0
 
 
@@ -168,7 +220,45 @@ def build_parser() -> argparse.ArgumentParser:
     ana.add_argument("--n-boot", type=int, default=2000, help="bootstrap resamples (default 2000)")
     ana.add_argument("--seed", type=int, default=0, help="seed for the bootstrap (default 0)")
     ana.add_argument("--out", default=None, help="also write the results to this CSV")
+    ana.add_argument(
+        "--secondary",
+        action="store_true",
+        help="also print the secondary analysis: a logit of each response being correct on the "
+        "aid, with task type as a covariate and participant-clustered errors (odds ratios)",
+    )
     ana.set_defaults(func=_analyze)
+
+    pw = sub.add_parser(
+        "power",
+        help="simulation-based power curve and the smallest n for 80%% power",
+        description="Simulates the configured design through the real engine many times for "
+        "each n, runs the planned primary analysis, and reports the share of runs whose 95%% "
+        "bootstrap CI excludes 0 in the direction of the true effect (for an effect of 0, on "
+        "either side: the false-positive rate). Seeded and repeatable. The defaults are quick "
+        "(40 runs; power is then uncertain by up to about 8 pp); for a number to plan with "
+        "try --reps 500, which takes minutes. Fewer bootstrap resamples than the default "
+        "1000 (the default for the power curve) inflate the false-positive rate.",
+    )
+    pw.add_argument("config", help="path to the study YAML file")
+    pw.add_argument("--root", default=None, help="directory the config's paths are relative to")
+    pw.add_argument("--effect-pp", type=float, default=10.0, help="true effect, pp (default 10)")
+    pw.add_argument("--n-max", type=int, default=120, help="largest n (default 120)")
+    pw.add_argument("--step", type=int, default=20, help="n grid step (default 20)")
+    pw.add_argument("--ns", default=None, help="explicit comma-separated n values (overrides)")
+    pw.add_argument("--reps", type=int, default=40, help="simulated studies per n (default 40)")
+    pw.add_argument("--n-boot", type=int, default=1000, help="bootstrap resamples (default 1000)")
+    pw.add_argument("--seed", type=int, default=1, help="seed (default 1)")
+    pw.add_argument("--target", type=float, default=0.8, help="target power (default 0.8)")
+    pw.add_argument(
+        "--baseline", action="append", help="unaided accuracy 0 to 1, or task=number (repeatable)"
+    )
+    pw.add_argument("--person-sd-pp", type=float, default=8.0, help="person SD of accuracy (pp)")
+    pw.add_argument("--inattentive", type=float, default=0.0, help="share inattentive")
+    pw.add_argument("--too-fast", type=float, default=0.0, help="share too fast")
+    pw.add_argument("--quitting", type=float, default=0.0, help="share who quit")
+    pw.add_argument("--undeclared-bot", type=float, default=0.0, help="share of undeclared bots")
+    pw.add_argument("--out", default=None, help="also write the curve to this CSV")
+    pw.set_defaults(func=_power)
     return parser
 
 

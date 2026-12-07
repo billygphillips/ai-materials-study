@@ -18,7 +18,7 @@ test('design wording', () => {
 test('session lines skip zeros, keep a fixed order and pluralise', () => {
   assert.deepEqual(sessionLines({ human: 0, human_demo: 0, bot: 0, llm_agent: 0 }), [])
   assert.deepEqual(sessionLines({ llm_agent: 1, bot: 1200 }), [
-    '1,200 simulated people',
+    '1,200 bot sessions',
     '1 LLM agent session',
   ])
   assert.deepEqual(sessionLines({ human_demo: 3 }), ['3 demo visitor sessions'])
@@ -30,4 +30,8 @@ test('only http and https addresses become links', () => {
   assert.equal(safeHttpUrl('javascript:alert(1)'), null)
   assert.equal(safeHttpUrl('not a url'), null)
   assert.equal(safeHttpUrl(null), null)
+})
+
+test('simulated sessions are counted too', () => {
+  assert.deepEqual(sessionLines({ simulated: 200 }), ['200 simulated people'])
 })

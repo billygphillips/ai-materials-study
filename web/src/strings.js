@@ -91,7 +91,8 @@ export const S = {
   sessionKinds: {
     human: ['person', 'people'],
     human_demo: ['demo visitor session', 'demo visitor sessions'],
-    bot: ['simulated person', 'simulated people'],
+    bot: ['bot session', 'bot sessions'],
+    simulated: ['simulated person', 'simulated people'],
     llm_agent: ['LLM agent session', 'LLM agent sessions'],
   },
   openDashboard: 'Open dashboard',

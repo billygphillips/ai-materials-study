@@ -16,7 +16,7 @@ export function designText(design) {
 // ["200 simulated people", "20 LLM agent sessions"]. Empty when there are none.
 export function sessionLines(sessions) {
   const lines = []
-  for (const kind of ['human', 'human_demo', 'bot', 'llm_agent']) {
+  for (const kind of ['human', 'human_demo', 'bot', 'simulated', 'llm_agent']) {
     const n = sessions?.[kind] ?? 0
     if (n > 0) {
       const [one, many] = S.sessionKinds[kind]

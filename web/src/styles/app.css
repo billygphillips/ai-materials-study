@@ -384,8 +384,28 @@ table.kv tr:last-child td {
 table.studies td {
   padding: 10px 12px;
 }
+@media (min-width: 601px) {
+  table.studies {
+    table-layout: fixed;
+  }
+  table.studies th:nth-child(2) {
+    width: 14%;
+  }
+  table.studies th:nth-child(3) {
+    width: 17%;
+  }
+  table.studies th:nth-child(4) {
+    width: 9%;
+  }
+  table.studies th:nth-child(5) {
+    width: 13%;
+  }
+  table.studies th:nth-child(6) {
+    width: 13%;
+  }
+}
 table.studies .col-study {
-  width: 38%;
+  width: 34%;
 }
 table.studies .q {
   max-width: 46ch;
@@ -393,15 +413,8 @@ table.studies .q {
   color: var(--text-secondary);
   font-size: 13px;
 }
-table.studies td.sessions,
-table.studies td[data-label='Design'] {
-  white-space: nowrap;
-}
 table.studies .line {
   display: block;
-}
-.acts {
-  white-space: nowrap;
 }
 .acts a {
   display: block;
