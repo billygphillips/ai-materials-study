@@ -22,6 +22,13 @@ All notable changes to this project are documented here. The format follows
   `STUDY_CONFIGS` at startup and refuses to start if one is invalid.
 
 ### Changed
+- Participant instructions are generated from the study config (tasks and their number,
+  the aid's label and when it appears, practice and comprehension check), and
+  `flow.instructions_text` can replace them. New `participant_title` (neutral default) is the
+  only title participants see; `title` and `public_description` are researcher-facing. Both
+  demo configs gained a `participant_title` and a real `aid_label`, so their config hashes
+  changed (strategy_demo `0ad9c1ed7899`, hints_demo `b37c834bc4aa`). `docs/config.schema.json`
+  regenerated.
 - Aid library entries have a required `source` (`ai`, `human`, `generic` or `none`) and the
   old run identifier field `source` is now `source_run` (optional). `author_type` is removed
   (`mixed` is gone). A library in the old format is refused with a message saying what to

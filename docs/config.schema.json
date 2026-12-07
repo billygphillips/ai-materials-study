@@ -390,6 +390,21 @@
           "title": "Final Questions",
           "type": "array"
         },
+        "instructions_text": {
+          "anyOf": [
+            {
+              "maxLength": 3000,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Replaces the instructions generated from this config (tasks, aid label, practice, comprehension check). Participant-facing: do not state the hypothesis, which condition should do better, or the aid's source. Separate paragraphs with a blank line. Null: use the generated text.",
+          "title": "Instructions Text"
+        },
         "recall_question_per_block": {
           "default": false,
           "description": "Ask a recall question after each block.",
@@ -623,6 +638,14 @@
       "title": "Mode",
       "type": "string"
     },
+    "participant_title": {
+      "default": "A short research study",
+      "description": "Title participants see. Keep it neutral: do not state the hypothesis or name the aid's effect. Never the researcher's title.",
+      "maxLength": 80,
+      "minLength": 3,
+      "title": "Participant Title",
+      "type": "string"
+    },
     "participants": {
       "$ref": "#/$defs/Participants",
       "description": "Participant identification and completion."
@@ -636,7 +659,7 @@
     },
     "public_description": {
       "default": "",
-      "description": "Short description for participants.",
+      "description": "Researcher-facing short description. Never shown to participants (it may state the hypothesis); they see participant_title.",
       "title": "Public Description",
       "type": "string"
     },
@@ -646,7 +669,7 @@
       "type": "string"
     },
     "title": {
-      "description": "Study title.",
+      "description": "Researcher-facing study title. Never shown to participants (it may state the hypothesis); they see participant_title.",
       "title": "Title",
       "type": "string"
     },

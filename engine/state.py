@@ -52,6 +52,7 @@ from engine.base import FrozenModel
 from engine.config import ComprehensionCheck, ScratchPad, StudyConfig, config_hash
 from engine.design import Cell, build_cells
 from engine.examples import WorkedExample, parse_worked_examples
+from engine.instructions import build_instructions
 from engine.materials import Item, parse_items
 from engine.scoring import PracticeFeedback, ScoringError, practice_feedback, score
 from engine.select import Selection, select
@@ -781,7 +782,13 @@ class PublicState(FrozenModel):
     mode: Literal["demo", "live"]
     is_demo: bool
     explain_mode: bool
-    text: str | None = Field(default=None, description="Placeholder for Billy's wording.")
+    title: str = Field(description="The neutral participant-facing study title.")
+    text: str | None = Field(
+        default=None,
+        description="Participant-facing text of the step. On the instructions step: "
+        "generated from the config, or the study's own text. Other text steps: still a "
+        "placeholder for Billy's wording.",
+    )
     item: PublicItem | None = None
     worked_example: PublicWorkedExample | None = Field(
         default=None, description="The worked example, on example steps only."
@@ -835,8 +842,11 @@ def public_state(state: SessionState) -> PublicState:
         "mode": config.mode,
         "is_demo": config.mode == "demo",
         "explain_mode": config.explain_mode,
+        "title": config.participant_title,
     }
-    if kind in TEXT_STEPS or kind == "screened_out":
+    if kind == "instructions":
+        fields["text"] = build_instructions(config, aided=bool(state.cell.aided))
+    elif kind in TEXT_STEPS or kind == "screened_out":
         fields["text"] = PLACEHOLDER_TEXT
     if step.kind in ("practice", "item") and kind == step.kind:
         assert step.item_id is not None

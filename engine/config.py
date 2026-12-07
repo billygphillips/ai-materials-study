@@ -241,6 +241,15 @@ class Flow(FrozenModel):
     scratch_pad: ScratchPad = Field(
         default_factory=ScratchPad, description="Scratch pad settings while solving."
     )
+    instructions_text: NonBlankStr | None = Field(
+        default=None,
+        min_length=20,
+        max_length=3000,
+        description="Replaces the instructions generated from this config (tasks, aid label, "
+        "practice, comprehension check). Participant-facing: do not state the hypothesis, "
+        "which condition should do better, or the aid's source. Separate paragraphs with a "
+        "blank line. Null: use the generated text.",
+    )
     recall_question_per_block: bool = Field(
         default=False, description="Ask a recall question after each block."
     )
@@ -339,8 +348,22 @@ class Analysis(FrozenModel):
 class StudyConfig(FrozenModel):
     study_id: str = Field(description="Short identifier of the study.")
     version: str = Field(description="Version of this config.")
-    title: str = Field(description="Study title.")
-    public_description: str = Field(default="", description="Short description for participants.")
+    title: str = Field(
+        description="Researcher-facing study title. Never shown to participants (it may state "
+        "the hypothesis); they see participant_title."
+    )
+    public_description: str = Field(
+        default="",
+        description="Researcher-facing short description. Never shown to participants (it "
+        "may state the hypothesis); they see participant_title.",
+    )
+    participant_title: NonBlankStr = Field(
+        default="A short research study",
+        min_length=3,
+        max_length=80,
+        description="Title participants see. Keep it neutral: do not state the hypothesis or "
+        "name the aid's effect. Never the researcher's title.",
+    )
     mode: Literal["demo", "live"] = Field(
         default="demo",
         description="demo: public demo, fake materials allowed; live: a real study.",
