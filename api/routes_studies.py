@@ -114,7 +114,9 @@ def require_researcher(
         (expected.get_secret_value() if expected else "").encode("utf-8"),
     )
     if expected is None or not expected.get_secret_value() or not supplied or not ok:
-        raise HTTPException(status_code=401, detail=UNAUTHORIZED)
+        raise HTTPException(
+            status_code=401, detail=UNAUTHORIZED, headers={"WWW-Authenticate": "X-Researcher-Token"}
+        )
 
 
 def _aid_source(

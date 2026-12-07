@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from api.main import create_app
 from api.models import StudySession
@@ -211,3 +212,69 @@ def test_openapi_documents_both_routes(api: Api) -> None:
     assert "researcher" in studies["tags"]
     assert "/api/about" in spec["paths"]
     assert "StudySummary" in spec["components"]["schemas"]
+
+
+# Blank and short tokens ---------------------------------------------------------------
+
+
+def _live_app_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, token: str):
+    root = make_live_root(tmp_path, "strategy_demo.yaml")
+    base = build_api(tmp_path, monkeypatch)
+    logger = logging.getLogger("api.main")
+    logger.disabled = False  # alembic's logging setup (in build_api) disables it
+    records: list[str] = []
+
+    class Collect(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record.getMessage())
+
+    handler = Collect()
+    logger.addHandler(handler)
+    try:
+        settings = Settings(
+            _env_file=None,
+            database_url=base.url,
+            study_configs="config/strategy_demo.yaml",
+            study_root=str(root),
+            researcher_token=token,
+        )
+        app = create_app(settings)
+    finally:
+        logger.removeHandler(handler)
+    return TestClient(app), records
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+def test_blank_token_is_unset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, blank: str) -> None:
+    assert (
+        Settings(_env_file=None, database_url="sqlite://", researcher_token=blank).researcher_token
+        is None
+    )
+    client, records = _live_app_with(tmp_path, monkeypatch, blank)
+    assert any("RESEARCHER_TOKEN is not set" in r for r in records)
+    for header in (blank, "   ", TOKEN, ""):
+        response = client.get("/api/studies", headers={"X-Researcher-Token": header})
+        assert response.status_code == 401
+    assert client.get("/api/studies").status_code == 401
+
+
+@pytest.mark.parametrize("short", ["Zq7!", "x7Q" * 5, "  " + "y" * 10 + "  "])
+def test_short_token_stops_startup_without_showing_it(short: str) -> None:
+    with pytest.raises(ValidationError) as caught:
+        Settings(_env_file=None, database_url="sqlite://", researcher_token=short)
+    text = str(caught.value)
+    assert "at least 16 characters" in text and short.strip() not in text
+
+
+def test_a_token_is_stripped_and_a_good_one_works(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, records = _live_app_with(tmp_path, monkeypatch, f"  {TOKEN}  ")
+    assert not any("RESEARCHER_TOKEN" in r for r in records)
+    assert client.get("/api/studies", headers=HEADER).status_code == 200
+
+
+def test_401_names_the_scheme(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    api = live_api(tmp_path, monkeypatch, TOKEN)
+    response = api.client.get("/api/studies")
+    assert response.headers["www-authenticate"] == "X-Researcher-Token"

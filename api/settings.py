@@ -1,12 +1,15 @@
 """Configuration, read from environment variables (and a local .env file)."""
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_TOKEN_CHARS = 16
 
 
 class Settings(BaseSettings):
     # Unknown variables in .env are ignored so the file can hold other tools' settings.
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # hide_input_in_errors: a refused (too short) token must not appear in the error text.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     # Required, with no default: if DATABASE_URL is missing the app fails at startup
     # instead of quietly using a throwaway database.
@@ -36,6 +39,25 @@ class Settings(BaseSettings):
     researcher_token: SecretStr | None = None
     # Where the code of this copy lives, shown in "About this copy".
     source_url: str = "https://github.com/billygphillips/ai-materials-study"
+
+    @field_validator("researcher_token", mode="before")
+    @classmethod
+    def _clean_token(cls, value: object) -> object:
+        """Blank or whitespace-only means unset; a set token must be at least 16 characters."""
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if raw is None:
+            return None
+        if not isinstance(raw, str):
+            return raw
+        raw = raw.strip()
+        if not raw:
+            return None
+        if len(raw) < MIN_TOKEN_CHARS:
+            raise ValueError(
+                f"RESEARCHER_TOKEN is too short: use at least {MIN_TOKEN_CHARS} characters "
+                "(a long random value, see docs/deploy.md)"
+            )
+        return raw
 
     @property
     def study_config_list(self) -> list[str]:

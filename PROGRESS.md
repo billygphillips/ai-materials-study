@@ -16,7 +16,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ## Last session
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#87)
 - Done (branch `feat/studies-api`): `api/routes_studies.py` with `GET /api/studies` and `GET /api/about`; `RESEARCHER_TOKEN` and `SOURCE_URL` settings; tests in `tests/test_api_studies.py`; `.env.example`, `docs/deploy.md`, decision in `docs/architecture.md`; CHANGELOG; learning note C10.
-- Not done: `render.yaml` does not declare `RESEARCHER_TOKEN` (outside this issue's files; set it by hand in the Render dashboard before the first live study). Strings listed on #69.
+- Review fix: blank or whitespace-only token = unset, minimum 16 characters, `render.yaml` declares the secret (`sync: false`: fill it in the Render dashboard before the first live study), 401 has `WWW-Authenticate`. Strings listed on #69.
 - Next: #58 (the studies list page) can call these routes.
 
 ### Earlier session (C8, step text)
