@@ -1,10 +1,12 @@
 """Participant API over HTTP (TestClient + SQLite built by the real migrations)."""
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
@@ -21,9 +23,10 @@ from api.ratelimit import SlidingWindowLimiter
 from api.settings import Settings
 from api.studies import StudyLoadError
 from engine.assign import assign
-from engine.config import Caps
+from engine.config import Caps, load_config
 from engine.provenance import provenance
 from engine.state import advance, make_state
+from engine.validate import validate_study
 from tests.session_builders import ROOT, T0, load
 
 DEMOS = ["strategy_demo", "hints_demo"]
@@ -710,3 +713,245 @@ def test_legacy_session_that_cannot_be_converted_gets_409(
         assert response.status_code == 409
         assert "older version" in response.json()["detail"]
         assert "start a new session" in response.json()["detail"]
+
+
+# Demo and live mode (#25) --------------------------------------------------------------
+
+MODE_FIELDS = {"mode", "is_demo", "explain_mode"}
+DEMO_ONLY_WORDS = ("demonstration", "Nothing you enter is used in research", "invented")
+
+
+def make_live_root(tmp_path: Path, config_name: str) -> Path:
+    """A copy of the repo's study files where nothing is flagged fake and the mode is live.
+
+    This is test scaffolding only: the puzzles are still the invented demo ones, but they
+    pass the launch guard so a live session can be walked.
+    """
+    root = tmp_path / "live_root"
+    for folder in ("config", "materials", "aids"):
+        (root / folder).mkdir(parents=True)
+        for path in (ROOT / folder).iterdir():
+            if path.is_file():
+                text = path.read_text()
+                text = text.replace("is_fake: true", "is_fake: false")
+                text = text.replace('"is_fake": true', '"is_fake": false')
+                if folder == "config":
+                    # parse and set the fields, so the result does not depend on how the
+                    # file is formatted (a text replace missed configs without a trailing space)
+                    data = yaml.safe_load(text)
+                    data["mode"] = "live"
+                    data["explain_mode"] = False
+                    text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+                (root / folder / path.name).write_text(text)
+    for path in (root / "config").glob("*.yaml"):
+        config, _ = load_config(path)
+        assert config.mode == "live" and config.explain_mode is False
+    assert (root / "config" / config_name).exists()
+    return root
+
+
+@pytest.fixture
+def live_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Api:
+    root = make_live_root(tmp_path, "strategy_demo.yaml")
+    api = build_api(tmp_path, monkeypatch)
+    # build_api's app used the repo root; rebuild the app against the live copy
+    settings = Settings(
+        _env_file=None,
+        database_url=api.url,
+        study_configs="config/strategy_demo.yaml,config/hints_demo.yaml",
+        study_root=str(root),
+    )
+    api.settings = settings
+    api.app = create_app(settings)
+    api.client = TestClient(api.app)
+    return api
+
+
+def test_every_participant_response_says_the_mode_in_demo(api: Api) -> None:
+    started = api.start()
+    token = started.json()["token"]
+    for response in (
+        started,
+        api.client.get("/api/session", headers=auth(token)),
+        api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": 0, "payload": {"consent": True}},
+        ),
+    ):
+        state = response.json()["state"]
+        assert set(state) >= MODE_FIELDS
+        assert state["mode"] == "demo" and state["is_demo"] is True
+        assert state["explain_mode"] is True
+
+
+def test_explain_data_works_in_demo_and_has_no_answer_keys(api: Api) -> None:
+    started = api.start()
+    body = started.json()
+    token = body["token"]
+    state = body["state"]
+    config = api.app.state.studies["strategy_demo"].config
+    # answer the first steps so there is something recorded, then ask at each step
+    for _ in range(14):
+        explain = api.client.get("/api/session/explain", headers=auth(token))
+        assert explain.status_code == 200
+        check_response(explain, token)
+        data = explain.json()
+        assert data["step_kind"] == state["kind"] and data["purpose"]
+        assert explain.headers["cache-control"] == "no-store"
+        for record in data["recorded"]:
+            assert set(record) == {
+                "step_kind",
+                "step",
+                "task_type",
+                "aided",
+                "aid_source",
+                "response_ms",
+            }
+        advanced = api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": body["revision"], "payload": payload_for(state, config)},
+        )
+        body = advanced.json()
+        state = body["state"]
+    assert data["recorded"]  # something was recorded along the way
+
+
+def test_explain_names_the_attention_item_only_after_it_is_answered(api: Api) -> None:
+    """Explain mode (demo only) labels the attention record once it exists, never before;
+    the participant routes never mark it."""
+    started = api.start()
+    body = started.json()
+    token = body["token"]
+    state = body["state"]
+    config = api.app.state.studies["strategy_demo"].config
+    seen = 0
+    for _ in range(200):
+        explain = api.client.get("/api/session/explain", headers=auth(token)).json()
+        labelled = [r for r in explain["recorded"] if r["step"] == "attention"]
+        assert len(labelled) in (seen, seen + 1)  # appears once, after answering, then stays
+        seen = len(labelled)
+        if state["kind"] == "complete":
+            break
+        advanced = api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": body["revision"], "payload": payload_for(state, config)},
+        )
+        assert advanced.status_code == 200
+        assert '"attention"' not in advanced.text and "is_attention" not in advanced.text
+        body = advanced.json()
+        state = body["state"]
+    assert state["kind"] == "complete"
+    assert seen == 1
+
+
+def test_explain_needs_a_token_and_the_study_flag(api: Api) -> None:
+    assert api.client.get("/api/session/explain").status_code == 401
+    # a demo study with explain_mode off also refuses
+    study = api.app.state.studies["strategy_demo"]
+    api.app.state.studies["strategy_demo"] = type(study)(
+        study.config.model_copy(update={"explain_mode": False}), study.cells, study.study_pk
+    )
+    token = api.start().json()["token"]
+    response = api.client.get("/api/session/explain", headers=auth(token))
+    assert response.status_code == 403
+    check_response(response)
+
+
+def test_live_mode_refuses_explain_with_403(live_api: Api) -> None:
+    started = live_api.start()
+    assert started.status_code == 201
+    token = started.json()["token"]
+    response = live_api.client.get("/api/session/explain", headers=auth(token))
+    assert response.status_code == 403
+    assert "not available" in response.json()["detail"]
+    check_response(response)
+
+
+def test_live_session_walk_has_no_demo_only_content(live_api: Api) -> None:
+    study = live_api.app.state.studies["strategy_demo"]
+    assert study.config.mode == "live" and study.config.explain_mode is False
+    started = live_api.start()
+    assert started.status_code == 201
+    body = started.json()
+    token = body["token"]
+    seen: list[dict] = [body]
+    state, revision = body["state"], body["revision"]
+    while state["status"] == "in_progress":
+        response = live_api.client.post(
+            "/api/session/advance",
+            headers=auth(token),
+            json={"revision": revision, "payload": payload_for(state, study.config)},
+        )
+        assert response.status_code == 200, response.text
+        seen.append(response.json())
+        state, revision = response.json()["state"], response.json()["revision"]
+        assert live_api.client.get("/api/session/explain", headers=auth(token)).status_code == 403
+    assert state["kind"] == "complete"
+    for response_body in seen:
+        public = response_body["state"]
+        assert public["mode"] == "live" and public["is_demo"] is False
+        assert public["explain_mode"] is False
+        assert not any("explain" in key for key in public if key != "explain_mode")
+        text = json.dumps(response_body)
+        for word in DEMO_ONLY_WORDS:
+            assert word.lower() not in text.lower(), word
+    with live_api.db() as db:
+        assert db.scalars(select(StudySession)).one().participant_type == "human"
+
+
+def test_live_mode_refuses_a_chosen_condition_in_a_within_design(live_api: Api) -> None:
+    response = live_api.start("strategy_demo", chosen_condition="aided")
+    assert response.status_code == 403
+    check_response(response)
+
+
+def test_demo_refuses_a_chosen_condition_in_a_within_design(api: Api) -> None:
+    response = api.start("strategy_demo", chosen_condition="aided")
+    assert response.status_code == 422  # the engine's rule: between designs only
+    check_response(response)
+
+
+def test_refused_launch_is_logged_at_startup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"sqlite:///{tmp_path / 'x.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+    live = tmp_path / "live.yaml"
+    live.write_text(
+        (ROOT / "config/strategy_demo.yaml")
+        .read_text()
+        .replace("mode: demo ", "mode: live ", 1)
+        .replace("explain_mode: true", "explain_mode: false")
+    )
+    settings = Settings(
+        _env_file=None, database_url=url, study_configs=str(live), study_root=str(ROOT)
+    )
+    # alembic's logging setup (run above) switches off existing loggers; turn this one back on
+    # and may stop records reaching the root logger, so listen on the logger itself
+    logger = logging.getLogger("api.studies")
+    monkeypatch.setattr(logger, "disabled", False)
+    records: list[logging.LogRecord] = []
+
+    class Collect(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record)
+
+    handler = Collect(level=logging.ERROR)
+    logger.addHandler(handler)
+    try:
+        with pytest.raises(StudyLoadError, match="launch guard"):
+            create_app(settings)
+    finally:
+        logger.removeHandler(handler)
+    # one ERROR line per launch-guard problem, each naming the study and on a single line
+    expected = validate_study(live, ROOT).errors
+    assert len(expected) > 1  # fake puzzles, aids and worked examples are all refused
+    messages = [r.getMessage() for r in records if r.levelname == "ERROR"]
+    assert len(messages) == len(expected)
+    for message, error in zip(messages, expected, strict=True):
+        assert "\n" not in message
+        assert str(live) in message and error in message

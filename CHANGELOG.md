@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
   by step, with caps, a per-IP start rate limit, a request size limit and a `git_commit`
   recorded for every session (migration `0003`). The API loads the studies named in
   `STUDY_CONFIGS` at startup and refuses to start if one is invalid.
+- The API respects demo and live mode: every participant response carries `mode`, `is_demo`
+  and `explain_mode`; a new `GET /api/session/explain` (what the step is for, what has been
+  recorded, no answer keys or scores) works in demo mode only and is 403 in live mode; the
+  app logs why a live study with invented materials is refused at startup.
 
 ### Changed
 - Drafted text replaces every `TODO(Billy)` placeholder: the researcher `title` and

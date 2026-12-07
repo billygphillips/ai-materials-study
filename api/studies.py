@@ -8,6 +8,7 @@ and config hash; the same config again reuses its row).
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +21,8 @@ from api.settings import Settings
 from engine.config import StudyConfig, load_config
 from engine.design import Cell, build_cells
 from engine.validate import validate_study
+
+logger = logging.getLogger(__name__)
 
 
 class StudyLoadError(RuntimeError):
@@ -42,6 +45,10 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
         path = root / name
         report = validate_study(path, root)
         if not report.ok:
+            # One log line per problem, naming the study, so a refused launch (for example a
+            # live study with invented materials) is visible in the server log line by line.
+            for error in report.errors:
+                logger.error("study %s not loaded, app will not start: %s", name, error)
             problems.append(f"{name}:\n  " + "\n  ".join(report.errors))
             continue
         config, _warnings = load_config(path)
@@ -49,11 +56,16 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
     seen: set[str] = set()
     for config in configs:
         if config.study_id in seen:
-            problems.append(f"study_id {config.study_id!r} is listed more than once")
+            problem = f"study_id {config.study_id!r} is listed more than once"
+            logger.error("study not loaded, app will not start: %s", problem)
+            problems.append(problem)
         seen.add(config.study_id)
     if problems:
         raise StudyLoadError("cannot start, invalid study config:\n" + "\n".join(problems))
 
+    # TODO(#83): once studies can supply their own consent and debrief text, refuse a
+    # `mode: live` study here (and in the launch guard in engine/validate.py) while that text is
+    # still the built-in default from engine/step_text.py. Until then live studies use the default.
     loaded: dict[str, LoadedStudy] = {}
     with Session(engine) as db, db.begin():
         for config in configs:

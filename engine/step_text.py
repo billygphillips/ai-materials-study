@@ -116,3 +116,27 @@ def screened_out_text() -> str:
         "Thank you for your time. You cannot continue with this study, so it ends here. "
         "Nothing more is needed from you."
     )
+
+
+# What each step is for, shown by explain mode (demo mode only). Plain words, the same for
+# every condition: it says what the step does, never which condition should do better.
+_PURPOSES = {
+    "consent": "Consent comes first, so people agree before anything is recorded.",
+    "instructions": "Everyone in a condition reads the same instructions, so differences in "
+    "results do not come from differences in what people were told.",
+    "practice": "Practice puzzles are not scored. They let people learn the format first.",
+    "comprehension": "A short check that the instructions were understood, before scored work.",
+    "aid": "The aid is shown only to the conditions that get one.",
+    "example": "A worked example shows how the aid is used on a solved puzzle.",
+    "item": "Each scored puzzle records the answer and how long it took. The server scores "
+    "it; the page never receives the answer key.",
+    "recall": "A free-text question about how the puzzles were solved.",
+    "feedback": "A short pause between groups of puzzles.",
+    "final": "Closing questions, for example whether outside help was used.",
+    "complete": "The debrief: what the study was about and what happens to the data.",
+}
+
+
+def explain_purpose(kind: str) -> str:
+    """What a step is for, for explain mode. Unknown kinds get a neutral sentence."""
+    return _PURPOSES.get(kind, "This step is part of the study flow.")
