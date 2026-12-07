@@ -266,3 +266,53 @@ def analyze(frame: pd.DataFrame, *, n_boot: int = 2000, seed: int = 0) -> pd.Dat
                 }
             )
     return pd.DataFrame(rows, columns=RESULT_COLUMNS)
+
+
+ACCURACY_COLUMNS = [
+    "participant_type",
+    "task_type",
+    "aided",
+    "accuracy_pp",
+    "ci_low_pp",
+    "ci_high_pp",
+    "n",
+    "n_responses",
+]
+
+
+def accuracy_by_condition(
+    frame: pd.DataFrame, *, n_boot: int = 2000, seed: int = 0
+) -> pd.DataFrame:
+    """Accuracy (% of scored responses correct) per participant type, task type and condition
+    (aided or not), with a 95% percentile bootstrap CI that resamples participants.
+
+    It uses the participants the study's exclusion rules keep, like the primary result "with
+    exclusions". `n` is the number of participants, `n_responses` the number of responses.
+    Groups with fewer than two participants have no CI. Seeded, so a run can be repeated."""
+    kept = frame[~frame["excluded"]]
+    if kept.empty:
+        return pd.DataFrame(columns=ACCURACY_COLUMNS)
+    seeds = np.random.SeedSequence(seed)
+    rows: list[dict] = []
+    for (ptype, task, aided), data in kept.groupby(["participant_type", "task_type", "aided"]):
+        per_person = data.groupby("participant_id")["correct"].agg(["sum", "count"])
+        correct = per_person["sum"].to_numpy(float)
+        total = per_person["count"].to_numpy(float)
+        low = high = np.nan
+        if len(per_person) >= 2:
+            rng = np.random.default_rng(seeds.spawn(1)[0])
+            idx = rng.integers(0, len(per_person), size=(n_boot, len(per_person)))
+            low, high = _percentile_ci(correct[idx].sum(axis=1) / total[idx].sum(axis=1), 0.95)
+        rows.append(
+            {
+                "participant_type": ptype,
+                "task_type": task,
+                "aided": bool(aided),
+                "accuracy_pp": float(correct.sum() / total.sum() * 100),
+                "ci_low_pp": low * 100,
+                "ci_high_pp": high * 100,
+                "n": len(per_person),
+                "n_responses": int(total.sum()),
+            }
+        )
+    return pd.DataFrame(rows, columns=ACCURACY_COLUMNS)

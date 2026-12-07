@@ -9,24 +9,22 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
 
-// E2E_PORT_OFFSET moves every port and database file, so two checkouts can run the tests at
-// the same time (for example two agents' worktrees). The default is 0.
-const OFFSET = Number(process.env.E2E_PORT_OFFSET ?? 0)
-const API_PORT = 8765 + OFFSET
-const WEB_PORT = 4175 + OFFSET
+// The ports can be changed (E2E_API_PORT, E2E_WEB_PORT) so two checkouts can run this at once.
+const API_PORT = Number(process.env.E2E_API_PORT ?? 8765)
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 4175)
 const API_URL = `http://127.0.0.1:${API_PORT}`
 const WEB_URL = `http://127.0.0.1:${WEB_PORT}`
-const DB_FILE = join(tmpdir(), `studyrig-e2e${OFFSET || ''}.db`)
+const DB_FILE = join(tmpdir(), `studyrig-e2e-${API_PORT}.db`)
 
 // A second API and site for the redirect variant (embed.spec.js): one study whose config
 // redirects at the end and renames the link parameters. It is separate so the studies list
-// of the main servers keeps showing just the two demos..
-const REDIRECT_API_PORT = 8766 + OFFSET
-const REDIRECT_WEB_PORT = 4176 + OFFSET
+// of the main servers keeps showing just the two demos. Its ports are the main ones plus one.
+const REDIRECT_API_PORT = API_PORT + 1
+const REDIRECT_WEB_PORT = WEB_PORT + 1
 const REDIRECT_API_URL = `http://127.0.0.1:${REDIRECT_API_PORT}`
 const REDIRECT_WEB_URL = `http://127.0.0.1:${REDIRECT_WEB_PORT}`
-const REDIRECT_DB_FILE = join(tmpdir(), `studyrig-e2e-redirect${OFFSET || ''}.db`)
-const REDIRECT_DIST = join(tmpdir(), `studyrig-e2e-redirect-dist${OFFSET || ''}`)
+const REDIRECT_DB_FILE = join(tmpdir(), `studyrig-e2e-${REDIRECT_API_PORT}.db`)
+const REDIRECT_DIST = join(tmpdir(), `studyrig-e2e-dist-${REDIRECT_WEB_PORT}`)
 
 export default defineConfig({
   testDir: './e2e',

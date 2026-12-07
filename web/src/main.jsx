@@ -4,6 +4,7 @@ import './styles/fonts.css'
 import './styles/tokens.css'
 import './styles/app.css'
 import './styles/participant.css'
+import './styles/dashboard.css'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(

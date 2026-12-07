@@ -62,7 +62,7 @@ class PowerResult:
 
 
 @contextlib.contextmanager
-def _cached_yaml() -> Iterator[None]:
+def cached_yaml() -> Iterator[None]:
     """Parse each material file once during a power run.
 
     Every simulated session reads the same material files and the pure-Python YAML parser is
@@ -124,7 +124,7 @@ def power_curve(
     base.update(aid_effect_pp=effect_pp)
     detections = dict.fromkeys(grid, 0)
     seeds = np.random.SeedSequence(seed).generate_state(reps)
-    with _cached_yaml():
+    with cached_yaml():
         for rep in range(reps):
             sim = simulate(
                 config, SimParams(**{**base, "n": grid[-1], "seed": int(seeds[rep])}), root=root

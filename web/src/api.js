@@ -190,6 +190,20 @@ export function createApiClient({
     // GET /api/studies/:id/entry: the names of the link's parameters, from the study's config.
     entry: (studyId, options) =>
       requestWithRetry(`/api/studies/${encodeURIComponent(studyId)}/entry`, options),
+    // The study dashboard (researcher token on live copies). The design is a plain read; a
+    // simulation is real work on the server, so it is sent once and never retried by itself.
+    studyDesign: (studyId, options) =>
+      requestWithRetry(`/api/studies/${encodeURIComponent(studyId)}/design`, {
+        ...options,
+        researcherToken,
+      }),
+    simulate: (studyId, params, options) =>
+      requestOnce(`/api/studies/${encodeURIComponent(studyId)}/simulation`, {
+        ...options,
+        method: 'POST',
+        body: params,
+        researcherToken,
+      }),
 
     // Starting twice would create two sessions, so a start is never retried automatically.
     async startSession(studyId, { participantId, experimentId, studyKey, chosenCondition }) {

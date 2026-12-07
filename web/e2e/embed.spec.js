@@ -4,10 +4,12 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
-const OFFSET = Number(process.env.E2E_PORT_OFFSET ?? 0) // see playwright.config.js
-const WEB = `http://127.0.0.1:${4175 + OFFSET}`
-const API = `http://127.0.0.1:${8765 + OFFSET}`
-const REDIRECT_WEB = `http://127.0.0.1:${4176 + OFFSET}`
+// Ports as in playwright.config.js
+const API_PORT = Number(process.env.E2E_API_PORT ?? 8765)
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 4175)
+const WEB = `http://127.0.0.1:${WEB_PORT}`
+const API = `http://127.0.0.1:${API_PORT}`
+const REDIRECT_WEB = `http://127.0.0.1:${WEB_PORT + 1}`
 // Where redirect_demo.yaml sends participants. Nothing listens there: the test answers for it.
 const DONE = 'http://localhost/e2e-done'
 const EMBEDDER = 'http://embedder.test'
