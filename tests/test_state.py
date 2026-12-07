@@ -167,18 +167,21 @@ def test_pinned_selection_and_state_summary() -> None:
                 "aided": False,
                 "item_ids": ["sw-07", "sw-05"],
                 "aid_ids": [],
+                "arm": None,
             },
             {
                 "task_type": "order_deduction",
                 "aided": False,
                 "item_ids": ["od-09", "od-08"],
                 "aid_ids": [],
+                "arm": None,
             },
             {
                 "task_type": "truth_chain",
                 "aided": True,
                 "item_ids": ["tc-03", "tc-09"],
                 "aid_ids": ["strat-tc-02"],
+                "arm": None,
             },
         ],
         "attention": {

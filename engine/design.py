@@ -32,6 +32,20 @@ complement, skipping any already emitted.
 Between design: one cell per condition name (for example hint, no_hint). The cell of
 `design.aided_condition` has every task type in `aided`; the others have none.
 
+Aid arms (`config.arms`, several aids compared in one study):
+* Between design: one cell per arm (the aid arms in config order, then `no_aid` when it is
+  included), so cycling through the cells balances participants across all arms. The cell's
+  `arm` and `condition` are the arm's name.
+* Within design: each block uses one arm. With K arms and T task types (K at most T: a
+  participant must meet every arm), task type j gets arm (j + shift) mod K, where the shift is
+  one of K rotations. Cells cross the T Latin-square task orders with the K shifts, T x K cells.
+  The cross makes every task type meet every arm equally often, every task type occupy every
+  position equally often, and every arm occupy every position equally often. The cells are
+  listed so that each run of L consecutive cells (starting at a multiple of L) cycles through
+  both the orders and the shifts, which keeps a study that stops early balanced:
+  cell c uses order (c mod T + c div L) mod T and shift c mod K, where L = lcm(T, K). With
+  `task_order: fixed` there is one order and K cells.
+
 Cells must always come from `build_cells(config)` for the config in use.
 
 Config combinations that are not supported raise `DesignError` instead of being ignored.
@@ -40,11 +54,12 @@ Config combinations that are not supported raise `DesignError` instead of being 
 from __future__ import annotations
 
 from itertools import combinations
+from math import lcm
 
 from pydantic import Field
 
 from engine.base import FrozenModel
-from engine.config import Design, StudyConfig
+from engine.config import NO_AID, Design, StudyConfig
 
 
 class DesignError(ValueError):
@@ -61,6 +76,22 @@ class Cell(FrozenModel):
     condition: str | None = Field(
         default=None, description="Condition name (between designs only); null for within."
     )
+    arm: str | None = Field(
+        default=None,
+        description="Aid arm of the cell in a between design with arms (`no_aid` for the arm "
+        "without an aid); null otherwise.",
+    )
+    arm_by_task: tuple[tuple[str, str], ...] | None = Field(
+        default=None,
+        description="Within design with arms: (task type, arm name) for every task type, "
+        "`no_aid` for a block without an aid; null otherwise.",
+    )
+
+    def arm_for(self, task_type: str) -> str | None:
+        """The arm of the block of this task type, or None when the study has no arms."""
+        if self.arm_by_task is not None:
+            return dict(self.arm_by_task)[task_type]
+        return self.arm
 
     @property
     def first_block_aided(self) -> bool:
@@ -85,6 +116,16 @@ class BalanceReport(FrozenModel):
     )
     per_condition: dict[str, int] = Field(
         description="Number of cells per condition (between designs); empty for within."
+    )
+    per_task_arm: dict[str, dict[str, int]] = Field(
+        default_factory=dict,
+        description="Within designs with arms: per task type, how many cells give it each arm. "
+        "Empty otherwise.",
+    )
+    per_position_arm: dict[str, dict[str, int]] = Field(
+        default_factory=dict,
+        description="Within designs with arms: per block position (1, 2, ...), how many cells "
+        "put each arm there. Empty otherwise.",
     )
 
 
@@ -148,10 +189,57 @@ def _check_supported(design: Design) -> None:
             )
 
 
+def _arm_cells(config: StudyConfig) -> tuple[Cell, ...]:
+    """The cells of a study with aid arms (see the module docstring)."""
+    design, arms = config.design, config.arms
+    assert arms is not None
+    names = arms.arm_names
+    task_types = design.task_types
+    if design.type == "between":
+        return tuple(
+            Cell(
+                id=f"c{i + 1:02d}",
+                task_order=task_types,
+                aided=task_types if name != NO_AID else (),
+                condition=name,
+                arm=name,
+            )
+            for i, name in enumerate(names)
+        )
+    k, t = len(names), len(task_types)
+    if k > t:
+        raise DesignError(
+            f"a within design with arms needs at least as many task types as arms (there are "
+            f"{k} arms and {t} task types): each block uses one arm and every participant must "
+            "meet every arm"
+        )
+    orders = (
+        latin_square_orders(task_types) if design.task_order == "latin_square" else [task_types]
+    )
+    n_orders = len(orders)
+    period = lcm(n_orders, k)
+    cells: list[Cell] = []
+    for c in range(n_orders * k):
+        order = orders[(c % n_orders + c // period) % n_orders]
+        shift = c % k
+        arm_of = {task: names[(j + shift) % k] for j, task in enumerate(task_types)}
+        cells.append(
+            Cell(
+                id=f"c{c + 1:02d}",
+                task_order=order,
+                aided=tuple(task for task in task_types if arm_of[task] != NO_AID),
+                arm_by_task=tuple((task, arm_of[task]) for task in task_types),
+            )
+        )
+    return tuple(cells)
+
+
 def build_cells(config: StudyConfig) -> tuple[Cell, ...]:
     """Build the counterbalancing cells. Same config, same cells, same ids, every time."""
     design = config.design
     _check_supported(design)
+    if config.arms is not None:
+        return _arm_cells(config)
     task_types = design.task_types
     cells: list[Cell] = []
     if design.type == "between":
@@ -193,9 +281,23 @@ def balance_report(cells: tuple[Cell, ...] | list[Cell]) -> BalanceReport:
         if c.condition is not None:
             per_condition[c.condition] = per_condition.get(c.condition, 0) + 1
     share = sum(c.first_block_aided for c in within) / len(within) if within else None
+    per_task_arm: dict[str, dict[str, int]] = {}
+    per_position_arm: dict[str, dict[str, int]] = {}
+    for c in within:
+        if c.arm_by_task is None:
+            continue
+        for task, arm in c.arm_by_task:
+            counts = per_task_arm.setdefault(task, {})
+            counts[arm] = counts.get(arm, 0) + 1
+        for position, task in enumerate(c.task_order, start=1):
+            counts = per_position_arm.setdefault(str(position), {})
+            arm = c.arm_for(task) or ""
+            counts[arm] = counts.get(arm, 0) + 1
     return BalanceReport(
         n_cells=len(cells),
         per_task=per_task,
         first_block_aided_share=share,
         per_condition=per_condition,
+        per_task_arm=per_task_arm,
+        per_position_arm=per_position_arm,
     )

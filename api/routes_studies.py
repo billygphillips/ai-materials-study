@@ -27,8 +27,8 @@ from sqlalchemy.orm import Session
 
 from api.models import PARTICIPANT_TYPES, StudySession
 from api.studies import LoadedStudy
-from engine.aids import load_aids
-from engine.config import StudyConfig
+from engine.aids import aid_libraries, load_aids
+from engine.config import NO_AID, StudyConfig
 from engine.materials import MaterialsError
 
 router = APIRouter(prefix="/api", tags=["researcher"])
@@ -125,7 +125,7 @@ def study_aid_source(
 ) -> Literal["ai", "human", "generic", "mixed", "none"]:
     """The source of the study's aids, from its aid library ('mixed' when more than one)."""
     try:
-        aids = load_aids(f"{root}/{config.materials.aid_library}")
+        aids = [a for _, path in aid_libraries(config) for a in load_aids(f"{root}/{path}")]
     except (MaterialsError, OSError):
         return "none"
     sources = {a.source for a in aids if a.source != "none"}
@@ -137,6 +137,24 @@ def study_aid_source(
 
 
 def study_conditions(config: StudyConfig, root: str) -> list[ConditionInfo]:
+    if config.arms is not None:
+        # With aid arms every arm is a condition, named as in the config. The arm's declared
+        # source labels it for the researcher; participants never see it.
+        noun = _AID_NOUN[config.materials.aid_kind]
+        conditions = [
+            ConditionInfo(
+                name=arm.name,
+                aided=True,
+                aid_source=arm.source,
+                label=f"{_SOURCE_WORDING[arm.source]} {noun}",
+            )
+            for arm in config.arms.aid_arms
+        ]
+        if config.arms.include_no_aid:
+            conditions.append(
+                ConditionInfo(name=NO_AID, aided=False, aid_source="none", label="No aid")
+            )
+        return conditions
     source = study_aid_source(config, root)
     noun = _AID_NOUN[config.materials.aid_kind]
     aided_label = f"{_SOURCE_WORDING[source]} {noun}" if source != "none" else f"Aid ({noun})"

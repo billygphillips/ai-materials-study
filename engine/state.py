@@ -48,9 +48,9 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 
-from engine.aids import Aid, AidSource, parse_aids
+from engine.aids import Aid, AidSource, aid_libraries, combined_aid_sha256, parse_aids
 from engine.base import FrozenModel
-from engine.config import ComprehensionCheck, ScratchPad, StudyConfig, config_hash
+from engine.config import NO_AID, ComprehensionCheck, ScratchPad, StudyConfig, config_hash
 from engine.design import Cell, build_cells
 from engine.examples import WorkedExample, parse_worked_examples
 from engine.instructions import build_instructions
@@ -123,6 +123,11 @@ class Step(FrozenModel):
         default=None, description="Whether the block is aided; null outside blocks."
     )
     item_id: str | None = Field(default=None, description="Item shown (practice and item steps).")
+    arm: str | None = Field(
+        default=None,
+        description="Aid arm of the block (`no_aid` for an unaided block) in a study with aid "
+        "arms; null outside blocks and in a study without arms.",
+    )
     aid_id: str | None = Field(
         default=None,
         description="Aid shown: the block's aid (aid steps, and item steps when aid_display "
@@ -175,6 +180,12 @@ class Response(FrozenModel):
         "belongs to no task type.",
     )
     aided: bool | None = Field(default=None, description="Whether the item's block was aided.")
+    arm: str | None = Field(
+        default=None,
+        description="Aid arm of the item's block (`no_aid` when it had no aid), frozen from the "
+        "cell. Null for practice and non-item steps and in a study without aid arms. The "
+        "attention item has the arm of its block.",
+    )
     aid_source: AidSource | None = Field(
         description="Source (ai, human, generic, none) of the aid shown with this step, frozen "
         "from the aid library. none when no aid was shown (unaided blocks, practice and "
@@ -234,7 +245,15 @@ class SessionState(FrozenModel):
     config: StudyConfig = Field(description="The config the session was started with, frozen.")
     config_hash: str = Field(description="SHA-256 of the normalised config.")
     problems_sha256: str = Field(description="SHA-256 of the problems file at session start.")
-    aid_library_sha256: str = Field(description="SHA-256 of the aid library at session start.")
+    aid_library_sha256: str = Field(
+        description="SHA-256 of the aid library at session start. With aid arms: one hash that "
+        "covers every arm's library and the arm it belongs to."
+    )
+    aid_library_sha256_by_arm: dict[str, str] | None = Field(
+        default=None,
+        description="With aid arms: SHA-256 of each arm's aid library at session start, by arm "
+        "name. Null in a study without arms.",
+    )
     worked_examples_sha256: str | None = Field(
         default=None,
         description="SHA-256 of the worked examples file at session start; null if the study "
@@ -339,7 +358,7 @@ def build_steps(
     aid_step = display in ("before_block", "both")
     aid_on_items = display in ("with_each_item", "both")
     for b, block in enumerate(selection.blocks):
-        common: dict[str, Any] = {"block_index": b, "aided": block.aided}
+        common: dict[str, Any] = {"block_index": b, "aided": block.aided, "arm": block.arm}
         if block.aided and aid_step:
             steps.append(Step(kind="aid", aid_id=block.aid_ids[0], **common))
         if block.aided and flow.worked_example:
@@ -420,10 +439,20 @@ def make_state(
     # Read each file once: hash these bytes and parse the same bytes, so the stored hash
     # always describes the frozen content.
     problems_bytes = (root_dir / config.materials.problems).read_bytes()
-    aid_bytes = (root_dir / config.materials.aid_library).read_bytes()
+    # One aid library, or one per arm. A library is read once and hashed from the same bytes.
+    aid_bytes: dict[str | None, bytes] = {}
+    arm_aids: dict[str, tuple[Aid, ...]] = {}
+    aids_list: list[Aid] = []
+    for arm_name, path in aid_libraries(config):
+        aid_bytes[arm_name] = (root_dir / path).read_bytes()
+        parsed = parse_aids(aid_bytes[arm_name].decode("utf-8"), path)
+        aids_list += parsed
+        if arm_name is not None:
+            arm_aids[arm_name] = parsed
+    aids = tuple(aids_list)
     items = parse_items(problems_bytes.decode("utf-8"), config.materials.problems)
-    aids = parse_aids(aid_bytes.decode("utf-8"), config.materials.aid_library)
-    selection = select(config, cell, items, aids, seed)
+    selection = select(config, cell, items, aids, seed, arm_aids=arm_aids or None)
+    library_hashes = {name: hashlib.sha256(data).hexdigest() for name, data in aid_bytes.items()}
 
     # Worked examples: one per task type, frozen for the aided blocks only.
     examples_bytes: bytes | None = None
@@ -467,7 +496,12 @@ def make_state(
         config=config,
         config_hash=config_hash(config),
         problems_sha256=hashlib.sha256(problems_bytes).hexdigest(),
-        aid_library_sha256=hashlib.sha256(aid_bytes).hexdigest(),
+        aid_library_sha256=combined_aid_sha256(library_hashes),
+        aid_library_sha256_by_arm=(
+            {name: digest for name, digest in library_hashes.items() if name is not None}
+            if config.arms is not None
+            else None
+        ),
         worked_examples_sha256=hashlib.sha256(examples_bytes).hexdigest()
         if examples_bytes is not None
         else None,
@@ -613,6 +647,7 @@ def advance(state: SessionState, payload: Any, *, revision: int, now: datetime) 
         item_id=step.item_id,
         block_index=step.block_index,
         aided=step.aided,
+        arm=step.arm if step.kind == "item" else None,
         aid_source=_aid_source(state, step),
         is_practice=step.is_practice,
         is_attention=step.is_attention,
@@ -870,6 +905,14 @@ def _progress(state: SessionState) -> PublicProgress | None:
     )
 
 
+def _aid_label(state: SessionState, arm: str | None) -> str:
+    """The label shown with an aid: the arm's own label if it has one, else the shared one."""
+    config = state.config
+    if config.arms is not None and arm is not None and arm != NO_AID:
+        return config.arms.arm(arm).label or config.materials.aid_label
+    return config.materials.aid_label
+
+
 def public_state(state: SessionState) -> PublicState:
     """The client's view of the current step. Built field by field from public models."""
     step = state.current_step
@@ -910,7 +953,7 @@ def public_state(state: SessionState) -> PublicState:
             prompt=item.prompt,
             options=tuple(PublicOption(id=o.id, text=o.text) for o in item.options),
             aid_text=aid_text,
-            aid_label=config.materials.aid_label if aid_text is not None else None,
+            aid_label=_aid_label(state, step.arm) if aid_text is not None else None,
         )
         fields["scratch_pad"] = PublicScratchPad(
             enabled=config.flow.scratch_pad.enabled,
@@ -921,7 +964,7 @@ def public_state(state: SessionState) -> PublicState:
         fields["progress"] = _progress(state)
     if step.kind == "aid" and step.aid_id:
         fields["aid_text"] = state.aid(step.aid_id).text
-        fields["aid_label"] = config.materials.aid_label
+        fields["aid_label"] = _aid_label(state, step.arm)
     if step.kind == "example" and kind == "example":
         assert step.example_id is not None
         example = state.worked_example(step.example_id)

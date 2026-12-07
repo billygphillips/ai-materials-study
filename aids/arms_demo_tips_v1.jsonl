@@ -1,0 +1,6 @@
+{"aid_id": "tip-tc-01", "text": "Go one person at a time and write down what you know about each before moving on.", "task_type": "truth_chain", "source": "generic", "source_run": null, "generation": null, "score": null, "is_fake": true}
+{"aid_id": "tip-tc-02", "text": "Check each statement against what you have already worked out.", "task_type": "truth_chain", "source": "generic", "source_run": null, "generation": null, "score": null, "is_fake": true}
+{"aid_id": "tip-sw-01", "text": "Keep a list of who holds what, and update it after every swap.", "task_type": "swap_tracking", "source": "generic", "source_run": null, "generation": null, "score": null, "is_fake": true}
+{"aid_id": "tip-sw-02", "text": "Go through the swaps one at a time and do not skip any.", "task_type": "swap_tracking", "source": "generic", "source_run": null, "generation": null, "score": null, "is_fake": true}
+{"aid_id": "tip-od-01", "text": "Use the clues one at a time and check that your order still fits all of them.", "task_type": "order_deduction", "source": "generic", "source_run": null, "generation": null, "score": null, "is_fake": true}
+{"aid_id": "tip-od-02", "text": "Start with the clue that tells you the most and build the order from there.", "task_type": "order_deduction", "source": "generic", "source_run": null, "generation": null, "score": null, "is_fake": true}

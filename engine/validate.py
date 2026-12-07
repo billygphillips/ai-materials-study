@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from engine.aids import Aid, load_aids
+from engine.aids import Aid, aid_libraries, load_aids
 from engine.config import ConfigError, StudyConfig, config_hash, load_config
 from engine.design import DesignError, build_cells
 from engine.examples import WorkedExample, load_worked_examples
@@ -67,13 +67,26 @@ def validate_loaded_study(
     except DesignError as exc:
         errors.append(f"{source}: design: {exc}")
     items = _load_or_report(load_items, root_dir / config.materials.problems, errors)
-    aid_path = root_dir / config.materials.aid_library
-    aids = _load_or_report(load_aids, aid_path, errors)
+    # One aid library, or one per aid arm. `aids` is every library together (None if one
+    # could not be read, which has been reported).
+    libraries: dict[str | None, tuple[Aid, ...]] = {}
+    for arm_name, path in aid_libraries(config):
+        loaded = _load_or_report(load_aids, root_dir / path, errors)
+        if loaded is not None:
+            libraries[arm_name] = loaded
+    aids = (
+        tuple(a for lib in libraries.values() for a in lib)
+        if len(libraries) == len(aid_libraries(config))
+        else None
+    )
 
     if items is not None:
         errors += _check_items(config, items, config.materials.problems)
-    if items is not None and aids is not None:
-        errors += _check_aids(config, items, aids, config.materials.aid_library)
+    for arm_name, path in aid_libraries(config):
+        if items is not None and arm_name in libraries:
+            errors += _check_aids(config, items, libraries[arm_name], path)
+    if config.arms is not None:
+        errors += _check_arms(config, libraries)
     examples: tuple[WorkedExample, ...] | None = None
     if config.flow.worked_example:
         if config.materials.worked_examples is None:
@@ -162,6 +175,30 @@ def _check_items(config: StudyConfig, items: tuple[Item, ...], name: str) -> lis
             f"{name}: practice_items is {config.practice_items} but the file has "
             f"{practice} practice items for the design's task types"
         )
+    return errors
+
+
+def _check_arms(config: StudyConfig, libraries: dict[str | None, tuple[Aid, ...]]) -> list[str]:
+    """Checks that only make sense across the aid libraries of a study with arms."""
+    assert config.arms is not None
+    errors: list[str] = []
+    seen: dict[str, str] = {}
+    for arm in config.arms.aid_arms:
+        for aid in libraries.get(arm.name, ()):
+            # An arm's declared source must be what its aids say, so the label of the arm and
+            # the data recorded with each response cannot disagree.
+            if aid.source != arm.source:
+                errors.append(
+                    f"{arm.aid_library}: aid '{aid.aid_id}' has source '{aid.source}' but "
+                    f"arm '{arm.name}' declares source '{arm.source}'"
+                )
+            # Frozen sessions find an aid by id, so ids must not repeat across libraries.
+            if aid.aid_id in seen:
+                errors.append(
+                    f"{arm.aid_library}: aid_id '{aid.aid_id}' is also used in {seen[aid.aid_id]}; "
+                    "aid ids must be unique across the libraries of all arms"
+                )
+            seen[aid.aid_id] = arm.aid_library
     return errors
 
 
@@ -299,8 +336,9 @@ def _launch_guard(
             "items (is_fake: true); replace them with real materials"
         )
     if aids is not None and any(aid.is_fake for aid in aids):
+        where = " and ".join(path for _, path in aid_libraries(config))
         errors.append(
-            f"launch guard: mode is live but {config.materials.aid_library} contains fake "
+            f"launch guard: mode is live but {where} contains fake "
             "aids (is_fake: true); replace them with real aids"
         )
     if examples is not None and any(example.is_fake for example in examples):
