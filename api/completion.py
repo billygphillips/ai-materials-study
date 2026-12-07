@@ -1,14 +1,20 @@
 """The completion code and the redirect target, worked out when a session is complete.
 
-The code is derived, not stored: HMAC-SHA256 keyed with the session's `token_hash` (a secret
-that only the database holds, different for every session) over the session id. So:
+A per-session code is derived, not stored: HMAC-SHA256 over the session id, keyed with the
+server's `COMPLETION_SECRET` and the session's `token_hash` (a secret that only the database
+holds, different for every session). So:
 
 - it is the same every time the participant reloads or resumes the session;
 - it cannot be guessed from another session's code, nor worked out from a participant id;
-- nothing new is stored, and a researcher can recompute any code from the database row.
+- it cannot be worked out from a copy of the database alone, because the server secret is
+  not in the database (a demo copy without the secret uses an empty one: demo codes are not
+  protected);
+- nothing new is stored, and a researcher can list every code with `cli completion-codes`
+  (it needs the same secret).
 
-(The participant knows the token, so they could work out their own code. That is fine: they
-only reach the "complete" step by finishing the study through the server.)
+The participant cannot work out their own code either: the message is the session id, which
+is never sent to the browser. If the study sets `study_code`, every completing participant
+gets that one code instead (a platform's single study-wide code).
 """
 
 from __future__ import annotations
@@ -37,8 +43,8 @@ class CompletionInfo(BaseModel):
     )
 
 
-def completion_code(row: StudySession, prefix: str | None) -> str:
-    key = row.token_hash.encode("ascii")
+def completion_code(row: StudySession, prefix: str | None, secret: str = "") -> str:
+    key = f"{secret}|{row.token_hash}".encode()
     digest = hmac.new(key, f"completion:{row.id}".encode(), sha256).digest()
     text = base64.b32encode(digest).decode("ascii")[:CODE_CHARS]
     code = f"{text[:5]}-{text[5:]}"
@@ -53,13 +59,18 @@ def add_code(url: str, code: str) -> str:
     return urlunsplit(parts._replace(query=urlencode(query)))
 
 
+def session_code(row: StudySession, config: CompletionConfig, secret: str = "") -> str:
+    """The code this session gets when complete: the study-wide one if set, else its own."""
+    return config.study_code or completion_code(row, config.code_prefix, secret)
+
+
 def completion_info(
-    row: StudySession, config: CompletionConfig, status: str
+    row: StudySession, config: CompletionConfig, status: str, secret: str = ""
 ) -> CompletionInfo | None:
     """None unless the session finished the study (a screened-out session gets no code)."""
     if status != "complete":
         return None
-    code = completion_code(row, config.code_prefix)
+    code = session_code(row, config, secret)
     redirect = None
     if config.mode == "redirect" and config.redirect_url:
         redirect = add_code(config.redirect_url, code)

@@ -1,5 +1,5 @@
-"""Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`
-and `demo-dataset`.
+"""Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`,
+`demo-dataset` and `completion-codes`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
@@ -217,6 +217,57 @@ def _demo_dataset(args: argparse.Namespace) -> int:
     return 0
 
 
+def _completion_codes(args: argparse.Namespace) -> int:
+    """List each session's completion code, to check a code a participant submitted."""
+    import csv
+
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from api import repository as repo
+    from api.completion import session_code
+    from api.db import make_engine
+    from api.models import StudySession
+    from api.settings import Settings
+
+    try:
+        settings = Settings(database_url=args.database_url) if args.database_url else Settings()
+    except ValueError as exc:  # no DATABASE_URL, or a bad COMPLETION_SECRET
+        print(f"ERROR  {exc}")
+        return 1
+    secret = settings.completion_secret.get_secret_value() if settings.completion_secret else ""
+    if not secret:
+        print(
+            "WARNING  COMPLETION_SECRET is not set here: codes are only right for a copy that "
+            "also had no secret",
+            file=sys.stderr,
+        )
+    engine = make_engine(settings.database_url)
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["participant_id", "experiment_id", "participant_type", "status", "code"])
+    count = 0
+    with Session(engine) as db:
+        rows = db.scalars(
+            select(StudySession)
+            .where(StudySession.study_id == args.study)
+            .order_by(StudySession.created_at)
+        )
+        for row in rows:
+            if args.complete_only and row.status != "complete":
+                continue
+            code = ""
+            if row.status == "complete":
+                config = repo.session_state(row).config.participants.completion
+                code = session_code(row, config, secret)
+            writer.writerow(
+                [row.participant_id, row.experiment_id, row.participant_type, row.status, code]
+            )
+            count += 1
+    if count == 0:
+        print(f"WARNING  no sessions found for study {args.study!r}", file=sys.stderr)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m cli", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -355,6 +406,22 @@ def build_parser() -> argparse.ArgumentParser:
     demo.add_argument("--n-simulated", type=int, default=60, help="simulated people per study")
     demo.add_argument("--bots-per-kind", type=int, default=3, help="bots of each kind per study")
     demo.set_defaults(func=_demo_dataset)
+
+    codes = sub.add_parser(
+        "completion-codes",
+        help="list each session's completion code (to check a submitted code)",
+        description="Prints CSV: participant id, experiment id, participant type, status and "
+        "completion code for every session of a study (the code only for complete sessions). "
+        "Reads the database in DATABASE_URL (or --database-url) and COMPLETION_SECRET from the "
+        "environment or .env, the same as the API: with a different secret the codes differ. "
+        "Read-only. See docs/deploy.md.",
+    )
+    codes.add_argument("--study", required=True, help="the study id")
+    codes.add_argument("--database-url", default=None, help="default: DATABASE_URL")
+    codes.add_argument(
+        "--complete-only", action="store_true", help="leave out sessions that did not complete"
+    )
+    codes.set_defaults(func=_completion_codes)
     return parser
 
 

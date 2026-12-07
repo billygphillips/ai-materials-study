@@ -37,6 +37,8 @@ test('safeRedirect refuses everything else', () => {
     '/relative',
     'https://user:pw@example.org/',
     'http://localhost.evil.test/',
+    'https://example.org/done#frag',
+    'https://example.org/done#',
     '',
     null,
     undefined,

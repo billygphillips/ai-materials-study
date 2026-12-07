@@ -355,7 +355,9 @@ def create_participant_session(
         token=token,
         revision=state.revision,
         state=public_state(state),
-        completion=completion_info(row, config.participants.completion, state.status),
+        completion=completion_info(
+            row, config.participants.completion, state.status, _secret(request)
+        ),
     )
 
 
@@ -377,17 +379,25 @@ def load_state(row: StudySession) -> SessionState:
     summary="Resume a session",
     description="Returns the current public state for the bearer token (use after a reload).",
 )
-def get_session(row: SessionRow, response: Response) -> SessionResponse:
+def get_session(request: Request, row: SessionRow, response: Response) -> SessionResponse:
     response.headers["Cache-Control"] = "no-store"
     state = load_state(row)
-    return _session_response(row, state)
+    return _session_response(request, row, state)
 
 
-def _session_response(row: StudySession, state: SessionState) -> SessionResponse:
+def _secret(request: Request) -> str:
+    """The completion secret ("" when unset, which only a demo copy may do)."""
+    secret = request.app.state.settings.completion_secret
+    return secret.get_secret_value() if secret else ""
+
+
+def _session_response(request: Request, row: StudySession, state: SessionState) -> SessionResponse:
     return SessionResponse(
         revision=state.revision,
         state=public_state(state),
-        completion=completion_info(row, state.config.participants.completion, state.status),
+        completion=completion_info(
+            row, state.config.participants.completion, state.status, _secret(request)
+        ),
     )
 
 
@@ -463,7 +473,7 @@ def advance_row(
                     status_code=409, detail="the session changed; reload and try again"
                 ) from None
             new = fresh  # the other request applied this very submit: this is a retry
-    return _session_response(row, new)
+    return _session_response(request, row, new)
 
 
 def _reload(db: Session, session_id: str) -> StudySession:

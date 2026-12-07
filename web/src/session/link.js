@@ -25,8 +25,8 @@ export const DEFAULT_ENTRY = {
 
 // The address to send the participant to, or null if it is not safe. The address always comes
 // from the API (the study's config), never from the link; this is a second check in the
-// browser, the same rule as the server's: https, or http for localhost; no user name or
-// password. A page that was handed any other address (a mistake, or a changed server) shows
+// browser, the same rule as the server's: https, or http for localhost; no user name, password
+// or # fragment. A page that was handed any other address (a mistake, or a changed server) shows
 // the code instead of navigating.
 export function safeRedirect(url) {
   if (typeof url !== 'string') return null
@@ -40,6 +40,7 @@ export function safeRedirect(url) {
   const local = parsed.protocol === 'http:' && LOCAL_HOSTS.includes(parsed.hostname)
   if (!secure && !local) return null
   if (parsed.username || parsed.password) return null
+  if (parsed.hash || url.includes('#')) return null
   return parsed.href
 }
 

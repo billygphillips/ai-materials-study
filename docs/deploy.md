@@ -84,9 +84,21 @@ participants:
 ```
 Use the completion link and code that Prolific shows for your own study. At the end the participant sees their code, and after five seconds the page goes on to the redirect address with `code=<their code>` added to its query. Check the platform's own documentation for its current placeholder and completion-link syntax.
 
-**Completion: code or redirect.** The API returns a `completion` object with the response that completes the session (and with every resume afterwards): `code`, `mode`, and in redirect mode `redirect_url`. The code looks like `PREFIX-ABCDE-FGHIJ`. It is worked out from a secret stored only in the database (HMAC-SHA256 of the session id, keyed with the session's token hash), so it is the same each time the participant reloads, cannot be guessed from another session's code and is not stored. A screened-out session gets no code. `mode: code` shows the code and asks the participant to enter it where they were told to; `mode: redirect` shows the code and then sends them on.
+**Completion: code or redirect.** The API returns a `completion` object with the response that completes the session (and with every resume afterwards): `code`, `mode`, and in redirect mode `redirect_url`. A screened-out session gets none. Two kinds of code:
+- **A code per session** (the default), like `PREFIX-ABCDE-FGHIJ`. It is worked out, not stored: HMAC-SHA256 of the session id, keyed with the server's `COMPLETION_SECRET` and the session's secret token hash. It is the same each time the participant reloads, cannot be guessed from another session's code, cannot be worked out from a copy of the database without the secret, and the participant cannot compute it themselves. Use it when you check each submission yourself (below).
+- **One code for the whole study**, for platforms that give you a single completion code to hand out: set `participants.completion.study_code` (letters, digits, `-` and `_`, 4 to 40 characters). Every participant who completes gets exactly that code; it replaces the per-session one (in redirect mode it is the `code` added to the address).
 
-**Redirect safety.** The redirect address comes only from the config, never from the study link, so a link cannot send people anywhere. The config is refused at startup (and by `cli validate`) unless the address is `https`, or `http` for `localhost`, `127.0.0.1` or `::1`; it may not carry a user name, password or `#` fragment. The page repeats the check before it navigates and otherwise shows only the code.
+`mode: code` shows the code and asks the participant to enter it where they were told to; `mode: redirect` shows the code and then sends them on. A platform that expects its own study-wide code can also use redirect mode with that code already in `redirect_url` (Prolific's `cc=`, as in the example above); the added `code=` parameter is then extra and harmless.
+
+**Checking a submitted code.** With per-session codes, list them and compare with what participants submitted (read-only; it reads the database in `DATABASE_URL` and `COMPLETION_SECRET`, the same values as the API):
+```
+uv run python -m cli completion-codes --study my_study --complete-only > codes.csv
+```
+The output is CSV with `participant_id, experiment_id, participant_type, status, code`; without `--complete-only` it lists every session, and the code is empty unless the session is complete. Run it against the live database with the live `COMPLETION_SECRET` (for example `DATABASE_URL=... COMPLETION_SECRET=... uv run python -m cli completion-codes ...` from a shell that can reach the database); with another secret the codes will not match. The output holds participant ids: treat it as study data.
+
+**The completion secret.** `COMPLETION_SECRET` (at least 16 characters, long and random, never committed; `render.yaml` declares it with `sync: false`, so fill it in on `ams-api`) is part of every code's key. **A `mode: live` study refuses to start without it.** A demo copy starts without it and logs a warning; its codes are then unprotected. Set it once before the study starts: changing it later changes every code, including those already given to participants.
+
+**Redirect safety.** The redirect address comes only from the config, never from the study link, so a link cannot send people anywhere. The config is refused at startup (and by `cli validate`) unless the address is `https`, or `http` for `localhost`, `127.0.0.1` or `::1`; it may not carry a user name, password or `#` fragment, must be plain ASCII (write an international host name in punycode, `xn--...`) and needs a valid port. The page repeats the check before it navigates and otherwise shows only the code.
 
 **Iframe.** Embed it with the study link as the source:
 ```html

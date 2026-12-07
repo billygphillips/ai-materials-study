@@ -766,6 +766,7 @@ def live_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Api:
         database_url=api.url,
         study_configs="config/strategy_demo.yaml,config/hints_demo.yaml",
         study_root=str(root),
+        completion_secret="COMPLETION_SECRET_FOR_TESTS_0123456789",
     )
     api.settings = settings
     api.app = create_app(settings)

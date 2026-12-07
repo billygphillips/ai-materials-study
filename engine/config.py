@@ -338,6 +338,9 @@ _PREFIX_PATTERN = r"^[A-Za-z0-9_-]{1,20}$"
 _PARAM_PATTERN = r"^[A-Za-z0-9_.-]{1,50}$"  # a URL query parameter name
 
 
+_STUDY_CODE_PATTERN = r"^[A-Za-z0-9_-]{4,40}$"
+
+
 def check_redirect_url(url: str) -> str:
     """Return the URL if it is safe to send participants to, else raise ValueError.
 
@@ -348,7 +351,16 @@ def check_redirect_url(url: str) -> str:
     """
     if url != url.strip() or not url.isprintable() or " " in url:
         raise ValueError("redirect_url must not contain spaces or control characters")
+    if not url.isascii():
+        raise ValueError(
+            "redirect_url must be ASCII: write an international host name in punycode "
+            "(xn--...) and percent-encode the rest"
+        )
     parts = urlsplit(url)
+    try:
+        parts.port  # noqa: B018  (reading .port raises ValueError for a port outside 0 to 65535)
+    except ValueError:
+        raise ValueError("redirect_url has an invalid port") from None
     host = parts.hostname
     if not host:
         raise ValueError("redirect_url must be a full URL with a host name")
@@ -363,12 +375,24 @@ def check_redirect_url(url: str) -> str:
 
 class Completion(FrozenModel):
     mode: Literal["code", "redirect"] = Field(
-        default="code", description="Show a completion code or redirect to another site."
+        default="code",
+        description="Show a completion code or redirect to another site. A platform that expects "
+        "its own study-wide code can use `study_code`, or redirect mode with its code in "
+        "`redirect_url` (for example Prolific's `cc=`).",
     )
     code_prefix: str | None = Field(
         default=None,
         pattern=_PREFIX_PATTERN,
         description="Prefix of the completion code (letters, digits, - and _; at most 20).",
+    )
+    study_code: str | None = Field(
+        default=None,
+        pattern=_STUDY_CODE_PATTERN,
+        description="One code shown to every participant who completes (letters, digits, - and "
+        "_; 4 to 40 characters), for platforms that give a single study-wide completion code. "
+        "When set it replaces the per-session code (in redirect mode it is the `code` added to "
+        "the address). Unset: each session gets its own code, which the researcher checks with "
+        "`python -m cli completion-codes`.",
     )
     redirect_url: str | None = Field(
         default=None,
@@ -583,6 +607,9 @@ def config_hash(config: StudyConfig) -> str:
     # optional field did not change the hash of any existing config.
     if not config.flow.step_text.model_dump(exclude_defaults=True):
         del data["flow"]["step_text"]
+    # The same for the optional completion study code.
+    if config.participants.completion.study_code is None:
+        del data["participants"]["completion"]["study_code"]
     normalised = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 
