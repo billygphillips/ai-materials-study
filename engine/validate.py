@@ -22,6 +22,7 @@ from engine.config import ConfigError, StudyConfig, config_hash, load_config
 from engine.design import DesignError, build_cells
 from engine.examples import WorkedExample, load_worked_examples
 from engine.materials import Item, MaterialsError, load_items
+from engine.step_text import DEMO_NOTE
 
 
 @dataclass(frozen=True)
@@ -271,10 +272,27 @@ def _launch_guard(
     aids: tuple[Aid, ...] | None,
     examples: tuple[WorkedExample, ...] | None = None,
 ) -> list[str]:
-    """A live study must not use invented materials."""
+    """A live study must not use invented materials or the built-in consent and debrief."""
     if config.mode != "live":
         return []
     errors: list[str] = []
+    texts = config.flow.step_text
+    if config.flow.consent and texts.consent is None:
+        errors.append(
+            "launch guard: mode is live but the consent text is still the built-in default; "
+            "set flow.step_text.consent to the consent wording your ethics board approved"
+        )
+    if texts.complete is None:
+        errors.append(
+            "launch guard: mode is live but the debrief text is still the built-in default; "
+            "set flow.step_text.complete to your approved debrief wording"
+        )
+    for name in ("consent", "complete"):
+        if DEMO_NOTE in (getattr(texts, name) or ""):
+            errors.append(
+                f"launch guard: mode is live but flow.step_text.{name} contains the "
+                "demonstration note; remove it"
+            )
     if items is not None and any(item.is_fake for item in items):
         errors.append(
             f"launch guard: mode is live but {config.materials.problems} contains fake "

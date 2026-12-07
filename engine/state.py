@@ -883,15 +883,15 @@ def public_state(state: SessionState) -> PublicState:
     elif kind == "comprehension":
         fields["text"] = comprehension_text(config)
     elif kind == "recall":
-        fields["text"] = recall_text()
+        fields["text"] = recall_text(config)
     elif kind == "feedback":
-        fields["text"] = feedback_text()
+        fields["text"] = feedback_text(config)
     elif kind == "final":
-        fields["text"] = final_text(step.name)
+        fields["text"] = final_text(config, step.name)
     elif kind == "complete":
         fields["text"] = complete_text(config)
     elif kind == "screened_out":
-        fields["text"] = screened_out_text()
+        fields["text"] = screened_out_text(config)
     if step.kind in ("practice", "item") and kind == step.kind:
         assert step.item_id is not None
         item = state.item(step.item_id)
