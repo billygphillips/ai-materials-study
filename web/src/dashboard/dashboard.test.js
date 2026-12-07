@@ -19,6 +19,7 @@ import {
   assumptionRows,
   effectCaption,
   mcMargin,
+  needsText,
   powerAlt,
   powerRequest,
   powerSentences,
@@ -267,8 +268,9 @@ const single = (planned = 140) => ({
     quitting: 0.05,
     undeclared_bot: 0.02,
     reps: 500,
+    runs_per_seed: 500,
+    seeds: [1],
     n_boot: 1000,
-    seed: 1,
   },
 })
 
@@ -288,7 +290,7 @@ test('power sentences are honest when the interval dips under the target or the 
   near.series[0].at_planned = { ...point(140, 0.81), ci_low: 0.77 }
   assert.match(
     powerSentences(near).join(' '),
-    /lower end of the interval at the planned n is under 80%/,
+    /lower end of the interval at the planned n is under 80%: power there could be as low as 77\.0%/,
   )
   const below = single()
   below.series[0].at_planned = point(140, 0.7)
@@ -382,4 +384,44 @@ test('the small-check form is validated against the limits before anything is se
   const armsForm = { ...ok, arms: { a: '12', b: '4' } }
   assert.deepEqual(powerRequest(armsForm, withArms).body.arm_effects_pp, { a: 12, b: 4 })
   assert.ok(powerRequest({ ...armsForm, arms: { a: '12' } }, withArms).errors['arm:b'])
+})
+
+test('a rough check never reads like a sample size', () => {
+  const rough = { ...single(), source: 'on_demand' }
+  rough.series[0].points = rough.series[0].points.map((p) => ({ ...p, reps: 12 }))
+  rough.series[0].at_planned = {
+    ...rough.series[0].at_planned,
+    reps: 12,
+    ci_low: 0.646,
+    ci_high: 0.985,
+  }
+  const text = powerSentences(rough).join(' ')
+  assert.doesNotMatch(text, /smallest n/)
+  assert.doesNotMatch(text, /a little/)
+  assert.match(text, /rough check only\. The planned n comes from the stored curve/)
+  assert.match(text, /95% interval 64\.6% to 98\.5%/)
+  assert.match(D.onDemandLead(160, 4, 12), /a rough check only/)
+  assert.doesNotMatch(D.onDemandLead(160, 4, 12), /for planning only/)
+})
+
+test('when the first n already reaches the target the page says "or fewer"', () => {
+  const first = single()
+  first.series[0].n_for_target = 100
+  first.series[0].points[0] = point(100, 0.85)
+  assert.match(
+    powerSentences(first).join(' '),
+    /already reaches 80% at 100, the smallest n on this curve, so 100 or fewer/,
+  )
+  assert.equal(needsText(first.series[0]), '100 or fewer')
+  assert.equal(needsText(single().series[0]), '140')
+  assert.equal(needsText({ n_for_target: null, points: [] }), D.neverReaches)
+})
+
+test('the seed row shows every seed that was added up', () => {
+  const arms = single()
+  arms.assumptions = { ...arms.assumptions, reps: 2400, runs_per_seed: 600, seeds: [1, 2, 3, 4] }
+  const rows = Object.fromEntries(assumptionRows(arms.assumptions, arms))
+  assert.equal(rows[D.rowSeed], '1 to 4 (600 simulated studies each)')
+  assert.equal(rows[D.rowReps], '2400')
+  assert.equal(Object.fromEntries(assumptionRows(single().assumptions, single()))[D.rowSeed], '1')
 })

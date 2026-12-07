@@ -2,19 +2,21 @@
 
 `GET /api/studies/{id}/power` returns the precomputed curve from
 `analysis/power_results/<study_id>_power.csv` (written by `cli power`; copied into the image),
-the assumptions it was computed with (read back from the `Reproduce:` command in the study's own
-config file, see `analysis/power_plan.py`) and the planned n. Power is a share of simulated
-studies, so every point comes with a 95% Wilson interval for the Monte Carlo error. For a study
-with aid arms there is one series per planned comparison and the smallest declared contrast is
-marked: that is the one the sample size has to be big enough for.
+the assumptions it was computed with (from the params file `cli power` writes beside it,
+`<study_id>_power.params.json`) and the planned n. tests/test_power_results.py checks the params
+file and the curve against the `Reproduce:` command in the study's config; see
+`analysis/power_plan.py`. Power is a share of simulated studies, so every point comes with a 95%
+Wilson interval for the Monte Carlo error. For a study with aid arms there is one series per
+planned comparison and the smallest declared contrast is marked: the one the sample size has to
+be big enough for.
 
-`POST /api/studies/{id}/power` runs a small, bounded power curve when a study has no precomputed
-curve (or to check a different effect). It is deliberately small, with the same protections as
-the Results simulation: bounds checked before any work (`POWER_MAX_N`, `POWER_MAX_POINTS`,
-`POWER_MAX_REPS`, a fixed 1000 bootstrap resamples), a per-address limit (`power_runs_per_hour`,
-counted apart from simulations), one run at a time on the server (the lock is the simulation's:
-both swap the module-level parser in `cached_yaml`), and a seed. A run with few repetitions is
-rough: the intervals in the answer say how rough.
+`POST /api/studies/{id}/power` runs a small, bounded power curve. It is a rough look only, never
+the basis of a sample size: with at most 12 runs per n its intervals are wide, and the page says
+so. It has the same protections as the Results simulation: bounds checked before any work
+(`POWER_MAX_N`, `POWER_MAX_POINTS`, `POWER_MAX_REPS`, a fixed 1000 bootstrap resamples), a
+per-address limit (`power_runs_per_hour`, counted apart from simulations; a refused request
+still counts against it, as for the simulation route), one run at a time on the server (the
+lock is the simulation's: both swap the module-level parser in `cached_yaml`) and a seed.
 
 Same access rule as every dashboard route: the researcher token on live copies.
 """
@@ -31,7 +33,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from analysis.power import ArmsPowerResult, arms_power_curve, cached_yaml, power_curve
-from analysis.power_plan import PowerAssumptions, PowerNotes, power_notes, read_curve, wilson
+from analysis.power_plan import PowerNotes, power_notes, read_curve, read_params, wilson
 from analysis.simulate import SimParams
 from api.clientip import client_ip
 from api.routes_dashboard import TOO_MANY, _loaded, _number, _one_run_at_a_time
@@ -106,9 +108,10 @@ class PowerAssumptionsOut(BaseModel):
     too_fast: float = Field(description="Share of too-fast participants simulated.")
     quitting: float = Field(description="Share who quit partway simulated.")
     undeclared_bot: float = Field(description="Share of undeclared bots simulated.")
-    reps: int = Field(description="Simulated studies at each n.")
+    reps: int = Field(description="Simulated studies at each n, in all.")
+    runs_per_seed: int = Field(description="Simulated studies per n in one run of the command.")
+    seeds: list[int] = Field(description="The seeds of the runs that were added up.")
     n_boot: int = Field(description="Bootstrap resamples per interval.")
-    seed: int = Field(description="Seed of the first run (the command may be run for more seeds).")
 
 
 class OnDemandLimits(BaseModel):
@@ -242,19 +245,21 @@ def _baseline_text(value: float | dict[str, float]) -> str:
     return f"{value:g}"
 
 
-def _assumptions_out(a: PowerAssumptions, reps: int | None = None) -> PowerAssumptionsOut:
+def _assumptions_out(p: dict) -> PowerAssumptionsOut:
+    """The assumptions in a curve's params file (written by `cli power`)."""
     return PowerAssumptionsOut(
-        effect_pp=None if a.arm_effects_pp else a.effect_pp,
-        arm_effects_pp=a.arm_effects_pp,
-        baseline=_baseline_text(a.baseline),
-        person_sd_pp=a.person_sd_pp,
-        inattentive=a.inattentive,
-        too_fast=a.too_fast,
-        quitting=a.quitting,
-        undeclared_bot=a.undeclared_bot,
-        reps=reps if reps is not None else a.reps,
-        n_boot=a.n_boot,
-        seed=a.seed,
+        effect_pp=p["effect_pp"],
+        arm_effects_pp=p["arm_effects_pp"],
+        baseline=_baseline_text(p["baseline"]),
+        person_sd_pp=p["person_sd_pp"],
+        inattentive=p["inattentive"],
+        too_fast=p["too_fast"],
+        quitting=p["quitting"],
+        undeclared_bot=p["undeclared_bot"],
+        reps=p["runs_total"],
+        runs_per_seed=p["runs_per_seed"],
+        seeds=p["seeds"],
+        n_boot=p["n_boot"],
     )
 
 
@@ -307,7 +312,7 @@ def _envelope(
 
 
 def precomputed(loaded: LoadedStudy, root: str, notes: PowerNotes) -> PowerResponse:
-    """The stored curve and, when the config's command can be read, its assumptions."""
+    """The stored curve with the assumptions in its params file (`cli power` writes it)."""
     config = loaded.config
     planned = config.analysis.planned_n
     found = read_curve(root, config.study_id)
@@ -316,27 +321,26 @@ def precomputed(loaded: LoadedStudy, root: str, notes: PowerNotes) -> PowerRespo
     curve, by_contrast = found
     reps = int(curve["reps"].iloc[0])
     file = f"analysis/power_results/{config.study_id}_power.csv"
-    assumptions = _assumptions_out(notes.assumptions, reps) if notes.assumptions else None
+    params = read_params(root, config.study_id)
+    assumptions = _assumptions_out(params) if params else None
+    if params:
+        notes = PowerNotes(notes.lines, params["command"], notes.assumptions)
     if config.arms is None or by_contrast is None:
         series = [_series("aid vs no aid", "single", None, _points(curve, reps), planned)]
         if assumptions and assumptions.effect_pp is not None:
             series[0].true_pp = assumptions.effect_pp
         return _envelope(loaded, "precomputed", series, assumptions, notes, file)
     kinds = {f"{a} vs {b}": kind for kind, a, b in config.arms.planned_contrasts()}
-    declared = {
-        name: float(g["true_pp"].iloc[0])
-        for name, g in by_contrast.groupby("contrast")
-        if kinds.get(name) == "declared"
-    }
-    smallest = min(declared, key=lambda n: abs(declared[n])) if declared else None
+    truth = {c["name"]: c["true_pp"] for c in (params or {}).get("contrasts", [])}
+    smallest = (params or {}).get("smallest_declared_contrast")
     out = []
     for name, group in by_contrast.groupby("contrast", sort=False):
         group = group.sort_values("n")
         out.append(
             _series(
                 str(name),
-                kinds.get(str(name), "declared"),
-                float(group["true_pp"].iloc[0]),
+                kinds[str(name)],  # a name the config does not plan is an error, not a guess
+                float(truth.get(str(name), group["true_pp"].iloc[0])),
                 _points(group, reps, powers=group["power"]),
                 planned,
                 smallest=name == smallest,
@@ -417,8 +421,9 @@ def run_power(loaded: LoadedStudy, body: PowerRequest, root: str) -> PowerRespon
         baseline=_baseline_text(BASELINE),
         person_sd_pp=PERSON_SD_PP,
         reps=body.reps,
+        runs_per_seed=body.reps,
+        seeds=[body.seed],
         n_boot=POWER_BOOTSTRAP,
-        seed=body.seed,
         **SHARES,
     )
     return _envelope(loaded, "on_demand", series, assumptions, PowerNotes((), None, None), None)

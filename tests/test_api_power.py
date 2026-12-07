@@ -62,7 +62,7 @@ def test_assumptions_come_from_the_command_in_the_config(api: Api):
         0.05,
         0.02,
     )
-    assert (a["reps"], a["n_boot"], a["seed"]) == (500, 1000, 1)
+    assert (a["reps"], a["runs_per_seed"], a["seeds"], a["n_boot"]) == (500, 500, [1], 1000)
     assert body["command"].startswith("uv run python -m cli power config/hints_demo.yaml")
     assert body["reproduce"][0].startswith("Reproduce:")
     assert "detection" not in body["rule"] and "95% bootstrap interval" in body["rule"]
@@ -87,6 +87,8 @@ def test_an_arm_study_shows_every_comparison_and_marks_the_smallest_declared(arm
     assert body["series"][0]["smallest"]  # the one to size for comes first
     assert body["assumptions"]["arm_effects_pp"] == {"ai_strategy": 12.0, "generic_tip": 4.0}
     assert body["assumptions"]["effect_pp"] is None and body["assumptions"]["reps"] == 2400
+    assert body["assumptions"]["seeds"] == [1, 2, 3, 4]
+    assert body["assumptions"]["runs_per_seed"] == 600
     assert "Holm" in body["rule"]
     # The main curve file is the smallest declared contrast's.
     main = pd.read_csv(ROOT / "analysis/power_results/arms_demo_power.csv")
@@ -164,7 +166,7 @@ def test_a_small_run_returns_a_curve_with_its_assumptions_and_is_repeatable(api:
         p["reps"] == 2 and p["ci_low"] <= p["power"] <= p["ci_high"] for p in series["points"]
     )
     a = body["assumptions"]
-    assert (a["effect_pp"], a["reps"], a["seed"], a["n_boot"]) == (10.0, 2, 3, 1000)
+    assert (a["effect_pp"], a["reps"], a["seeds"], a["n_boot"]) == (10.0, 2, [3], 1000)
     assert (a["inattentive"], a["undeclared_bot"]) == (0.05, 0.02)
     assert post(api, "hints_demo", TINY).json() == body  # seeded
 

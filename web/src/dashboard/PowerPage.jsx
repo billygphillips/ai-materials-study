@@ -10,6 +10,7 @@ import useStudyFetch from './useStudyFetch.js'
 import {
   assumptionRows,
   mainSeries,
+  needsText,
   pct,
   powerAlt,
   powerRequest,
@@ -94,6 +95,7 @@ function CurveView({ power }) {
 
 function Contrasts({ power }) {
   const target = Math.round(power.target * 100)
+  const rough = power.source === 'on_demand'
   return (
     <>
       <h3>{D.contrastsHeading}</h3>
@@ -110,9 +112,11 @@ function Contrasts({ power }) {
               <th scope="col" className="num">
                 {D.colPowerPlanned}
               </th>
-              <th scope="col" className="num">
-                {D.colNeeds} ({target}%)
-              </th>
+              {!rough && (
+                <th scope="col" className="num">
+                  {D.colNeeds} ({target}%)
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -124,7 +128,7 @@ function Contrasts({ power }) {
                 <td>{D.kindWords[s.kind]}</td>
                 <td className="num">{s.true_pp === null ? '-' : signed(s.true_pp, 0)}</td>
                 <td className="num">{s.at_planned ? powerText(s.at_planned) : D.notOnGrid}</td>
-                <td className="num">{s.n_for_target ?? D.neverReaches}</td>
+                {!rough && <td className="num">{needsText(s)}</td>}
               </tr>
             ))}
           </tbody>
@@ -229,7 +233,7 @@ function initialForm(limits) {
     effect: '10',
     arms: Object.fromEntries(limits.arms.map((name, i) => [name, i === 0 ? '12' : '4'])),
     ns: limits.default_ns.join(', '),
-    reps: '8',
+    reps: String(limits.max_reps),
     seed: '1',
   }
 }

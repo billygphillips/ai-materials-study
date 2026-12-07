@@ -270,21 +270,24 @@ export const D = {
     `The planned n of ${n} is not one of the n values on this curve, so its power is not shown. Read it between the nearest points.`,
   powerNeedsTarget: (n, pct) =>
     `The smallest n on this curve whose estimated power reaches ${pct}% is ${n}.`,
+  powerNeedsTargetFirst: (n, pct) =>
+    `Estimated power already reaches ${pct}% at ${n}, the smallest n on this curve, so ${n} or fewer would do. The curve does not go lower.`,
+  powerOnDemandNote:
+    'This is a rough check only. The planned n comes from the stored curve, or from running the command line with many more simulated studies per n (python -m cli power --reps 500), not from this check.',
+  orFewer: (n) => `${n} or fewer`,
+  seedsLine: (first, last, runs) => `${first} to ${last} (${runs} simulated studies each)`,
   powerNeverTarget: (pct) => `No n on this curve reaches an estimated ${pct}% power.`,
   powerBelowTarget: (pct) =>
     `The planned n is below ${pct}% estimated power. A larger sample, or a bigger effect than assumed, would be needed.`,
-  powerIntervalLow: (pct) =>
-    `The lower end of the interval at the planned n is under ${pct}%: the simulation cannot rule out that power there is a little lower.`,
+  powerIntervalLow: (pct, low) =>
+    `The lower end of the interval at the planned n is under ${pct}%: power there could be as low as ${low}%.`,
   powerMonteCarlo: (reps, points) =>
     `Each point is a share of ${reps} simulated studies, so it has simulation error (Monte Carlo error): about ±${points} points near 80% power. The shaded band is the 95% interval. It reflects the simulation only. If the real effect is smaller than the assumed one, real power is lower.`,
   powerFewRuns: (reps) =>
     `Only ${reps} simulated studies per n: this curve is rough and can be off by 20 points or more. Use it to see the shape, not to choose a sample size.`,
   powerTable: 'Show the numbers as a table',
   colSessionsN: 'n',
-  colPowerAt: 'Power (95% interval)',
   powerPlannedRow: 'planned n',
-  powerHits: (hits, reps) => `${hits} of ${reps}`,
-  colHits: 'Found the effect',
   powerChartAlt: (rows, planned, target) =>
     `Chart of power against the number of sessions, with a 95% interval: ${rows}. The planned n is ${planned}; the target is ${target}% power. The same numbers are in the table below the chart.`,
   powerChartAltRow: (name, points) => `${name}: ${points}`,
@@ -320,7 +323,6 @@ export const D = {
   rowPlannedN: 'Planned n (sessions started)',
   rowCurveFile: 'Stored curve',
   pointsWord: 'points',
-  percentWord: '%',
   problemLine: (a, b, c, d) =>
     `${a}% inattentive, ${b}% too fast, ${c}% who quit, ${d}% undeclared bots`,
   armEffectsLine: (pairs) => `${pairs}; no aid is 0`,
@@ -329,7 +331,7 @@ export const D = {
     'The command from the study’s config. Run it in the repository to compute the same curve again.',
   onDemandHeading: 'Run a small check',
   onDemandLead: (maxN, maxPoints, maxReps) =>
-    `Runs a small power curve on this server, for planning only. Up to ${maxPoints} values of n from 20 to ${maxN}, up to ${maxReps} simulated studies per n, one run at a time, and a few runs per hour from one address. The largest run takes about 15 seconds. It is rough: read the intervals.`,
+    `Runs a rough power check on this server, a rough check only: it is not a basis for a sample size. Up to ${maxPoints} values of n from 20 to ${maxN}, up to ${maxReps} simulated studies per n, one run at a time, and a few runs per hour from one address. The largest run takes about 15 seconds. It is rough: read the intervals.`,
   fieldPowerEffect: 'True aid effect (points)',
   fieldArmEffect: (name) => `True effect of ${name} (points)`,
   fieldPowerNs: 'Values of n (separated by commas)',

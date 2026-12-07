@@ -12,14 +12,18 @@ Pure helpers: no web, no database. Nothing here runs a simulation.
 from __future__ import annotations
 
 import argparse
+import json
 import math
+import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 
-from analysis.power import CURVE_COLUMNS
+from analysis.arms import smallest_declared_contrast
+from analysis.power import CURVE_COLUMNS, default_grid
+from engine.config import NO_AID, StudyConfig
 
 POWER_DIR = "analysis/power_results"
 
@@ -40,6 +44,8 @@ class PowerAssumptions:
     n_boot: int
     seed: int
     target: float
+    ns: tuple[int, ...] = ()  # the n grid the command computes
+    out: str | None = None  # the --out path, when given
 
 
 @dataclass(frozen=True)
@@ -67,6 +73,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--too-fast", type=float, default=0.0)
     p.add_argument("--quitting", type=float, default=0.0)
     p.add_argument("--undeclared-bot", type=float, default=0.0)
+    p.add_argument("--ns")
+    p.add_argument("--n-max", type=int, default=120)
+    p.add_argument("--step", type=int, default=20)
+    p.add_argument("--out")
     return p
 
 
@@ -86,6 +96,9 @@ def parse_power_command(command: str) -> PowerAssumptions | None:
         arms = None
         if args.arm_effect:
             arms = {k: float(v) for k, _, v in (a.partition("=") for a in args.arm_effect)}
+        grid = (
+            [int(v) for v in args.ns.split(",")] if args.ns else default_grid(args.n_max, args.step)
+        )
     except (ValueError, argparse.ArgumentError, SystemExit):
         return None
     return PowerAssumptions(
@@ -101,6 +114,8 @@ def parse_power_command(command: str) -> PowerAssumptions | None:
         n_boot=args.n_boot,
         seed=args.seed,
         target=args.target,
+        ns=tuple(sorted(grid)),
+        out=args.out,
     )
 
 
@@ -158,3 +173,79 @@ def read_curve(root: str | Path, study_id: str) -> tuple[pd.DataFrame, pd.DataFr
     except (OSError, ValueError, pd.errors.ParserError):
         return None
     return curve.sort_values("n").reset_index(drop=True), contrasts
+
+
+# ---------------------------------------------------------------- the params file beside a curve
+
+SEEDS_IN_COMMENT = re.compile(r"for seeds? ((?:\d+(?:, | and |,)?)+)")
+
+
+def seeds_in_notes(notes: PowerNotes, command_seed: int) -> list[int]:
+    """The seeds a curve was run with: the ones the Reproduce comment names ("run this command
+    for seed 1, 2, 3 and 4 ... and add up the detections"), else the command's own seed."""
+    found = SEEDS_IN_COMMENT.search(" ".join(notes.lines))
+    return [int(x) for x in re.findall(r"\d+", found.group(1))] if found else [command_seed]
+
+
+def params_path(folder: str | Path, study_id: str) -> Path:
+    return Path(folder) / f"{study_id}_power.params.json"
+
+
+def build_params(config: StudyConfig, a: PowerAssumptions, command: str, seeds: list[int]) -> dict:
+    """Everything the curve file does not say about how it was made, as plain JSON.
+
+    Written by `cli power` beside its `--out` file, and checked against the config's own
+    `Reproduce:` command and the curve file by tests/test_power_results.py."""
+    contrasts: list[dict] = []
+    smallest = None
+    if config.arms is not None and a.arm_effects_pp is not None:
+        truth = {**a.arm_effects_pp, NO_AID: 0.0}
+        contrasts = [
+            {"name": f"{x} vs {y}", "kind": kind, "true_pp": truth[x] - truth[y]}
+            for kind, x, y in config.arms.planned_contrasts()
+        ]
+        if config.arms.contrasts:
+            first, second, _ = smallest_declared_contrast(config.arms, a.arm_effects_pp)
+            smallest = f"{first} vs {second}"
+    return {
+        "study_id": config.study_id,
+        "command": command,
+        "effect_pp": None if a.arm_effects_pp else a.effect_pp,
+        "arm_effects_pp": a.arm_effects_pp,
+        "baseline": a.baseline,
+        "person_sd_pp": a.person_sd_pp,
+        "inattentive": a.inattentive,
+        "too_fast": a.too_fast,
+        "quitting": a.quitting,
+        "undeclared_bot": a.undeclared_bot,
+        "ns": list(a.ns),
+        "runs_per_seed": a.reps,
+        "seeds": seeds,
+        "runs_total": a.reps * len(seeds),
+        "n_boot": a.n_boot,
+        "target": a.target,
+        "out": a.out,
+        "contrasts": contrasts,
+        "smallest_declared_contrast": smallest,
+        # Holm's correction covers every planned comparison (analysis/arms.py).
+        "holm_family": [c["name"] for c in contrasts],
+    }
+
+
+def write_params(
+    path: str | Path, config: StudyConfig, a: PowerAssumptions, command: str, seeds: list[int]
+) -> Path:
+    path = Path(path)
+    path.write_text(
+        json.dumps(build_params(config, a, command, seeds), indent=2) + "\n", encoding="utf-8"
+    )
+    return path
+
+
+def read_params(root: str | Path, study_id: str) -> dict | None:
+    """The params file beside a study's stored curve, or None when missing or unreadable."""
+    try:
+        data = json.loads(params_path(Path(root) / POWER_DIR, study_id).read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None

@@ -10,8 +10,7 @@ Merged in phase C:
 - Analysis: simulation and planned analysis (#91), power curve and secondary model (#92), demo sample sizes from the power analysis (#104).
 - Web: app shell (#86), participant screens (#88, also closing #26), studies list page (#58), explain mode (#89) with design decisions (#107), study dashboard Design and Results with a guided tour (#94).
 
-
-Next, in order (as in "Next steps" below): the remaining dashboard sections (#114), #53 (client IP and participant allowlist), #55 (robustness), #72 (production Docker), #70 (language models as participants), the docs pages (#60, #61, #65, #66, #62, #63, #64, #71), follow-ups on #96, then #75 (release as a template).
+Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Docker), #70 (language models as participants), the docs pages (#60, #61, #65, #66, #62, #63, #64, #71), follow-ups on #96, then #75 (release as a template).
 
 **Docs track:** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The site is live with draft pages; the app track has priority.
 
@@ -26,6 +25,7 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - Done (branch `feat/dashboard-power`): the dashboard Power section. `GET /api/studies/{id}/power` (stored curve with Wilson intervals, planned n, assumptions read back from the config's `Reproduce:` command, per-comparison series and the smallest declared contrast for arm studies); `POST` for a small bounded check (4 values of n, 20 to 160, 12 runs per n, one at a time, `POWER_RUNS_PER_HOUR`); `analysis/power_plan.py`, `api/routes_power.py`, `PowerPage.jsx`, tour step 10 of 11; tests (`tests/test_api_power.py`, web unit, `dashboard.spec.js`); `docker` CI job calls the Power route. Measured at 0.5 CPU / 512 MB: largest check 11.4 s (within) and 12.8 s (arms), peak 151 MiB. Decision in `docs/architecture.md`; learning note E3.
 - Not done: the on-demand check always uses the demos' fixed assumptions (no baseline, person SD or problem-share fields); the stored curve and the config's comment are trusted to match each other (nothing re-computes them); the docs-site has no Power page.
 - Next: #55, #72, the docs pages, follow-ups on #96.
+- Review round 1 (Reviewer, #125): params files beside the stored curves and a CI test that they match the configs' `Reproduce:` commands; the rough check no longer reads like a sample size; "or fewer" when the first n reaches the target; seeds 1 to 4 shown for `arms_demo`.
 
 ### Earlier session (#117)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#117)
@@ -61,7 +61,6 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - Done (branch `feat/embeddable-mode`): ids from the link under the config's parameter names (`GET /api/studies/{id}/entry`); a `completion` object on the session responses once complete (`api/completion.py`: HMAC code, redirect URL with `code=`); redirect URLs validated in the config (`check_redirect_url`: https or localhost http, no credentials or fragment); `CompletionPanel` (code, copy button, redirect after 5 s, a link when framed); missing id: plain message on a live copy, box kept on a demo copy; `render.yaml` `frame-ancestors 'self'` for `ams-web`; `docs/deploy.md` "Embedding a study" (iframe snippet, CORS, Prolific-style link); `web/dev/embed-test.html` (not built); e2e `embed.spec.js` (second API and site on the main ports plus one for the redirect fixture `web/e2e/fixtures/redirect_demo.yaml`; the main ports plus one; `E2E_API_PORT` and `E2E_WEB_PORT` move them); `web/scripts/embed-shots.mjs`; tests in `tests/test_embed.py`; schema regenerated; decision in `docs/architecture.md`; CHANGELOG; learning note C16. The link's id parameter is now `participant_id` (was `participant`). Review round 1: `cli completion-codes`, `participants.completion.study_code`, `COMPLETION_SECRET` (required in live mode), stricter redirect validator (ASCII hosts, port range), the browser check refuses fragments, test for screened-out sessions.
 - Not done: `study_key` is still not stored (#55); `docs-site/docs/prolific.md` is still a stub (docs track); no live-mode e2e of a real live study (the launch guard refuses fake materials, so the missing-id test stubs `/api/about`).
 - Next: the researcher dashboard.
-
 
 ### Earlier session (#54)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#54)
@@ -125,7 +124,6 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - Done (branch `feat/study-step-text`): `flow.step_text` (consent, comprehension, recall, feedback, final by name, complete, screened_out) in `engine/config.py`; `engine/step_text.py` returns an override unchanged; the launch guard in `engine/validate.py` refuses live with the default consent (if `flow.consent`) or debrief and the demo note in a live override; warnings for a live consent override that omits a recorded scratch pad and for a consent override with no consent step; `TODO(#83)` removed from `api/studies.py` (the guard already runs at startup); config hash omits an unset `step_text`, so demo hashes are unchanged; schema regenerated; tests; decision in `docs/architecture.md`; CHANGELOG; learning note C8.
 - Not done: nothing from the issue. Live studies using the demo configs must now add `flow.step_text` (tests do this in tmp copies).
 - Next: #53.
-
 
 ### Earlier session (C7, API modes)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#25)

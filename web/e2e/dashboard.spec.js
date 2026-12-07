@@ -391,10 +391,14 @@ test('Power: a study with aid arms shows each comparison and marks the smallest'
   await expect(first).toContainText('ai_strategy vs generic_tip')
   await expect(first).toContainText('Smallest declared contrast')
   await expect(first).toContainText('81.7%')
+  await expect(table.locator('tbody tr').nth(1)).toContainText('234 or fewer')
   await expect(table.locator('tbody tr').nth(2)).toContainText('not reached')
   await expect(page.getByTestId('power-sentences')).toContainText('2400 simulated studies')
   await expect(page.locator('section[aria-labelledby="power-assumptions"]')).toContainText(
     'ai_strategy +12, generic_tip +4; no aid is 0 points',
+  )
+  await expect(page.locator('section[aria-labelledby="power-assumptions"]')).toContainText(
+    '1 to 4 (600 simulated studies each)',
   )
   await expect(page.locator('section[aria-labelledby="power-curve"] .js-plotly-plot')).toHaveCount(
     1,
@@ -407,6 +411,7 @@ test('Power: the small check runs from the keyboard and shows its own intervals'
   await page.goto('/studies/hints_demo/power')
   await page.getByLabel('True aid effect (points)').fill('10')
   await page.getByLabel('Values of n (separated by commas)').fill('20, 30')
+  await expect(page.getByLabel('Simulated studies per n')).toHaveValue('12')
   await page.getByLabel('Simulated studies per n').fill('2')
   // A bad value is named and nothing is sent.
   await page.getByLabel('Seed').fill('abc')
@@ -417,6 +422,8 @@ test('Power: the small check runs from the keyboard and shows its own intervals'
   await page.getByLabel('Seed').press('Enter')
   const result = page.getByTestId('power-run')
   await expect(result).toContainText('Result of the small check')
+  await expect(result).not.toContainText('smallest n')
+  await expect(result).toContainText('The planned n comes from the stored curve')
   await expect(result).toContainText('Only 2 simulated studies per n: this curve is rough')
   await expect(result.locator('.js-plotly-plot')).toHaveCount(1)
   await expect(result.locator('table.kv')).toContainText('Simulated studies per n')

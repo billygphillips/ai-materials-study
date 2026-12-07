@@ -142,11 +142,13 @@ export function mcMargin(reps, share = 0.8) {
   return (1.96 * Math.sqrt((share * (1 - share)) / reps) * 100).toFixed(1)
 }
 
-// The sentences under the chart, in order. Each is plain text.
+// The sentences under the chart, in order. Each is plain text. A rough check run on the
+// server (source "on_demand") never gets a sentence that reads like a sample size.
 export function powerSentences(power) {
   const main = mainSeries(power)
   if (!main) return []
   const target = Math.round(power.target * 100)
+  const rough = power.source === 'on_demand'
   const out = []
   const at = main.at_planned
   if (at) {
@@ -160,21 +162,40 @@ export function powerSentences(power) {
         at.reps,
       ),
     )
-    if (at.power < power.target) out.push(D.powerBelowTarget(target))
-    else if (at.ci_low < power.target) out.push(D.powerIntervalLow(target))
+    if (!rough) {
+      if (at.power < power.target) out.push(D.powerBelowTarget(target))
+      else if (at.ci_low < power.target) out.push(D.powerIntervalLow(target, pct(at.ci_low)))
+    }
   } else {
     out.push(D.powerPlannedOffGrid(power.planned_n))
   }
-  out.push(
-    main.n_for_target === null
-      ? D.powerNeverTarget(target)
-      : D.powerNeedsTarget(main.n_for_target, target),
-  )
+  if (!rough) out.push(targetSentence(main, target))
   const reps = main.points[0]?.reps ?? 0
   out.push(D.powerMonteCarlo(reps, mcMargin(reps, power.target)))
   if (reps < 100) out.push(D.powerFewRuns(reps))
+  if (rough) out.push(D.powerOnDemandNote)
   return out
 }
+
+// True when the smallest n reaching the target is the first point: the curve does not say
+// how much lower n could go.
+export const reachesAtFirstPoint = (series) =>
+  series.n_for_target !== null && series.n_for_target === series.points[0]?.n
+
+export function targetSentence(series, target) {
+  if (series.n_for_target === null) return D.powerNeverTarget(target)
+  return reachesAtFirstPoint(series)
+    ? D.powerNeedsTargetFirst(series.n_for_target, target)
+    : D.powerNeedsTarget(series.n_for_target, target)
+}
+
+// "234 or fewer" when the first point already reaches the target.
+export const needsText = (series) =>
+  series.n_for_target === null
+    ? D.neverReaches
+    : reachesAtFirstPoint(series)
+      ? D.orFewer(series.n_for_target)
+      : String(series.n_for_target)
 
 // A short text alternative for the chart: each line from its first to its last n, and its
 // power at the planned n when it has one (the numbers are also in the table).
@@ -217,7 +238,12 @@ export function assumptionRows(a, power) {
     ],
     [D.rowReps, String(a.reps)],
     [D.rowResamples, String(a.n_boot)],
-    [D.rowSeed, String(a.seed)],
+    [
+      D.rowSeed,
+      a.seeds.length > 1
+        ? D.seedsLine(a.seeds[0], a.seeds[a.seeds.length - 1], a.runs_per_seed)
+        : String(a.seeds[0]),
+    ],
     [D.rowPlannedN, String(power.planned_n)],
     [D.rowRule, power.rule],
   )

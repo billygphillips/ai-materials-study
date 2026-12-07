@@ -368,7 +368,7 @@ export function powerChart({ series, plannedN, target }) {
         yref: 'paper',
         x: plannedN,
         y: 1,
-        xanchor: plannedN > (lo + hi) / 2 ? 'right' : 'left',
+        xanchor: plannedN >= lo + (hi - lo) * 0.45 ? 'right' : 'left',
         yanchor: 'bottom',
         showarrow: false,
         text: plain(D.powerPlannedLabel(plannedN)),
