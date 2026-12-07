@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#54)
+- Done (branch `feat/demo-data-cleanup`): `api/cleanup.py` deletes `human_demo` sessions older than 24 hours (with responses and events) in demo-mode studies, at startup and every 15 minutes (lifespan task); never live data or the shared dataset (migration `0006` `sessions.shared_dataset`, set by `cli demo-dataset`); `cli cleanup-demo [--dry-run]`; `assign` no longer compares the counter with the cap in demo mode, so the demo cap frees up (counter not reset, balance approximate after deletion); demo consent, debrief and the about data-policy mention deletion; `docs/data_governance.md`, `docs/deploy.md`, `.env.example`, CHANGELOG, decision in `docs/architecture.md`; `tests/test_demo_cleanup.py`. Learning note C15. Strings listed on #69.
+- Not done: the docs-site page `data-governance.md` is still its stub (docs track); no live-data deletion route or dashboard.
+- Next: #58 follow-ups, #89, #90.
+
+### Earlier session (#93)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#93)
 - Done (branch `feat/scripted-bots`): agent routes (`api/routes_agent.py`) with `AGENT_TOKEN` (header `X-Agent-Token`, same handling as `RESEARCHER_TOKEN`), sessions stored as `bot`, start and advance shared with the participant routes; `agents/scripted_bots.py` (attentive, inattentive, too fast, quitter, undeclared) and `agents/harness.py` (private app on SQLite, virtual clock, batch, flag report, demo dataset); `cli bots` and `cli demo-dataset`; `tests/test_scripted_bots.py` (the CI check, part of the `python` job); migration `0005` (participant type `simulated`); the app takes an optional clock; decision in `docs/architecture.md`; docs in `docs/deploy.md`; `.env.example`; CHANGELOG. Learning note D3. Strings listed on #69.
 - Not done: LLM agents (#70); loading the dataset file into the demo deployment (how the demo copy opens it is for the demo deployment issue); `render.yaml` does not declare `AGENT_TOKEN` (agent routes stay closed on Render until set).
