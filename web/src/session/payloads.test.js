@@ -5,6 +5,7 @@ import {
   buildComprehensionPayload,
   choosePayload,
   consentPayload,
+  isLoggedKind,
   emptyPayload,
 } from './payloads.js'
 
@@ -63,4 +64,11 @@ test('a changed answer, a new revision or no earlier attempt builds a fresh payl
   assert.deepEqual(choosePayload(pending, 4, 'B', fresh), { option: 'B' })
   assert.deepEqual(choosePayload(pending, 5, 'A', fresh), { option: 'B' })
   assert.deepEqual(choosePayload(null, 4, 'A', fresh), { option: 'B' })
+})
+
+test('only the event kinds the study logs are collected', () => {
+  assert.equal(isLoggedKind(['paste'], 'paste'), true)
+  for (const kind of ['copy', 'blur', 'visibility'])
+    assert.equal(isLoggedKind(['paste'], kind), false)
+  assert.equal(isLoggedKind(null, 'paste'), false)
 })

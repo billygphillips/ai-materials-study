@@ -49,8 +49,8 @@ export const S = {
 
   feedbackCorrect: 'Your answer was correct.',
   feedbackWrong: 'Your answer was not correct.',
-  feedbackRight: (label) => `The correct answer was ${label}.`,
-  feedbackYours: (label) => `You chose ${label}.`,
+  feedbackRight: (label) => `The correct answer was ${label}`,
+  feedbackYours: (label) => `You chose ${label}`,
   feedbackNote: 'This was a practice puzzle, so it does not count.',
 
   exampleCorrect: (label) => `Correct answer: ${label}`,

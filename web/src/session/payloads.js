@@ -35,3 +35,6 @@ export function choosePayload(pending, revision, fingerprint, makeFresh) {
   }
   return makeFresh()
 }
+
+// Whether a browser event is collected: only the kinds the study logs (state.log_events).
+export const isLoggedKind = (kinds, kind) => (kinds ?? []).includes(kind)

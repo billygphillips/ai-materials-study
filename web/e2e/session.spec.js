@@ -299,14 +299,27 @@ test('study text with markup is shown literally and never runs', async ({ page }
 })
 
 test('a stale submit reloads the state from the server', async ({ page }) => {
+  const state = { ...baseState, text: 'Read this.' }
+  let reads = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/session') && r.method() === 'GET') reads += 1
+  })
   await fakeApi(page, {
-    state: { ...baseState, text: 'Read this.' },
-    onAdvance: (route, json) => json(route, 409, { detail: 'revision 2 is not current' }),
+    state,
+    onAdvance: (route, json) => {
+      // The server moved on: the next read returns a newer state with new text.
+      state.revision = 4
+      state.text = 'Newer text from the server.'
+      return json(route, 409, { detail: 'revision 3 is not current' })
+    },
   })
   await page.goto('/s/fake')
+  await expect(page.getByText('Read this.')).toBeVisible()
+  expect(reads).toBe(1)
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByText(/out of date/)).toBeVisible()
-  await expect(page.getByText('Read this.')).toBeVisible()
+  await expect(page.getByText('Newer text from the server.')).toBeVisible()
+  expect(reads).toBe(2)
 })
 
 test('wrong comprehension questions are marked when the study allows it', async ({ page }) => {
@@ -331,4 +344,34 @@ test('wrong comprehension questions are marked when the study allows it', async 
   await page.goto('/s/fake')
   await expect(page.getByText('Check this question again.')).toHaveCount(1)
   await expect(page.getByText('You have 1 attempt left.')).toBeVisible()
+})
+
+test('event kinds the study does not log are never collected or sent', async ({ page }) => {
+  const sent = []
+  await fakeApi(page, {
+    state: {
+      ...baseState,
+      kind: 'item',
+      log_events: ['paste'],
+      honeypot_field: false,
+      scratch_pad: { enabled: false, record: false },
+      item: { prompt: 'Which?', options: [{ id: 'A', text: 'One' }] },
+    },
+    onAdvance: (route, json) => {
+      sent.push(route.request().postDataJSON())
+      return json(route, 409, { detail: 'stop here' })
+    },
+  })
+  await page.goto('/s/fake')
+  await expect(page.getByRole('radio').first()).toBeVisible() // the screen is up, listeners on
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('paste'))
+    document.dispatchEvent(new Event('copy'))
+    window.dispatchEvent(new Event('blur'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.getByRole('radio').first().check()
+  await page.getByRole('button', { name: 'Submit answer' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0].payload.events.map((e) => e.kind)).toEqual(['paste'])
 })

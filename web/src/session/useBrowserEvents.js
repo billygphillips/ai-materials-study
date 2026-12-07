@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { MAX_EVENTS } from './payloads.js'
+import { isLoggedKind, MAX_EVENTS } from './payloads.js'
 
 // Collects the browser events the study records (paste, copy, blur, visibility) while a
 // practice or item screen is open. `kinds` comes from the public state (log_events): a kind the
@@ -9,10 +9,10 @@ export function useBrowserEvents(kinds) {
   const events = useRef([])
   const key = (kinds ?? []).join(',')
   useEffect(() => {
-    const wanted = new Set(key ? key.split(',') : [])
-    if (wanted.size === 0) return undefined
+    const wanted = key ? key.split(',') : []
+    if (wanted.length === 0) return undefined
     const add = (kind) => {
-      if (wanted.has(kind) && events.current.length < MAX_EVENTS) {
+      if (isLoggedKind(wanted, kind) && events.current.length < MAX_EVENTS) {
         events.current.push({ kind, at: new Date().toISOString() })
       }
     }

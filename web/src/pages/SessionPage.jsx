@@ -186,7 +186,10 @@ export default function SessionPage() {
               <PracticeFeedback
                 feedback={state.practice_feedback}
                 options={lastItem.current?.options}
-                onContinue={() => setFeedbackSeen(state.revision)}
+                onContinue={() => {
+                  setNotice('')
+                  setFeedbackSeen(state.revision)
+                }}
               />
             ) : (
               <StepScreen
