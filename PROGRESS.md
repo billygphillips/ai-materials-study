@@ -121,11 +121,15 @@ Main track, phase G: the README links to both the documentation and the demo app
 Billy: after DOC1's pull request has run the `docs` check once, add `docs` to the required checks of the "protect main" ruleset. GitHub Pages is enabled (source: GitHub Actions).
 
 ## Next steps (in order)
-1. PR #52 (C2, participant API; review fixes in 8975fe8, `main` merged in): Reviewer re-review; Architect merges after APPROVE and green CI.
-2. Round 2 mockups (participant puzzle page, explain mode), reviewed by two agents, then Billy's approval.
-3. App track: #57, #67, #68, #25, #53, #54, #55; React work once the mockups are approved (#58 among it).
-4. Docs track, only alongside the app track: #59, #60, #61, #65, #66; later #62, #63, #64, #71 as their features land.
-5. Billy edits drafted text listed in #69. (Name StudyRig and the MIT licence are settled.)
+Reordered on 2026-12-07 so that a study can be taken in the browser and analysed before the application deadline; nothing is dropped, and work continues after submission.
+1. #83 (studies' own consent and debrief text; PR #85).
+2. Screens: #86 app shell, API client, styles and screenshot script; then #88 participant screens (a full session in the browser; closes #26); #87 API routes for the studies list; #58 studies list; #89 explain mode; #90 embeddable mode.
+3. Analysis: #91 simulated participants and the planned analysis (parameter recovery); #92 power curve and secondary analysis; #93 scripted bots and the demo dataset.
+4. Dashboard: #94 Design and Results with the guided tour; then the other dashboard sections.
+5. Hardening for real studies: #53, #54, #55, #72; language models as participants: #70.
+6. Docs alongside: #60, #61, #65, #66, then #62, #63, #64, #71 as their features land; release #75.
+Work that touches different folders runs in parallel (for example web/ and analysis/ next to engine/ and api/).
+7. Billy edits drafted text listed in #69.
 
 ## Blockers and open questions for Billy
 - Round 2 mockups (participant puzzle page, explain mode) to approve before the participant screens.

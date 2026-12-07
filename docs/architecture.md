@@ -4,6 +4,11 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ## Decisions
 
+### 2026-12-07: What blocks a review
+- **Decision:** a Reviewer requests changes only for correctness, security, leaks of answer keys or private data, research rigour, the honesty of participant-facing or docs text, failing checks, missing tests for new behaviour, or the workflow's required files. Style and wording nits are suggestions that do not block; the Architect turns worthwhile ones into follow-up issues. The build order was also changed so the browser screens and the analysis come before hardening for real studies; nothing was dropped.
+- **Why:** several pull requests needed three review rounds, which delayed the screens; the blocking reasons above are the ones that protect a study.
+- **Alternatives:** keeping every nit blocking (slower, with little gain in quality).
+
 ### 2026-12-06: Name: StudyRig
 - **Decision:** the template is called StudyRig: in the docs site, the README, the citation file and the API's title now, and in the app's visible text when that text is drafted (#68). The repository keeps its name `ai-materials-study` for now, so existing links, the docs address and the hosting setup stay unchanged.
 - **Why:** a rig is a set-up a lab builds once and runs many studies on, which is what the template is; the name is plain and claims nothing. No existing project, PyPI or npm package with that name was found on 6 December 2026.

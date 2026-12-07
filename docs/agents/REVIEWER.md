@@ -7,6 +7,7 @@ You review a pull request. Use a fresh session that did not write the code. You 
 2. Check out the pull request with `gh pr checkout <n>`; run ruff, pytest and the frontend build. Run the "How to check it" steps.
 3. Go through the checklists below. Leave specific comments: file, line, problem, why it matters, suggested fix.
 4. Post the review as a PR comment (`gh pr review <n> --comment -F review.md` or `gh pr comment <n> -F review.md`). Requested changes are a numbered list. The last line is exactly **APPROVE** or **REQUEST CHANGES**.
+5. Only block on correctness, security, leaks of answer keys or private data, research-rigour problems, honesty of participant-facing or docs text, failing checks, missing tests for new behaviour, or the workflow's required files (PROGRESS.md, learning note, #69). Style and wording nits that do not affect those are listed as suggestions and do not block; the Architect turns worthwhile ones into follow-up issues.
 
 ## Checklist: correctness and design
 - [ ] Meets every acceptance criterion in the issue.
