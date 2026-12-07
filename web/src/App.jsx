@@ -38,7 +38,7 @@ export default function App() {
 
   return (
     <main>
-      <h1>TODO(Billy): text</h1>
+      <h1>StudyRig</h1>
       {status.kind === 'loading' && <p>API: checking...</p>}
       {status.kind === 'ok' && <p>API: ok (commit {status.commit})</p>}
       {status.kind === 'error' && <p className="error">API: error ({status.message})</p>}

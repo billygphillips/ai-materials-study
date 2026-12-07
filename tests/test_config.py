@@ -61,8 +61,8 @@ flow:
     max_attempts: 3
     questions:
       - id: q1
-        prompt: "TODO(Billy): comprehension question 1"
-        options: [{id: A, text: "TODO(Billy): option A"}, {id: B, text: "TODO(Billy): option B"}]
+        prompt: "Which option is correct?"
+        options: [{id: A, text: "First"}, {id: B, text: "Second"}]
         answer: A
 checks: {log_events: [paste, copy, blur, visibility]}
 participants:

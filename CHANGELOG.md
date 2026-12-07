@@ -22,6 +22,16 @@ All notable changes to this project are documented here. The format follows
   `STUDY_CONFIGS` at startup and refuses to start if one is invalid.
 
 ### Changed
+- Drafted text replaces every `TODO(Billy)` placeholder: the researcher `title` and
+  `public_description` and the comprehension questions (four options each, with answers) in both
+  demo configs, the text of the consent, comprehension, recall, feedback, final-question,
+  debrief and screened-out steps (new `engine/step_text.py`), the README description and the web
+  app's title and heading (StudyRig). In the hints demo (a between design) the comprehension
+  questions and every text the unaided group sees never mention an aid. Config hashes changed
+  (strategy_demo `0ad9c1ed7899` to `94eb42c8270f`, hints_demo `b37c834bc4aa` to `d44f4d53e031`);
+  `docs/config.schema.json` is unchanged. `cli validate` now also refuses an attention prompt
+  that says "the option labelled C" and no longer refuses words that merely end in "option",
+  such as "adoption A".
 - Participant instructions are generated from the study config (tasks and their number,
   the aid's label and when it appears, practice and comprehension check), and
   `flow.instructions_text` can replace them. New `participant_title` (neutral default) is the

@@ -1,6 +1,6 @@
 # StudyRig
 
-TODO(Billy): text
+StudyRig is a reusable template for experiments that test people or language models on tasks with a correct answer, with or without an aid such as a strategy or a hint. You describe a study in a config file; the template runs the participant screens, stores the data and supports the analysis. Running a standard study needs little programming. The demo studies use invented puzzles and are not real research.
 
 Personal project, not an official tool of any institution.
 

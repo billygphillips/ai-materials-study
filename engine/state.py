@@ -57,9 +57,17 @@ from engine.instructions import build_instructions
 from engine.materials import Item, Option, parse_items
 from engine.scoring import PracticeFeedback, ScoringError, practice_feedback, score
 from engine.select import Selection, select
+from engine.step_text import (
+    complete_text,
+    comprehension_text,
+    consent_text,
+    feedback_text,
+    final_text,
+    recall_text,
+    screened_out_text,
+)
 from engine.validate import validate_loaded_study
 
-PLACEHOLDER_TEXT = "TODO(Billy): text"
 MAX_SCRATCH_CHARS = 5000  # scratch pad text above this is an error, not silently cut
 MAX_TEXT_CHARS = 1000  # recall and final question answers
 MAX_EVENTS_PER_STEP = 200  # browser events kept per submit; extras are counted, not stored
@@ -79,11 +87,6 @@ StepKind = Literal[
     "complete",
 ]
 Status = Literal["in_progress", "complete", "screened_out"]
-
-# Steps whose participant text is Billy's (placeholders for now).
-TEXT_STEPS: frozenset[str] = frozenset(
-    {"consent", "instructions", "comprehension", "recall", "feedback", "final", "complete"}
-)
 
 
 class StateError(ValueError):
@@ -815,8 +818,8 @@ class PublicState(FrozenModel):
     text: str | None = Field(
         default=None,
         description="Participant-facing text of the step. On the instructions step: "
-        "generated from the config, or the study's own text. Other text steps: still a "
-        "placeholder for Billy's wording.",
+        "generated from the config, or the study's own text. Other text steps: drafted "
+        "text from engine/step_text.py.",
     )
     item: PublicItem | None = None
     worked_example: PublicWorkedExample | None = Field(
@@ -875,8 +878,20 @@ def public_state(state: SessionState) -> PublicState:
     }
     if kind == "instructions":
         fields["text"] = build_instructions(config, aided=bool(state.cell.aided))
-    elif kind in TEXT_STEPS or kind == "screened_out":
-        fields["text"] = PLACEHOLDER_TEXT
+    elif kind == "consent":
+        fields["text"] = consent_text(config)
+    elif kind == "comprehension":
+        fields["text"] = comprehension_text(config)
+    elif kind == "recall":
+        fields["text"] = recall_text()
+    elif kind == "feedback":
+        fields["text"] = feedback_text()
+    elif kind == "final":
+        fields["text"] = final_text(step.name)
+    elif kind == "complete":
+        fields["text"] = complete_text(config)
+    elif kind == "screened_out":
+        fields["text"] = screened_out_text()
     if step.kind in ("practice", "item") and kind == step.kind:
         assert step.item_id is not None
         item = state.item(step.item_id)
