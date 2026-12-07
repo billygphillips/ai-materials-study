@@ -50,7 +50,7 @@ uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 3. Run `uv run python -m cli validate config/<your_study>.yaml`; fix any errors it reports. It checks the config, that the materials and aid files exist and load, that every task type has scored items (and aids), that every hint's `item_id` exists, that each task type has a worked example when `flow.worked_example` is true, that an attention item exists (or `checks.attention_item: false`), and the launch guard.
 4. (Planned) Run `cli bots` and check the flow and the balance report.
 5. (Planned) Run `cli simulate`, then open the researcher workspace (guided tour) to check the analysis and power.
-6. Before any real use: replace fake materials, set `mode: live` (the launch guard refuses live mode while any material is flagged fake), and complete the checklist in `docs/data_governance.md`. Real studies run on the researcher's own deployment, never on the public demo site.
+6. Before any real use: replace fake materials, set `mode: live` (the launch guard refuses live mode while any material is flagged fake, or while the consent or debrief is still the built-in text: set `flow.step_text.consent` and `flow.step_text.complete` to your approved wording), and complete the checklist in `docs/data_governance.md`. Real studies run on the researcher's own deployment, never on the public demo site.
 
 ## Private specs and learning material
 `private/design.md` (the build spec) and `private/LEARNING_PLAN.md` are git-ignored but are working instructions: read and follow them.
