@@ -36,8 +36,10 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
-ParticipantType = Literal["human", "human_demo", "bot", "llm_agent"]
-PARTICIPANT_TYPES: tuple[str, ...] = ("human", "human_demo", "bot", "llm_agent")
+ParticipantType = Literal["human", "human_demo", "bot", "llm_agent", "simulated"]
+PARTICIPANT_TYPES: tuple[str, ...] = ("human", "human_demo", "bot", "llm_agent", "simulated")
+# Written into the check constraint here and in migration 0005.
+_TYPES_SQL = "participant_type IN ('human', 'human_demo', 'bot', 'llm_agent', 'simulated')"
 SESSION_STATUSES: tuple[str, ...] = ("in_progress", "complete", "screened_out")
 
 # JSON everywhere; JSONB (binary, indexable) on Postgres.
@@ -95,10 +97,7 @@ class AssignmentCounter(Base):
 class StudySession(Base):
     __tablename__ = "sessions"
     __table_args__ = (
-        CheckConstraint(
-            "participant_type IN ('human', 'human_demo', 'bot', 'llm_agent')",
-            name="ck_sessions_participant_type",
-        ),
+        CheckConstraint(_TYPES_SQL, name="ck_sessions_participant_type"),
         CheckConstraint(
             "status IN ('in_progress', 'complete', 'screened_out')", name="ck_sessions_status"
         ),

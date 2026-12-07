@@ -63,6 +63,55 @@ def test_migration_upgrade_and_downgrade(tmp_path: Path, monkeypatch: pytest.Mon
     assert tables <= set(inspect(make_engine(url)).get_table_names())
 
 
+def test_migration_0005_keeps_data_on_an_existing_sqlite_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sessions and responses exist before the batch rebuild of the sessions table (foreign
+    keys are on in the app's engine); they must survive up and down, and be usable after."""
+    url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg = alembic_config(url, monkeypatch)
+    command.upgrade(cfg, "head")
+    engine = make_engine(url)
+    with Session(engine) as db, db.begin():
+        create(db)  # a session with no answers yet
+        study = make_study(db)
+        config, cells = load("strategy_demo")
+        done = play(config, cells[0], seed=3)  # a finished session, with responses
+        repo.create_session(
+            db,
+            study,
+            done,
+            participant_id="p9",
+            experiment_id="e",
+            participant_type="human",
+            now=NOW,
+        )
+    with engine.connect() as connection:
+        before = (
+            connection.execute(text("SELECT count(*) FROM sessions")).scalar(),
+            connection.execute(text("SELECT count(*) FROM responses")).scalar(),
+        )
+    assert before[0] == 2 and before[1] > 10
+    engine.dispose()
+
+    command.downgrade(cfg, "0004")
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "0004")
+    command.upgrade(cfg, "head")
+
+    engine = make_engine(url)
+    with engine.connect() as connection:
+        after = (
+            connection.execute(text("SELECT count(*) FROM sessions")).scalar(),
+            connection.execute(text("SELECT count(*) FROM responses")).scalar(),
+            connection.execute(text("PRAGMA foreign_keys")).scalar(),
+        )
+        assert connection.execute(text("PRAGMA foreign_key_check")).fetchall() == []
+    assert after[:2] == before and after[2] == 1  # the app's engine still enforces keys
+    with Session(engine) as db, db.begin():  # and the new type is accepted
+        create(db, "sim1", "simulated")
+
+
 def test_migration_matches_models(engine: Engine) -> None:
     with engine.connect() as connection:
         diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)

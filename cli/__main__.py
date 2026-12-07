@@ -1,4 +1,5 @@
-"""Command-line interface: `validate`, `schema`, `simulate`, `analyze` and `power`.
+"""Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`
+and `demo-dataset`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
@@ -7,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 import pandas as pd
@@ -153,6 +155,68 @@ def _power(args: argparse.Namespace) -> int:
     return 0
 
 
+def _bots(args: argparse.Namespace) -> int:
+    # Imported here: it pulls in the web app, which `validate` and `schema` do not need.
+    from agents.harness import BOT_KINDS, make_app, run_batch, session_reports
+    from engine.config import load_config
+
+    if args.n < 1:
+        print("ERROR  --n must be at least 1")
+        return 1
+    root = Path(args.root or ".")
+    try:
+        config, _ = load_config(root / args.config)
+        counts = {
+            kind: args.n // len(BOT_KINDS) + (i < args.n % len(BOT_KINDS))
+            for i, kind in enumerate(BOT_KINDS)
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            api = make_app(
+                f"sqlite:///{folder}/bots.db",
+                configs=[args.config],
+                study_root=root,
+                unlimited_starts=True,
+            )
+            runs = run_batch(api, config.study_id, counts, seed=args.seed)
+            reports = session_reports(api, config.study_id)
+    except (ValueError, ConfigError, StateError, RuntimeError) as exc:
+        print(f"ERROR  {exc}")
+        return 1
+    by_id = {r.participant_id: r for r in reports}
+    print(
+        f"{config.study_id}: {len(runs)} scripted bots through the API (a private SQLite database)"
+    )
+    print(f"{'bot':<12}{'label':<12}{'status':<13}{'excluded':<10}flags")
+    for run in runs:
+        report = by_id[run.participant_id]
+        flags = ", ".join(report.flags) or "none"
+        print(
+            f"{run.kind:<12}{report.participant_type:<12}{report.status:<13}"
+            f"{'yes' if report.excluded else 'no':<10}{flags}"
+        )
+    return 0
+
+
+def _demo_dataset(args: argparse.Namespace) -> int:
+    from agents.harness import DemoDatasetError, build_demo_dataset
+
+    try:
+        summary = build_demo_dataset(
+            args.database_url,
+            configs=args.config or ("config/strategy_demo.yaml", "config/hints_demo.yaml"),
+            study_root=args.root or ".",
+            seed=args.seed,
+            n_simulated=args.n_simulated,
+            bots_per_kind=args.bots_per_kind,
+        )
+    except (DemoDatasetError, ValueError, ConfigError, StateError) as exc:
+        print(f"ERROR  {exc}")
+        return 1
+    for study_id, counts in summary.items():
+        print(f"OK  {study_id}: " + ", ".join(f"{n} {t}" for t, n in sorted(counts.items())))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m cli", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -259,6 +323,38 @@ def build_parser() -> argparse.ArgumentParser:
     pw.add_argument("--undeclared-bot", type=float, default=0.0, help="share of undeclared bots")
     pw.add_argument("--out", default=None, help="also write the curve to this CSV")
     pw.set_defaults(func=_power)
+
+    bots = sub.add_parser(
+        "bots",
+        help="run scripted bots through the API on a private SQLite database",
+        description="Starts the real API on a throwaway SQLite database and runs scripted bots "
+        "(attentive, inattentive, too fast, quitter: declared, through the agent route; "
+        "undeclared: through the participant route) round-robin, then prints each bot's label, "
+        "status and the quality flags the server raised. Nothing is sent anywhere; no real "
+        "database is touched.",
+    )
+    bots.add_argument("config", help="path to the study YAML file")
+    bots.add_argument("--n", type=int, default=20, help="number of bots in total (default 20)")
+    bots.add_argument("--seed", type=int, default=1, help="seed (default 1)")
+    bots.add_argument("--root", default=None, help="directory the config's paths are relative to")
+    bots.set_defaults(func=_bots)
+
+    demo = sub.add_parser(
+        "demo-dataset",
+        help="build the shared demo dataset into a new SQLite file (simulated people, bot runs)",
+        description="Writes simulated participants and scripted-bot runs for each demo study "
+        "into an empty SQLite database, for the demo copy. Refuses any other kind of database, "
+        "a database that already holds sessions, and live studies. See docs/deploy.md.",
+    )
+    demo.add_argument("--database-url", required=True, help="sqlite:///path/to/new.db")
+    demo.add_argument(
+        "--config", action="append", help="study YAML (repeatable; default: both demos)"
+    )
+    demo.add_argument("--root", default=None, help="directory the config's paths are relative to")
+    demo.add_argument("--seed", type=int, default=1, help="seed (default 1)")
+    demo.add_argument("--n-simulated", type=int, default=60, help="simulated people per study")
+    demo.add_argument("--bots-per-kind", type=int, default=3, help="bots of each kind per study")
+    demo.set_defaults(func=_demo_dataset)
     return parser
 
 
