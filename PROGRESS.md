@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Merged: participant API (#48, PR #52), aid source (#57, PR #78), instructions from the config (#67, PR #80), attention item (#76, PR #81), drafted text (#68, PR #82), API demo and live mode (#25, PR #84). Merged: studies' own step text (#83, PR #85). Merged: app shell (#86, PR #97). In review: participant screens (#88). Next: #58, #89, #90. Phases A and B are complete (2026-12-06).
+**C. Participant API and screens** (see `private/design.md` section 14). Merged: participant API (#48, PR #52), aid source (#57, PR #78), instructions from the config (#67, PR #80), attention item (#76, PR #81), drafted text (#68, PR #82), API demo and live mode (#25, PR #84). Merged: studies' own step text (#83, PR #85). Merged: app shell (#86, PR #97). Merged: participant screens (#88). In review: scripted bots and the demo dataset (#93). Next: #58, #89, #90. Phases A and B are complete (2026-12-06).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs scaffold (#59, `docs-site/`, CI job `docs`, Pages deploy) is in review; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -16,10 +16,16 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ## Last session
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#89)
 - Done (branch `feat/explain-mode`, PR #106, review changes included): `ExplainPanel` and `web/src/session/explain.js`. The switch shows only for a demo with `explain_mode`; the route is fetched only while it is on. The panel describes the screen shown (including the local practice-feedback screen), says per step kind that nothing is recorded until the step is submitted, shows an earlier puzzle or practice record only under "Last recorded answer (an earlier step)", names browser events only when `log_events` is non-empty, sits after the content in tab order (above it on phones) and closes its record box on each new step. Unit and e2e tests; screenshots of consent and puzzle steps at 1440px and 390px in the session scratchpad.
-- Not done: the mockup's "Design decisions behind it" list (the route sends only a purpose and records; needs a follow-up issue for the Architect).
+- Not done: the mockup's "Design decisions behind it" list (the route sends only a purpose and records; follow-up issue #107).
 - Next: the researcher dashboard.
 
-### Earlier session (#58, studies list)
+### Earlier session (#93)
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#93)
+- Done (branch `feat/scripted-bots`): agent routes (`api/routes_agent.py`) with `AGENT_TOKEN` (header `X-Agent-Token`, same handling as `RESEARCHER_TOKEN`), sessions stored as `bot`, start and advance shared with the participant routes; `agents/scripted_bots.py` (attentive, inattentive, too fast, quitter, undeclared) and `agents/harness.py` (private app on SQLite, virtual clock, batch, flag report, demo dataset); `cli bots` and `cli demo-dataset`; `tests/test_scripted_bots.py` (the CI check, part of the `python` job); migration `0005` (participant type `simulated`); the app takes an optional clock; decision in `docs/architecture.md`; docs in `docs/deploy.md`; `.env.example`; CHANGELOG. Learning note D3. Strings listed on #69.
+- Not done: LLM agents (#70); loading the dataset file into the demo deployment (how the demo copy opens it is for the demo deployment issue); `render.yaml` does not declare `AGENT_TOKEN` (agent routes stay closed on Render until set).
+- Next: #58, #89, #90.
+
+### Earlier session (#58 and #92)
 - Studies list (#58, branch `feat/studies-page`, Engineer, Claude Sonnet 5.5): the start page now shows the table from `GET /api/studies` plus docs links and "About this copy" from `GET /api/about`; live copies show one neutral sentence and a researcher token prompt (token in memory only, sent as `X-Researcher-Token`). Unit tests (`studiesView`, API client) and `web/e2e/studies.spec.js`. Learning note C12. Earlier session below.
 
 ### Earlier session (#92)

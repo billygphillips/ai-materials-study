@@ -60,10 +60,25 @@ def run_migrations_online() -> None:
     connectable = make_engine(database_url)
 
     with connectable.connect() as connection:
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
+            # SQLite cannot alter some things in place (a check constraint), so Alembic's batch
+            # mode rebuilds the table: copy, DROP TABLE, rename. With foreign keys on (db.py
+            # turns them on) the DROP is refused while other tables point at it. The setting
+            # only takes effect outside a transaction, so it is switched here, before the
+            # migration's transaction starts, and back on afterwards.
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
         context.configure(connection=connection, target_metadata=target_metadata)
 
-        with context.begin_transaction():
-            context.run_migrations()
+        try:
+            with context.begin_transaction():
+                context.run_migrations()
+        finally:
+            if sqlite:
+                connection.commit()
+                connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+                connection.commit()
 
 
 if context.is_offline_mode():

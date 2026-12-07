@@ -1,6 +1,6 @@
 """Configuration, read from environment variables (and a local .env file)."""
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_TOKEN_CHARS = 16
@@ -37,12 +37,19 @@ class Settings(BaseSettings):
     # whenever a loaded study is `mode: live`. A SecretStr so it never shows in a repr or log.
     # Unset while a study is live: those routes refuse everyone (fail closed).
     researcher_token: SecretStr | None = None
+    # The agent token: needed in the X-Agent-Token header by the agent routes (declared bots
+    # and, later, LLM agents). Separate from the researcher token and from session tokens.
+    # Unset: the agent routes refuse everyone (fail closed).
+    agent_token: SecretStr | None = None
+    # Session starts per hour from one address on the agent routes (a cap, section 12 of the
+    # design: agent routes are limited too). Generous, because one script starts many.
+    agent_starts_per_hour: int = Field(default=500, ge=1)
     # Where the code of this copy lives, shown in "About this copy".
     source_url: str = "https://github.com/billygphillips/ai-materials-study"
 
-    @field_validator("researcher_token", mode="before")
+    @field_validator("researcher_token", "agent_token", mode="before")
     @classmethod
-    def _clean_token(cls, value: object) -> object:
+    def _clean_token(cls, value: object, info: ValidationInfo) -> object:
         """Blank or whitespace-only means unset; a set token must be at least 16 characters."""
         raw = value.get_secret_value() if isinstance(value, SecretStr) else value
         if raw is None:
@@ -53,8 +60,9 @@ class Settings(BaseSettings):
         if not raw:
             return None
         if len(raw) < MIN_TOKEN_CHARS:
+            name = (info.field_name or "token").upper()
             raise ValueError(
-                f"RESEARCHER_TOKEN is too short: use at least {MIN_TOKEN_CHARS} characters "
+                f"{name} is too short: use at least {MIN_TOKEN_CHARS} characters "
                 "(a long random value, see docs/deploy.md)"
             )
         return raw

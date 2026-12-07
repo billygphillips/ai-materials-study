@@ -12,9 +12,8 @@ keys; the messages come from our own checks and the engine's error messages.
 
 from __future__ import annotations
 
-import secrets
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -42,6 +41,10 @@ from engine.step_text import explain_purpose
 
 router = APIRouter(prefix="/api", tags=["participant"])
 bearer = HTTPBearer(auto_error=False, description="The session token returned by the start route.")
+
+# Participant types that belong to the agent routes. Drafted text, listed on tracking issue #69.
+AGENT_TYPES = ("bot", "llm_agent")
+AGENT_SESSION_ON_PARTICIPANT_ROUTE = "this session belongs to an agent: use the agent route"
 
 MAX_ID_CHARS = 200  # the width of the database columns
 MAX_TOKEN_CHARS = 200  # real tokens are 43 characters; longer is junk, refused early
@@ -164,11 +167,11 @@ def get_db(request: Request) -> Iterator[Session]:
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-def get_session_row(
+def get_any_session_row(
     db: DbSession,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> StudySession:
-    """The session for the bearer token, or 401. (Never logs or echoes the token.)"""
+    """The session for the bearer token, of any type, or 401. (Never logs or echoes it.)"""
     token = credentials.credentials if credentials else ""
     row = repo.load_session_by_token(db, token) if 0 < len(token) <= MAX_TOKEN_CHARS else None
     if row is None:
@@ -177,6 +180,17 @@ def get_session_row(
             detail="missing or invalid session token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return row
+
+
+AnySessionRow = Annotated[StudySession, Depends(get_any_session_row)]
+
+
+def get_session_row(row: AnySessionRow) -> StudySession:
+    """The session for the participant routes: not an agent's (403), the mirror of the agent
+    routes refusing a person's session. A declared agent only plays through its own door."""
+    if row.participant_type in AGENT_TYPES:
+        raise HTTPException(status_code=403, detail=AGENT_SESSION_ON_PARTICIPANT_ROUTE)
     return row
 
 
@@ -208,9 +222,47 @@ def start_session(
     study_id: str, body: StartRequest, request: Request, response: Response, db: DbSession
 ) -> StartResponse:
     app = request.app
-    loaded: LoadedStudy | None = app.state.studies.get(study_id)
+    loaded = loaded_study(request, study_id)
+    ip = request.client.host if request.client else "unknown"
+    if not app.state.start_limiter.allow(
+        f"{study_id}|{ip}", loaded.config.caps.starts_per_ip_per_hour
+    ):
+        raise HTTPException(
+            status_code=429, detail="too many session starts from this address; try again later"
+        )
+    participant_type = "human_demo" if loaded.config.mode == "demo" else "human"
+    return create_participant_session(request, response, db, loaded, body, participant_type)
+
+
+def loaded_study(request: Request, study_id: str) -> LoadedStudy:
+    """The loaded study, or a 404. Shared with the agent routes."""
+    loaded: LoadedStudy | None = request.app.state.studies.get(study_id)
     if loaded is None:
         raise HTTPException(status_code=404, detail="unknown study")
+    return loaded
+
+
+def now_utc(request: Request) -> datetime:
+    """The current time from the app's clock (the real clock unless a caller replaced it).
+
+    Scoring times answers with this, so scripted bots in tests and in the demo dataset builder
+    can give a virtual clock and take "14 seconds" per item without waiting.
+    """
+    return request.app.state.clock()
+
+
+def create_participant_session(
+    request: Request,
+    response: Response,
+    db: Session,
+    loaded: LoadedStudy,
+    body: StartRequest,
+    participant_type: str,
+) -> StartResponse:
+    """Everything a start does after the caller has checked who may start and at what rate:
+    the caps, assignment, the frozen state, storage and the token. One code path for people
+    (this module) and declared agents (`routes_agent`), so both go through the same engine."""
+    app = request.app
     config = loaded.config
 
     # Defence in depth beside `assign`, which also refuses it.
@@ -219,20 +271,14 @@ def start_session(
             status_code=403, detail="choosing a condition is only allowed in demo mode"
         )
 
-    ip = request.client.host if request.client else "unknown"
-    if not app.state.start_limiter.allow(f"{study_id}|{ip}", config.caps.starts_per_ip_per_hour):
-        raise HTTPException(
-            status_code=429, detail="too many session starts from this address; try again later"
-        )
-
-    now = datetime.now(UTC)
+    now = now_utc(request)
     study = db.get(Study, loaded.study_pk)
     assert study is not None  # registered at startup
     # Short transaction: allocate (takes the counter row lock, held until commit), check the
     # cap, build and store the session, commit.
     counter = repo.allocate_counter(db, study)
     # Caps are decided by counting sessions of the study, never by the counter.
-    if repo.count_sessions(db, study_id) >= config.caps.max_sessions:
+    if repo.count_sessions(db, loaded.config.study_id) >= config.caps.max_sessions:
         raise HTTPException(status_code=409, detail="the study is full: no more sessions allowed")
     try:
         assignment = assign(
@@ -248,7 +294,7 @@ def start_session(
         state = make_state(
             config,
             assignment.cell,
-            secrets.randbits(62),
+            app.state.session_seed(),
             root=app.state.settings.study_root,
             now=now,
             demo_chosen=assignment.demo_chosen,
@@ -263,7 +309,7 @@ def start_session(
             state,
             participant_id=body.participant_id,
             experiment_id=body.experiment_id,
-            participant_type="human_demo" if config.mode == "demo" else "human",
+            participant_type=participant_type,
             now=now,
             git_commit=None if commit == "unknown" else commit,
         )
@@ -276,7 +322,7 @@ def start_session(
     return StartResponse(token=token, revision=state.revision, state=public_state(state))
 
 
-def _load_state(row: StudySession) -> SessionState:
+def load_state(row: StudySession) -> SessionState:
     """The stored state, or a 409 for a session an older version froze and cannot be read."""
     try:
         return repo.session_state(row)
@@ -296,7 +342,7 @@ def _load_state(row: StudySession) -> SessionState:
 )
 def get_session(row: SessionRow, response: Response) -> SessionResponse:
     response.headers["Cache-Control"] = "no-store"
-    state = _load_state(row)
+    state = load_state(row)
     return SessionResponse(revision=state.revision, state=public_state(state))
 
 
@@ -314,7 +360,7 @@ def get_session(row: SessionRow, response: Response) -> SessionResponse:
 )
 def get_explain(row: SessionRow, response: Response) -> ExplainResponse:
     response.headers["Cache-Control"] = "no-store"
-    state = _load_state(row)
+    state = load_state(row)
     # The engine already forces explain_mode off in live mode; the mode check is a second lock
     # in case a state ever says otherwise.
     if state.config.mode != "demo" or not state.config.explain_mode:
@@ -347,11 +393,18 @@ def get_explain(row: SessionRow, response: Response) -> ExplainResponse:
     "the same state again with 200.",
 )
 def advance_session(
-    body: AdvanceRequest, row: SessionRow, response: Response, db: DbSession
+    body: AdvanceRequest, request: Request, row: SessionRow, response: Response, db: DbSession
 ) -> SessionResponse:
+    return advance_row(request, row, body, response, db)
+
+
+def advance_row(
+    request: Request, row: StudySession, body: AdvanceRequest, response: Response, db: Session
+) -> SessionResponse:
+    """Apply one answer to a stored session and save it. Shared with the agent routes."""
     response.headers["Cache-Control"] = "no-store"
-    old = _load_state(row)
-    new = _advance_or_http_error(old, body)
+    old = load_state(row)
+    new = _advance_or_http_error(old, body, now_utc(request))
     if new is not old:  # a retried submit returns the old state unchanged: nothing to save
         try:
             repo.save_advanced_session(db, row.id, new, expected_revision=old.revision)
@@ -359,8 +412,8 @@ def advance_session(
         except repo.StaleRevisionSaveError:
             # Someone saved between our load and our save (a double click, two tabs).
             db.rollback()
-            fresh = _load_state(_reload(db, row.id))
-            if _advance_or_http_error(fresh, body) is not fresh:
+            fresh = load_state(_reload(db, row.id))
+            if _advance_or_http_error(fresh, body, now_utc(request)) is not fresh:
                 raise HTTPException(
                     status_code=409, detail="the session changed; reload and try again"
                 ) from None
@@ -374,9 +427,11 @@ def _reload(db: Session, session_id: str) -> StudySession:
     return row
 
 
-def _advance_or_http_error(state: SessionState, body: AdvanceRequest) -> SessionState:
+def _advance_or_http_error(
+    state: SessionState, body: AdvanceRequest, now: datetime
+) -> SessionState:
     try:
-        return advance(state, body.payload, revision=body.revision, now=datetime.now(UTC))
+        return advance(state, body.payload, revision=body.revision, now=now)
     except (StaleRevisionError, SessionClosedError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except (PayloadError, StateError) as exc:
