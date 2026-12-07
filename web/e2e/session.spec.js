@@ -29,7 +29,7 @@ print(json.dumps(out))
 const uniqueId = (prefix) => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
 
 async function begin(page, study, participant = uniqueId(study)) {
-  await page.goto(`/s/${study}?participant=${participant}`)
+  await page.goto(`/s/${study}?participant_id=${participant}`)
   await page.getByRole('button', { name: 'Begin' }).click()
   await expect(page.locator('main[data-step="consent"]')).toBeVisible()
 }

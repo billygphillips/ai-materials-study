@@ -115,6 +115,7 @@
         "code_prefix": {
           "anyOf": [
             {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
               "type": "string"
             },
             {
@@ -122,7 +123,7 @@
             }
           ],
           "default": null,
-          "description": "Prefix of the completion code.",
+          "description": "Prefix of the completion code (letters, digits, - and _; at most 20).",
           "title": "Code Prefix"
         },
         "mode": {
@@ -145,7 +146,7 @@
             }
           ],
           "default": null,
-          "description": "Redirect target when mode is redirect.",
+          "description": "Redirect target when mode is redirect: https, or http for localhost. The session's completion code is added as the query parameter `code`.",
           "title": "Redirect Url"
         }
       },
@@ -545,12 +546,14 @@
         "experiment_param": {
           "default": "experiment_id",
           "description": "URL parameter with the experiment ID.",
+          "pattern": "^[A-Za-z0-9_.-]{1,50}$",
           "title": "Experiment Param",
           "type": "string"
         },
         "id_param": {
           "default": "participant_id",
           "description": "URL parameter with the participant ID.",
+          "pattern": "^[A-Za-z0-9_.-]{1,50}$",
           "title": "Id Param",
           "type": "string"
         }

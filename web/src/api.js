@@ -187,6 +187,10 @@ export function createApiClient({
     // a live copy answers 401 without the researcher token.
     studies: (options) => requestWithRetry('/api/studies', { ...options, researcherToken }),
 
+    // GET /api/studies/:id/entry: the names of the link's parameters, from the study's config.
+    entry: (studyId, options) =>
+      requestWithRetry(`/api/studies/${encodeURIComponent(studyId)}/entry`, options),
+
     // Starting twice would create two sessions, so a start is never retried automatically.
     async startSession(studyId, { participantId, experimentId, studyKey, chosenCondition }) {
       const body = { participant_id: participantId, experiment_id: experimentId }

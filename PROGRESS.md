@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Merged: participant API (#48, PR #52), aid source (#57, PR #78), instructions from the config (#67, PR #80), attention item (#76, PR #81), drafted text (#68, PR #82), API demo and live mode (#25, PR #84). Merged: studies' own step text (#83, PR #85). Merged: app shell (#86, PR #97). Merged: participant screens (#88). In review: scripted bots and the demo dataset (#93). Next: #58, #89, #90. Phases A and B are complete (2026-12-06).
+**C. Participant API and screens** (see `private/design.md` section 14). Merged: participant API (#48, PR #52), aid source (#57, PR #78), instructions from the config (#67, PR #80), attention item (#76, PR #81), drafted text (#68, PR #82), API demo and live mode (#25, PR #84). Merged: studies' own step text (#83, PR #85). Merged: app shell (#86, PR #97). Merged: participant screens (#88), explain mode (#106). In review: scripted bots and the demo dataset (#93). Next: #58, #89, #90. Phases A and B are complete (2026-12-06).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs scaffold (#59, `docs-site/`, CI job `docs`, Pages deploy) is in review; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#90)
+- Done (branch `feat/embeddable-mode`): ids from the link under the config's parameter names (`GET /api/studies/{id}/entry`); a `completion` object on the session responses once complete (`api/completion.py`: HMAC code, redirect URL with `code=`); redirect URLs validated in the config (`check_redirect_url`: https or localhost http, no credentials or fragment); `CompletionPanel` (code, copy button, redirect after 5 s, a link when framed); missing id: plain message on a live copy, box kept on a demo copy; `render.yaml` `frame-ancestors 'self'` for `ams-web`; `docs/deploy.md` "Embedding a study" (iframe snippet, CORS, Prolific-style link); `web/dev/embed-test.html` (not built); e2e `embed.spec.js` (second API and site on ports 8766 and 4176 for the redirect fixture `web/e2e/fixtures/redirect_demo.yaml`; `E2E_PORT_OFFSET` lets two checkouts run e2e at once); `web/scripts/embed-shots.mjs`; tests in `tests/test_embed.py`; schema regenerated; decision in `docs/architecture.md`; CHANGELOG; learning note C16. The link's id parameter is now `participant_id` (was `participant`).
+- Not done: `study_key` is still not stored (#55); `docs-site/docs/prolific.md` is still a stub (docs track); no live-mode e2e of a real live study (the launch guard refuses fake materials, so the missing-id test stubs `/api/about`).
+- Next: the researcher dashboard.
+
+### Earlier session (explain mode, #89)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#89)
 - Done (branch `feat/explain-mode`, PR #106, review changes included): `ExplainPanel` and `web/src/session/explain.js`. The switch shows only for a demo with `explain_mode`; the route is fetched only while it is on. The panel describes the screen shown (including the local practice-feedback screen), says per step kind that nothing is recorded until the step is submitted, shows an earlier puzzle or practice record only under "Last recorded answer (an earlier step)", names browser events only when `log_events` is non-empty, sits after the content in tab order (above it on phones) and closes its record box on each new step. Unit and e2e tests; screenshots of consent and puzzle steps at 1440px and 390px in the session scratchpad.
 - Not done: the mockup's "Design decisions behind it" list (the route sends only a purpose and records; follow-up issue #107).

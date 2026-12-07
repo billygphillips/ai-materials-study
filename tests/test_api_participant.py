@@ -142,7 +142,7 @@ def walk(
             resumed = api.client.get("/api/session", headers=auth(token))
             assert resumed.status_code == 200
             check_response(resumed, token)
-            assert resumed.json() == {"revision": revision, "state": state}
+            assert resumed.json() == {"revision": revision, "state": state, "completion": None}
     return steps, kinds
 
 

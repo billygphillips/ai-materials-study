@@ -53,6 +53,52 @@ uv run python -m cli demo-dataset --database-url sqlite:///demo_dataset.db
 ```
 For each demo study it writes 60 simulated participants (`simulated`, from `analysis/simulate.py`) and 3 bots of each kind (`bot`; the undeclared ones are stored as `human_demo`, so only their flags tell them apart). It refuses a database that is not SQLite, one that already holds sessions, and any study that is `mode: live`; it never reads `DATABASE_URL` from the environment. **Do not point it at the live Render database.** Ship the resulting file with the demo copy (how the demo copy opens it is decided with the demo deployment; this repository only builds the file). The build is reproducible: with the same seed, config and code, two builds hold the same sessions (same participants, orders, answers, times and flags). Only the internal session ids and token hashes are random, because they are secrets. Rebuild it from scratch whenever the config or the engine changes. The built sessions count towards each study's `max_sessions` (60 simulated and 15 bots per study by default, of 300).
 
+## Embedding a study (links, iframe, completion code or redirect)
+A study can run on its own page or inside another site's page (a survey tool, a lab website, a recruitment platform). Real studies run on your own copy, not the public demo.
+
+**The study link.** Participants open `https://<web>/s/<study_id>` with their ids in the query string. The names come from the config's `participants` section (defaults shown); the third name is fixed.
+
+| What | Default name | Config field |
+|---|---|---|
+| Participant id (required) | `participant_id` | `participants.id_param` |
+| Experiment id (optional; the study id stands in) | `experiment_id` | `participants.experiment_param` |
+| Study key (optional, accepted, not stored yet, issue #55) | `study_key` | fixed |
+
+Ids are trimmed and must be 1 to 200 printable characters. A live copy whose link has no participant id shows a plain message and no form; a demo copy keeps the box to type an id, so visitors from the studies list can still try it. One session per participant id per study: opening the link again resumes the session in the same browser tab, and a second browser is refused.
+
+**A Prolific-style link.** In the platform's study settings, set the study URL with its placeholders, here with the names `PROLIFIC_PID` and `STUDY_ID` (set `id_param: PROLIFIC_PID` and `experiment_param: STUDY_ID` in the config; with the default names write `participant_id` and `experiment_id` instead):
+```
+https://<web>/s/my_study?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}
+```
+and in the config:
+```yaml
+participants:
+  id_param: PROLIFIC_PID
+  experiment_param: STUDY_ID
+  completion:
+    mode: redirect
+    code_prefix: MYSTUDY          # letters, digits, - and _ (at most 20)
+    redirect_url: "https://app.prolific.com/submissions/complete?cc=YOURCODE"
+```
+Use the completion link and code that Prolific shows for your own study. At the end the participant sees their code, and after five seconds the page goes on to the redirect address with `code=<their code>` added to its query. Check the platform's own documentation for its current placeholder and completion-link syntax.
+
+**Completion: code or redirect.** The API returns a `completion` object with the response that completes the session (and with every resume afterwards): `code`, `mode`, and in redirect mode `redirect_url`. The code looks like `PREFIX-ABCDE-FGHIJ`. It is worked out from a secret stored only in the database (HMAC-SHA256 of the session id, keyed with the session's token hash), so it is the same each time the participant reloads, cannot be guessed from another session's code and is not stored. A screened-out session gets no code. `mode: code` shows the code and asks the participant to enter it where they were told to; `mode: redirect` shows the code and then sends them on.
+
+**Redirect safety.** The redirect address comes only from the config, never from the study link, so a link cannot send people anywhere. The config is refused at startup (and by `cli validate`) unless the address is `https`, or `http` for `localhost`, `127.0.0.1` or `::1`; it may not carry a user name, password or `#` fragment. The page repeats the check before it navigates and otherwise shows only the code.
+
+**Iframe.** Embed it with the study link as the source:
+```html
+<iframe src="https://<web>/s/my_study?participant_id=ABC123&experiment_id=E1"
+        title="Study" width="100%" height="800" style="border:0"></iframe>
+```
+The page does nothing to break out of a frame. Inside a frame it does not move the window by itself at the end; it shows a link ("Continue to ...") that opens the redirect address in the top window. Give the frame enough height (about 800 px, more on phones), because the study scrolls inside it. Two things decide whether it loads:
+1. **Who may frame the site.** `render.yaml` sets `Content-Security-Policy: frame-ancestors 'self'` on `ams-web`, so by default nobody else can: add the embedding site's origin, for example `frame-ancestors 'self' https://survey.example.org` (space-separated, no trailing slash, no `*`), and let the blueprint sync. Do not add `X-Frame-Options`; it cannot list several origins. The API sets no frame-blocking header (it only returns JSON).
+2. **CORS.** The framed page is the study site, so its requests to the API come from the study site's origin, which is what `CORS_ORIGINS` already lists. The embedding site's origin does not go there (it never calls the API). If you serve the study from another address, put that address in `CORS_ORIGINS`.
+
+Browsers that block third-party storage can lose the session token kept for resuming after a reload when the page is framed on another site; the study still runs, but a reload may ask for a new session, which the server refuses for the same participant id. Test this in the browsers your participants use.
+
+**Test page.** `web/dev/embed-test.html` frames a study link from a plain page: with `npm run dev` in `web/`, open `http://localhost:5173/dev/embed-test.html?src=/s/strategy_demo%3Fparticipant_id%3Dtest1`. It is not part of the build, so it is not on the deployed site.
+
 ## Client IP and the start rate limit
 The API limits session starts per client IP. Behind Render's proxy the socket peer is the proxy, so the image runs uvicorn with `--proxy-headers` and `FORWARDED_ALLOW_IPS` (set to `*` in `render.yaml`, which is safe only because the API is reachable solely through Render's proxy). Then uvicorn takes the client address from `X-Forwarded-For`.
 

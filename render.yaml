@@ -52,6 +52,14 @@ services:
       # time, so changing it needs a redeploy of this site. Pasted once (docs/deploy.md).
       - key: VITE_API_URL
         sync: false
+    headers:
+      # Who may put the study in an iframe. 'self' alone means nobody else: the public demo
+      # is not embeddable. To embed from your platform, add its origin (https://..., no
+      # trailing slash) after 'self', space-separated; see docs/deploy.md "Embedding".
+      # Do not add X-Frame-Options: it cannot name several origins and would override this.
+      - path: /*
+        name: Content-Security-Policy
+        value: frame-ancestors 'self'
     routes:
       # Single-page app: unknown paths serve index.html and React handles them.
       - type: rewrite
