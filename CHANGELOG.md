@@ -42,6 +42,20 @@ All notable changes to this project are documented here. The format follows
   the participant to start a new session; the study row's file hashes are refreshed the next
   time the API starts. Both demo libraries are migrated (`ai`), so their aid library SHA-256 values
   changed (the config hashes did not, because the config file is unchanged).
+- The attention item now looks like the other puzzles of its block. In an aided block it
+  carries the block's aid text and label exactly as the scored items do (following
+  `aid_display`) and its response stores that aid's `aid_source`; in an unaided block it
+  carries none. It is shown with as many options as the block's items have (extra wrong
+  options are dropped at random, the right one is always kept, options are relabelled A, B,
+  ...), and it is still counted in "Puzzle N of M", never scored, and flagged as before. The
+  demo attention prompt names the option by its text ("choose the option that says Blue"), and
+  `cli validate` refuses an attention prompt that names an option by letter or position
+  ("option C", "Option (C)", "the third option"). Under
+  `aid_selection: per_item` the attention item needs its own aid: the hints demo library
+  gained `hint-attn-01`. Both demos' problems files changed (`materials/puzzles.yaml` and
+  `materials/hints_puzzles.yaml`) and only the hints aid library changed
+  (`aids/demo_hints_v1.jsonl`), so those SHA-256 values changed; the strategy aid library and
+  both config hashes did not.
 - The aid library folder is `aids/` (it was `strategies/`), and `materials.aid_library` is
   required in every study config.
 - The attention item's response no longer carries a task type (it is `null`: the item belongs

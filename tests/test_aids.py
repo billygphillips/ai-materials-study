@@ -108,8 +108,13 @@ def test_every_scored_puzzle_has_a_hint() -> None:
     items = load_items(HINT_PUZZLES)
     scored_ids = {i.item_id for i in items if i.task_type == "anagram" and not i.is_practice}
     hints = load_aids(HINTS)
-    assert all(h.is_fake and h.task_type == "anagram" and h.text for h in hints)
-    assert sorted(h.item_id for h in hints) == sorted(scored_ids)  # one hint each, no strays
+    attention_ids = {i.item_id for i in items if i.is_attention}
+    own = [h for h in hints if h.item_id not in attention_ids]
+    assert all(h.is_fake and h.text for h in hints)
+    assert all(h.task_type == "anagram" for h in own)
+    assert sorted(h.item_id for h in own) == sorted(scored_ids)  # one hint each, no strays
+    # the attention item has its own hint too, so it looks like the other puzzles
+    assert sorted(h.item_id for h in hints if h.item_id in attention_ids) == sorted(attention_ids)
 
 
 def test_hints_do_not_give_the_answer() -> None:

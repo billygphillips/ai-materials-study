@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; done, PR #52 merged), #57 (aid source field; done, PR #78 merged), #67 (C4, instructions built from the config; PR #80 open, review changes applied), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
+**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; done, PR #52 merged), #57 (aid source field; done, PR #78 merged), #67 (C4, instructions built from the config; PR #80 open, review changes applied), #76 (C5, attention item blends in; PR open), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs scaffold (#59, `docs-site/`, CI job `docs`, Pages deploy) is in review; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -14,9 +14,13 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
-- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C4, #67)
-- Done (branch `feat/instructions-from-config`, PR #80): `engine/instructions.py` builds the instructions from the config (override: `flow.instructions_text`); `participant_title` sent as `title` in every public state, researcher `title` and `public_description` never sent; both demo configs have a participant title and a real `aid_label` (hashes changed); schema regenerated. Between design: the unaided group's text has no aid sentence (Architect decision). Text also covers recall, feedback, final questions and the comprehension attempt limit.
-- Next: #76, then #68 (replace the `TODO(Billy)` placeholders, including the consent and other text steps). The web app does not render `title` yet. Drafted strings are on #69.
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (C5, #76)
+- Done (branch `feat/attention-like-block`): the attention item looks like its block's other items. `AttentionPlacement` gained `option_ids` (options shown: the block's items' count, wrong options dropped by seed, right one kept; relabelled A, B, ... at session start) and `aid_id` (the block's aid, or under `per_item` its own aid); the step carries it according to `aid_display`; its response gets the matching `aid_source`. Demo attention prompt now names the option by its text; `cli validate` refuses a letter in an attention prompt and, under `per_item`, requires an aid for the attention item (`hint-attn-01` added to the hints library). Config hashes unchanged; material file hashes changed. Tests for aided and unaided blocks in both demos and all display modes. Decision in `docs/architecture.md`.
+- Next: #68 (replace the `TODO(Billy)` placeholders, including the consent and other text steps). PR #80 (C4, #67) may still be open. The web app does not render `title` yet.
+
+### Earlier session (C4, instructions)
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#67)
+- Done (branch `feat/instructions-from-config`, PR #80): `engine/instructions.py` builds the instructions from the config; `participant_title` sent as `title`; both demo configs have a participant title and a real `aid_label`; schema regenerated.
 
 ### Earlier session (docs plan)
 - Date / role / who: 2026-12-06 / Architect / Claude (Opus 5.5)
