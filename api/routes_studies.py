@@ -119,7 +119,7 @@ def require_researcher(
         )
 
 
-def _aid_source(
+def study_aid_source(
     config: StudyConfig, root: str
 ) -> Literal["ai", "human", "generic", "mixed", "none"]:
     """The source of the study's aids, from its aid library ('mixed' when more than one)."""
@@ -135,8 +135,8 @@ def _aid_source(
     return next(iter(sources))  # type: ignore[return-value]
 
 
-def _conditions(config: StudyConfig, root: str) -> list[ConditionInfo]:
-    source = _aid_source(config, root)
+def study_conditions(config: StudyConfig, root: str) -> list[ConditionInfo]:
+    source = study_aid_source(config, root)
     noun = _AID_NOUN[config.materials.aid_kind]
     aided_label = f"{_SOURCE_WORDING[source]} {noun}" if source != "none" else f"Aid ({noun})"
     aided = ConditionInfo(name="aided", aided=True, aid_source=source, label=aided_label)
@@ -183,7 +183,7 @@ def list_studies(request: Request) -> StudiesResponse:
                 title=loaded.config.title,
                 research_question=loaded.config.public_description,
                 design=loaded.config.design.type,
-                conditions=_conditions(loaded.config, root),
+                conditions=study_conditions(loaded.config, root),
                 mode=loaded.config.mode,
                 sessions={t: counts.get(study_id, {}).get(t, 0) for t in PARTICIPANT_TYPES},
             )

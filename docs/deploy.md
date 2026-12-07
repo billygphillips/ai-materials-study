@@ -35,6 +35,8 @@ curl -i https://<api>.onrender.com/api/studies                                  
 curl -i -H "X-Researcher-Token: <token>" https://<api>.onrender.com/api/studies   # 200
 curl https://<api>.onrender.com/api/about                                       # public
 ```
+The study dashboard's routes (`/api/studies/{id}/design` and `/api/studies/{id}/simulation`) follow the same rule. The simulation route runs simulated participants in memory and is bounded because it costs CPU time on a small server: at most 500 participants and 2000 bootstrap resamples per run (larger requests get 422 before any work starts), one run at a time on the server (a second one gets 503 and a `Retry-After` header), and `SIMULATIONS_PER_HOUR` runs per address (default 60; 429 beyond that). A run of 500 participants takes about two seconds on a laptop.
+
 Rotate it by changing the variable and redeploying. `SOURCE_URL` (optional) changes the link shown in "About this copy".
 
 ## The agent token (scripted bots)

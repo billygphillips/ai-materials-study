@@ -125,7 +125,7 @@ export const S = {
     'This server hosts research studies. If you are taking part in one, please open the link you were given.',
   researcherAccess: 'Researcher access',
   tokenHelp:
-    'The list of studies on this copy needs the researcher token set by whoever runs it. ' +
+    'The studies on this copy and their dashboards need the researcher token set by whoever runs it. ' +
     'It is kept in this browser tab only until you close or reload it, and is never put in the address.',
   tokenLabel: 'Researcher token',
   tokenSubmit: 'Show studies',

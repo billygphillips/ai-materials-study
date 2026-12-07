@@ -15,6 +15,7 @@ from api.db import make_engine
 from api.middleware import BodySizeLimitMiddleware
 from api.ratelimit import SlidingWindowLimiter
 from api.routes_agent import router as agent_router
+from api.routes_dashboard import router as dashboard_router
 from api.routes_participant import router as participant_router
 from api.routes_studies import router as studies_router
 from api.settings import Settings
@@ -50,6 +51,7 @@ def create_app(
             "a study is live but RESEARCHER_TOKEN is not set: the studies list refuses everyone"
         )
     app.state.start_limiter = SlidingWindowLimiter(window_seconds=3600)
+    app.state.simulation_limiter = SlidingWindowLimiter(window_seconds=3600)
 
     # Added before CORS so CORS is the outer layer and a 413 still gets CORS headers.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
@@ -84,6 +86,7 @@ def create_app(
 
     app.include_router(participant_router)
     app.include_router(studies_router)
+    app.include_router(dashboard_router)
     app.include_router(agent_router)
     return app
 
