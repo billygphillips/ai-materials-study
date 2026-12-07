@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Embedding test page</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font:
+          16px/1.4 Roboto,
+          Arial,
+          sans-serif;
+        background: #fafafa;
+        color: #111418;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        max-width: 900px;
+        height: 720px;
+        border: 1px solid #8c8c8c;
+        background: #fff;
+      }
+      code {
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Embedding test page</h1>
+    <p>
+      A developer tool, not part of the app: it is not in the build and is never shown to
+      participants. It stands in for the platform (a survey tool, a lab site) that embeds the study
+      in an iframe. Open it with the study link in <code>src</code>, for example
+      <code
+        >/dev/embed-test.html?src=/s/strategy_demo%3Fparticipant_id%3Dp1%26experiment_id%3De1</code
+      >
+      (run <code>npm run dev</code> in <code>web/</code>).
+    </p>
+    <p id="status" role="status"></p>
+    <iframe id="study" title="Study"></iframe>
+    <script>
+      // Only a relative address, or http(s), may be framed (nothing else is useful here).
+      var src = new URLSearchParams(location.search).get('src') || ''
+      var status = document.getElementById('status')
+      var allowed = /^(\/|https?:\/\/)/.test(src) && !/^\/\//.test(src)
+      if (allowed) {
+        document.getElementById('study').src = src
+        status.textContent = 'Embedding: ' + src
+      } else {
+        status.textContent = 'Add ?src=<study link> (a relative address or http(s) URL).'
+      }
+    </script>
+  </body>
+</html>

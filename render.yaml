@@ -27,6 +27,11 @@ services:
       # Needed by the studies list once any study is live (docs/deploy.md). Not in the repo.
       - key: RESEARCHER_TOKEN
         sync: false
+      # Secret, filled in by Billy in the dashboard (at least 16 characters, long and random).
+      # Mixed into every completion code; a live study refuses to start without it. Set it once
+      # before a study starts (changing it changes every code). Not in the repo.
+      - key: COMPLETION_SECRET
+        sync: false
       # The studies this deployment serves (plain value, no secrets). Invalid configs stop
       # the API from starting.
       - key: STUDY_CONFIGS
@@ -52,6 +57,14 @@ services:
       # time, so changing it needs a redeploy of this site. Pasted once (docs/deploy.md).
       - key: VITE_API_URL
         sync: false
+    headers:
+      # Who may put the study in an iframe. 'self' alone means nobody else: the public demo
+      # is not embeddable. To embed from your platform, add its origin (https://..., no
+      # trailing slash) after 'self', space-separated; see docs/deploy.md "Embedding".
+      # Do not add X-Frame-Options: it cannot name several origins and would override this.
+      - path: /*
+        name: Content-Security-Policy
+        value: frame-ancestors 'self'
     routes:
       # Single-page app: unknown paths serve index.html and React handles them.
       - type: rewrite

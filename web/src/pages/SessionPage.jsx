@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
 import { api, ApiError } from '../api.js'
 import ExplainPanel from '../components/ExplainPanel.jsx'
 import ParticipantHeader from '../components/ParticipantHeader.jsx'
+import { useInstance } from '../instance.jsx'
 import { explainAvailable } from '../session/explain.js'
+import { DEFAULT_ENTRY, readLink } from '../session/link.js'
 import { choosePayload } from '../session/payloads.js'
 import PracticeFeedback from '../screens/PracticeFeedback.jsx'
 import StepScreen from '../screens/StepScreen.jsx'
@@ -14,15 +16,19 @@ import { S } from '../strings.js'
 // the server says the session is on. The server decides what comes next; this page only
 // reports what the participant did and shows the state it gets back.
 //
-// The study link may carry ?participant=...&experiment=...; those are ids, not secrets. The
-// session token is never put in the URL.
+// The study link carries the ids in its query string, under the parameter names the study's
+// config gives (default participant_id, experiment_id, study_key); the page asks the API for
+// the names. Ids are not secrets. The session token is never put in the URL. A live study
+// whose link has no participant id shows a plain message instead of a form; a demo copy keeps
+// the form, so a visitor who arrives from the studies list can type any id.
 export default function SessionPage() {
   const { studyId } = useParams()
-  const [searchParams] = useSearchParams()
+  const instance = useInstance()
   const [phase, setPhase] = useState(api.hasToken(studyId) ? 'resuming' : 'ready')
   const [session, setSession] = useState(null) // { revision, state }
   const [error, setError] = useState('')
-  const [participantId, setParticipantId] = useState(searchParams.get('participant') ?? '')
+  const [typedId, setTypedId] = useState('') // demo copies only, when the link has no id
+  const [entry, setEntry] = useState(null) // the link's parameter names, from the API
   const [starting, setStarting] = useState(false)
   const [explainOn, setExplainOn] = useState(false)
   const [sending, setSending] = useState(false)
@@ -52,6 +58,26 @@ export default function SessionPage() {
     return () => controller.abort()
   }, [phase, studyId])
 
+  // The link's parameter names (before starting). If the API cannot say, use the defaults and
+  // let the start itself report any problem.
+  useEffect(() => {
+    if (phase !== 'ready' || entry) return undefined
+    const controller = new AbortController()
+    api
+      .entry(studyId, { signal: controller.signal })
+      .then((result) => setEntry(result?.participant_param ? result : DEFAULT_ENTRY))
+      .catch((err) => {
+        if (err.name !== 'AbortError') setEntry(DEFAULT_ENTRY)
+      })
+    return () => controller.abort()
+  }, [phase, entry, studyId])
+
+  const link = entry ? readLink(window.location.search, entry, studyId) : null
+  const demoCopy = instance.mode === 'demo'
+  const participantId = link?.participantId || (demoCopy ? typedId.trim() : '')
+  const waitingForLink = phase === 'ready' && (!link || instance.status === 'loading')
+  const missingId = phase === 'ready' && !waitingForLink && !participantId && !demoCopy
+
   async function start(event) {
     event.preventDefault()
     setStarting(true)
@@ -59,8 +85,8 @@ export default function SessionPage() {
     try {
       const result = await api.startSession(studyId, {
         participantId,
-        experimentId: searchParams.get('experiment') ?? studyId,
-        studyKey: searchParams.get('key') ?? undefined,
+        experimentId: link.experimentId,
+        studyKey: link.studyKey || undefined,
       })
       setSession(result)
       setPhase('active')
@@ -158,27 +184,44 @@ export default function SessionPage() {
         >
           {phase === 'resuming' && <p className="muted">{S.loading}</p>}
 
-          {phase === 'ready' && (
+          {waitingForLink && <p className="muted">{S.loading}</p>}
+
+          {missingId && (
+            <div className="pform">
+              <h1 id="step-heading" tabIndex={-1} className="pheading">
+                {S.missingIdHeading}
+              </h1>
+              <p>{S.missingIdBody}</p>
+            </div>
+          )}
+
+          {phase === 'ready' && !waitingForLink && !missingId && (
             <form onSubmit={start}>
               <h1>{S.beforeBegin}</h1>
-              <p>{S.beginHelp}</p>
-              <div className="pfield">
-                <label htmlFor="participant">{S.participantId}</label>
-                <input
-                  id="participant"
-                  name="participant"
-                  autoComplete="off"
-                  value={participantId}
-                  onChange={(event) => setParticipantId(event.target.value)}
-                  aria-describedby={error ? 'start-error' : undefined}
-                />
-              </div>
+              {link.participantId ? (
+                <p>{S.linkBeginHelp(link.participantId)}</p>
+              ) : (
+                <>
+                  <p>{S.beginHelp}</p>
+                  <div className="pfield">
+                    <label htmlFor="participant">{S.participantId}</label>
+                    <input
+                      id="participant"
+                      name="participant"
+                      autoComplete="off"
+                      value={typedId}
+                      onChange={(event) => setTypedId(event.target.value)}
+                      aria-describedby={error ? 'start-error' : undefined}
+                    />
+                  </div>
+                </>
+              )}
               {error && (
                 <p id="start-error" role="alert" className="error-text">
                   {error}
                 </p>
               )}
-              <button className="pbtn" type="submit" disabled={starting || !participantId.trim()}>
+              <button className="pbtn" type="submit" disabled={starting || !participantId}>
                 {starting ? S.starting : S.begin}
               </button>
             </form>
@@ -205,6 +248,7 @@ export default function SessionPage() {
                   key={state.revision}
                   state={state}
                   submit={{ sending, error: sendError, send }}
+                  completion={session.completion}
                 />
               )}
             </>

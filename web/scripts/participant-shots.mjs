@@ -97,7 +97,7 @@ async function next(page, study) {
 async function open(browser, vp, study) {
   const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } })
   const page = await context.newPage()
-  await page.goto(`${options.base}/s/${study}?participant=${unique('shot')}`)
+  await page.goto(`${options.base}/s/${study}?participant_id=${unique('shot')}`)
   await page.getByRole('button', { name: 'Begin' }).click()
   await page.locator('main[data-step="consent"]').waitFor()
   return { context, page }

@@ -15,6 +15,7 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import (
@@ -332,28 +333,92 @@ class Caps(FrozenModel):
 # ---------------------------------------------------------------- participants
 
 
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+_PREFIX_PATTERN = r"^[A-Za-z0-9_-]{1,20}$"
+_PARAM_PATTERN = r"^[A-Za-z0-9_.-]{1,50}$"  # a URL query parameter name
+
+
+_STUDY_CODE_PATTERN = r"^[A-Za-z0-9_-]{4,40}$"
+
+
+def check_redirect_url(url: str) -> str:
+    """Return the URL if it is safe to send participants to, else raise ValueError.
+
+    Only https is allowed, or http for localhost (local testing). No credentials in the URL
+    and no fragment (the code is added as a query parameter). The URL comes from the config
+    only; the browser never takes a redirect target from the study link, so this check is
+    what keeps the redirect from being an open redirect.
+    """
+    if url != url.strip() or not url.isprintable() or " " in url:
+        raise ValueError("redirect_url must not contain spaces or control characters")
+    if not url.isascii():
+        raise ValueError(
+            "redirect_url must be ASCII: write an international host name in punycode "
+            "(xn--...) and percent-encode the rest"
+        )
+    parts = urlsplit(url)
+    try:
+        parts.port  # noqa: B018  (reading .port raises ValueError for a port outside 0 to 65535)
+    except ValueError:
+        raise ValueError("redirect_url has an invalid port") from None
+    host = parts.hostname
+    if not host:
+        raise ValueError("redirect_url must be a full URL with a host name")
+    if not (parts.scheme == "https" or (parts.scheme == "http" and host in LOCAL_HOSTS)):
+        raise ValueError("redirect_url must use https (http is allowed only for localhost)")
+    if parts.username is not None or parts.password is not None or "@" in parts.netloc:
+        raise ValueError("redirect_url must not contain a user name or password")
+    if parts.fragment or url.endswith("#"):
+        raise ValueError("redirect_url must not contain a # fragment")
+    return url
+
+
 class Completion(FrozenModel):
     mode: Literal["code", "redirect"] = Field(
-        default="code", description="Show a completion code or redirect to another site."
+        default="code",
+        description="Show a completion code or redirect to another site. A platform that expects "
+        "its own study-wide code can use `study_code`, or redirect mode with its code in "
+        "`redirect_url` (for example Prolific's `cc=`).",
     )
-    code_prefix: str | None = Field(default=None, description="Prefix of the completion code.")
+    code_prefix: str | None = Field(
+        default=None,
+        pattern=_PREFIX_PATTERN,
+        description="Prefix of the completion code (letters, digits, - and _; at most 20).",
+    )
+    study_code: str | None = Field(
+        default=None,
+        pattern=_STUDY_CODE_PATTERN,
+        description="One code shown to every participant who completes (letters, digits, - and "
+        "_; 4 to 40 characters), for platforms that give a single study-wide completion code. "
+        "When set it replaces the per-session code (in redirect mode it is the `code` added to "
+        "the address). Unset: each session gets its own code, which the researcher checks with "
+        "`python -m cli completion-codes`.",
+    )
     redirect_url: str | None = Field(
-        default=None, description="Redirect target when mode is redirect."
+        default=None,
+        description="Redirect target when mode is redirect: https, or http for localhost. "
+        "The session's completion code is added as the query parameter `code`.",
     )
 
     @model_validator(mode="after")
     def _redirect_needs_url(self) -> Completion:
         if self.mode == "redirect" and not self.redirect_url:
             raise ValueError("redirect_url is required when mode is redirect")
+        if self.redirect_url:
+            check_redirect_url(self.redirect_url)
         return self
 
 
 class Participants(FrozenModel):
     id_param: str = Field(
-        default="participant_id", description="URL parameter with the participant ID."
+        default="participant_id",
+        pattern=_PARAM_PATTERN,
+        description="URL parameter with the participant ID.",
     )
     experiment_param: str = Field(
-        default="experiment_id", description="URL parameter with the experiment ID."
+        default="experiment_id",
+        pattern=_PARAM_PATTERN,
+        description="URL parameter with the experiment ID.",
     )
     allowlist: tuple[str, ...] | None = Field(
         default=None, description="Recruited participant IDs allowed in; null means open."
@@ -361,6 +426,16 @@ class Participants(FrozenModel):
     completion: Completion = Field(
         default_factory=Completion, description="What participants see when they finish."
     )
+
+    @model_validator(mode="after")
+    def _params_differ(self) -> Participants:
+        # `study_key` is the third, fixed link parameter.
+        names = (self.id_param, self.experiment_param, "study_key")
+        if len(set(names)) != len(names):
+            raise ValueError(
+                "id_param, experiment_param and study_key must be three different names"
+            )
+        return self
 
 
 # ---------------------------------------------------------------- exclusions
@@ -532,6 +607,9 @@ def config_hash(config: StudyConfig) -> str:
     # optional field did not change the hash of any existing config.
     if not config.flow.step_text.model_dump(exclude_defaults=True):
         del data["flow"]["step_text"]
+    # The same for the optional completion study code.
+    if config.participants.completion.study_code is None:
+        del data["participants"]["completion"]["study_code"]
     normalised = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 

@@ -55,6 +55,64 @@ uv run python -m cli demo-dataset --database-url sqlite:///demo_dataset.db
 ```
 For each demo study it writes 60 simulated participants (`simulated`, from `analysis/simulate.py`) and 3 bots of each kind (`bot`; the undeclared ones are stored as `human_demo`, so only their flags tell them apart). It refuses a database that is not SQLite, one that already holds sessions, and any study that is `mode: live`; it never reads `DATABASE_URL` from the environment. **Do not point it at the live Render database.** Ship the resulting file with the demo copy (how the demo copy opens it is decided with the demo deployment; this repository only builds the file). The build is reproducible: with the same seed, config and code, two builds hold the same sessions (same participants, orders, answers, times and flags). Only the internal session ids and token hashes are random, because they are secrets. Rebuild it from scratch whenever the config or the engine changes. The built sessions count towards each study's `max_sessions` (60 simulated and 15 bots per study by default, of 300).
 
+## Embedding a study (links, iframe, completion code or redirect)
+A study can run on its own page or inside another site's page (a survey tool, a lab website, a recruitment platform). Real studies run on your own copy, not the public demo.
+
+**The study link.** Participants open `https://<web>/s/<study_id>` with their ids in the query string. The names come from the config's `participants` section (defaults shown); the third name is fixed.
+
+| What | Default name | Config field |
+|---|---|---|
+| Participant id (required) | `participant_id` | `participants.id_param` |
+| Experiment id (optional; the study id stands in) | `experiment_id` | `participants.experiment_param` |
+| Study key (optional, accepted, not stored yet, issue #55) | `study_key` | fixed |
+
+Ids are trimmed and must be 1 to 200 printable characters. A live copy whose link has no participant id shows a plain message and no form; a demo copy keeps the box to type an id, so visitors from the studies list can still try it. One session per participant id per study: opening the link again resumes the session in the same browser tab, and a second browser is refused.
+
+**A Prolific-style link.** In the platform's study settings, set the study URL with its placeholders, here with the names `PROLIFIC_PID` and `STUDY_ID` (set `id_param: PROLIFIC_PID` and `experiment_param: STUDY_ID` in the config; with the default names write `participant_id` and `experiment_id` instead):
+```
+https://<web>/s/my_study?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}
+```
+and in the config:
+```yaml
+participants:
+  id_param: PROLIFIC_PID
+  experiment_param: STUDY_ID
+  completion:
+    mode: redirect
+    code_prefix: MYSTUDY          # letters, digits, - and _ (at most 20)
+    redirect_url: "https://app.prolific.com/submissions/complete?cc=YOURCODE"
+```
+Use the completion link and code that Prolific shows for your own study. At the end the participant sees their code, and after five seconds the page goes on to the redirect address with `code=<their code>` added to its query. Check the platform's own documentation for its current placeholder and completion-link syntax.
+
+**Completion: code or redirect.** The API returns a `completion` object with the response that completes the session (and with every resume afterwards): `code`, `mode`, and in redirect mode `redirect_url`. A screened-out session gets none. Two kinds of code:
+- **A code per session** (the default), like `PREFIX-ABCDE-FGHIJ`. It is worked out, not stored: HMAC-SHA256 of the session id, keyed with the server's `COMPLETION_SECRET` and the session's secret token hash. It is the same each time the participant reloads, cannot be guessed from another session's code, cannot be worked out from a copy of the database without the secret, and the participant cannot compute it themselves. Use it when you check each submission yourself (below).
+- **One code for the whole study**, for platforms that give you a single completion code to hand out: set `participants.completion.study_code` (letters, digits, `-` and `_`, 4 to 40 characters). Every participant who completes gets exactly that code; it replaces the per-session one (in redirect mode it is the `code` added to the address).
+
+`mode: code` shows the code and asks the participant to enter it where they were told to; `mode: redirect` shows the code and then sends them on. A platform that expects its own study-wide code can also use redirect mode with that code already in `redirect_url` (Prolific's `cc=`, as in the example above); the added `code=` parameter is then extra and harmless.
+
+**Checking a submitted code.** With per-session codes, list them and compare with what participants submitted (read-only; it reads the database in `DATABASE_URL` and `COMPLETION_SECRET`, the same values as the API):
+```
+uv run python -m cli completion-codes --study my_study --complete-only > codes.csv
+```
+The output is CSV with `participant_id, experiment_id, participant_type, status, code`; without `--complete-only` it lists every session, and the code is empty unless the session is complete. Run it against the live database with the live `COMPLETION_SECRET` (for example `DATABASE_URL=... COMPLETION_SECRET=... uv run python -m cli completion-codes ...` from a shell that can reach the database); with another secret the codes will not match. The output holds participant ids: treat it as study data.
+
+**The completion secret.** `COMPLETION_SECRET` (at least 16 characters, long and random, never committed; `render.yaml` declares it with `sync: false`, so fill it in on `ams-api`) is part of every code's key. **A `mode: live` study refuses to start without it.** A demo copy starts without it and logs a warning; its codes are then unprotected. Set it once before the study starts: changing it later changes every code, including those already given to participants.
+
+**Redirect safety.** The redirect address comes only from the config, never from the study link, so a link cannot send people anywhere. The config is refused at startup (and by `cli validate`) unless the address is `https`, or `http` for `localhost`, `127.0.0.1` or `::1`; it may not carry a user name, password or `#` fragment, must be plain ASCII (write an international host name in punycode, `xn--...`) and needs a valid port. The page repeats the check before it navigates and otherwise shows only the code.
+
+**Iframe.** Embed it with the study link as the source:
+```html
+<iframe src="https://<web>/s/my_study?participant_id=ABC123&experiment_id=E1"
+        title="Study" width="100%" height="800" style="border:0"></iframe>
+```
+The page does nothing to break out of a frame. Inside a frame it does not move the window by itself at the end; it shows a link ("Continue to ...") that opens the redirect address in the top window. Give the frame enough height (about 800 px, more on phones), because the study scrolls inside it. Two things decide whether it loads:
+1. **Who may frame the site.** `render.yaml` sets `Content-Security-Policy: frame-ancestors 'self'` on `ams-web`, so by default nobody else can: add the embedding site's origin, for example `frame-ancestors 'self' https://survey.example.org` (space-separated, no trailing slash, no `*`), and let the blueprint sync. Do not add `X-Frame-Options`; it cannot list several origins. The API sets no frame-blocking header (it only returns JSON).
+2. **CORS.** The framed page is the study site, so its requests to the API come from the study site's origin, which is what `CORS_ORIGINS` already lists. The embedding site's origin does not go there (it never calls the API). If you serve the study from another address, put that address in `CORS_ORIGINS`.
+
+Browsers that block third-party storage can lose the session token kept for resuming after a reload when the page is framed on another site; the study still runs, but a reload may ask for a new session, which the server refuses for the same participant id. Test this in the browsers your participants use.
+
+**Test page.** `web/dev/embed-test.html` frames a study link from a plain page: with `npm run dev` in `web/`, open `http://localhost:5173/dev/embed-test.html?src=/s/strategy_demo%3Fparticipant_id%3Dtest1`. It is not part of the build, so it is not on the deployed site.
+
 ## Deleting demo data after 24 hours
 On a demo copy, a visitor's session (`human_demo`) is deleted 24 hours after it started, with its responses and browser events. Only studies with `mode: demo` are touched, and never the shared demo dataset (its sessions are marked `shared_dataset` by `cli demo-dataset`) or any live data. Migration `0006` adds that column; existing rows get false.
 

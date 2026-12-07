@@ -115,6 +115,7 @@
         "code_prefix": {
           "anyOf": [
             {
+              "pattern": "^[A-Za-z0-9_-]{1,20}$",
               "type": "string"
             },
             {
@@ -122,12 +123,12 @@
             }
           ],
           "default": null,
-          "description": "Prefix of the completion code.",
+          "description": "Prefix of the completion code (letters, digits, - and _; at most 20).",
           "title": "Code Prefix"
         },
         "mode": {
           "default": "code",
-          "description": "Show a completion code or redirect to another site.",
+          "description": "Show a completion code or redirect to another site. A platform that expects its own study-wide code can use `study_code`, or redirect mode with its code in `redirect_url` (for example Prolific's `cc=`).",
           "enum": [
             "code",
             "redirect"
@@ -145,8 +146,22 @@
             }
           ],
           "default": null,
-          "description": "Redirect target when mode is redirect.",
+          "description": "Redirect target when mode is redirect: https, or http for localhost. The session's completion code is added as the query parameter `code`.",
           "title": "Redirect Url"
+        },
+        "study_code": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]{4,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "One code shown to every participant who completes (letters, digits, - and _; 4 to 40 characters), for platforms that give a single study-wide completion code. When set it replaces the per-session code (in redirect mode it is the `code` added to the address). Unset: each session gets its own code, which the researcher checks with `python -m cli completion-codes`.",
+          "title": "Study Code"
         }
       },
       "title": "Completion",
@@ -545,12 +560,14 @@
         "experiment_param": {
           "default": "experiment_id",
           "description": "URL parameter with the experiment ID.",
+          "pattern": "^[A-Za-z0-9_.-]{1,50}$",
           "title": "Experiment Param",
           "type": "string"
         },
         "id_param": {
           "default": "participant_id",
           "description": "URL parameter with the participant ID.",
+          "pattern": "^[A-Za-z0-9_.-]{1,50}$",
           "title": "Id Param",
           "type": "string"
         }

@@ -16,6 +16,16 @@ const API_URL = `http://127.0.0.1:${API_PORT}`
 const WEB_URL = `http://127.0.0.1:${WEB_PORT}`
 const DB_FILE = join(tmpdir(), `studyrig-e2e-${API_PORT}.db`)
 
+// A second API and site for the redirect variant (embed.spec.js): one study whose config
+// redirects at the end and renames the link parameters. It is separate so the studies list
+// of the main servers keeps showing just the two demos. Its ports are the main ones plus one.
+const REDIRECT_API_PORT = API_PORT + 1
+const REDIRECT_WEB_PORT = WEB_PORT + 1
+const REDIRECT_API_URL = `http://127.0.0.1:${REDIRECT_API_PORT}`
+const REDIRECT_WEB_URL = `http://127.0.0.1:${REDIRECT_WEB_PORT}`
+const REDIRECT_DB_FILE = join(tmpdir(), `studyrig-e2e-${REDIRECT_API_PORT}.db`)
+const REDIRECT_DIST = join(tmpdir(), `studyrig-e2e-dist-${REDIRECT_WEB_PORT}`)
+
 export default defineConfig({
   testDir: './e2e',
   // One worker: the tests share one API and one database, and each session is a long walk.
@@ -48,6 +58,29 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120_000,
       env: { VITE_API_URL: API_URL },
+    },
+    {
+      command:
+        `rm -f '${REDIRECT_DB_FILE}' && uv run alembic upgrade head && ` +
+        `uv run uvicorn api.main:app --host 127.0.0.1 --port ${REDIRECT_API_PORT}`,
+      cwd: '..',
+      url: `${REDIRECT_API_URL}/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        DATABASE_URL: `sqlite:///${REDIRECT_DB_FILE}`,
+        STUDY_CONFIGS: 'web/e2e/fixtures/redirect_demo.yaml',
+        CORS_ORIGINS: REDIRECT_WEB_URL,
+      },
+    },
+    {
+      command:
+        `npx vite build --outDir '${REDIRECT_DIST}' --emptyOutDir && ` +
+        `npx vite preview --bypass-lock --outDir '${REDIRECT_DIST}' --host 127.0.0.1 --port ${REDIRECT_WEB_PORT} --strictPort`,
+      url: REDIRECT_WEB_URL,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { VITE_API_URL: REDIRECT_API_URL },
     },
   ],
 })

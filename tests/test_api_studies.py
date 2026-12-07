@@ -16,6 +16,8 @@ from tests.test_api_participant import Api, auth, build_api, check_no_answer_key
 TOKEN = "researcher-secret-for-tests"
 HEADER = {"X-Researcher-Token": TOKEN}
 
+COMPLETION_SECRET = "COMPLETION_SECRET_FOR_TESTS_0123456789"  # live studies need one
+
 
 @pytest.fixture
 def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Api:
@@ -32,6 +34,7 @@ def live_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, token: str | None)
         study_configs="config/strategy_demo.yaml,config/hints_demo.yaml",
         study_root=str(root),
         git_commit="abc123",
+        completion_secret=COMPLETION_SECRET,
         **extra,
     )
     api.app = create_app(api.settings)
@@ -149,6 +152,7 @@ def test_live_without_a_configured_token_refuses_everyone(
         database_url=base.url,
         study_configs="config/strategy_demo.yaml",
         study_root=str(root),
+        completion_secret=COMPLETION_SECRET,
     )
     app = create_app(settings)
     api = base
@@ -239,6 +243,7 @@ def _live_app_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, token: str):
             study_configs="config/strategy_demo.yaml",
             study_root=str(root),
             researcher_token=token,
+            completion_secret=COMPLETION_SECRET,
         )
         app = create_app(settings)
     finally:

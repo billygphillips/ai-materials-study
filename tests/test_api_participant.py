@@ -143,7 +143,7 @@ def walk(
             resumed = api.client.get("/api/session", headers=auth(token))
             assert resumed.status_code == 200
             check_response(resumed, token)
-            assert resumed.json() == {"revision": revision, "state": state}
+            assert resumed.json() == {"revision": revision, "state": state, "completion": None}
     return steps, kinds
 
 
@@ -768,6 +768,7 @@ def live_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Api:
         database_url=api.url,
         study_configs="config/strategy_demo.yaml,config/hints_demo.yaml",
         study_root=str(root),
+        completion_secret="COMPLETION_SECRET_FOR_TESTS_0123456789",
     )
     api.settings = settings
     api.app = create_app(settings)

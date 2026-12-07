@@ -22,7 +22,7 @@ from api.routes_dashboard import router as dashboard_router
 from api.routes_participant import router as participant_router
 from api.routes_studies import router as studies_router
 from api.settings import Settings
-from api.studies import load_studies
+from api.studies import StudyLoadError, load_studies
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +62,17 @@ def create_app(
     ):
         logger.error(
             "a study is live but RESEARCHER_TOKEN is not set: the studies list refuses everyone"
+        )
+    live = any(s.config.mode == "live" for s in app.state.studies.values())
+    if settings.completion_secret is None:
+        if live:
+            # Without it every completion code could be worked out from a copy of the database.
+            raise StudyLoadError(
+                "cannot start: a study is live but COMPLETION_SECRET is not set "
+                "(at least 16 characters; see docs/deploy.md)"
+            )
+        logger.warning(
+            "COMPLETION_SECRET is not set: completion codes are not protected (fine for a demo)"
         )
     app.state.start_limiter = SlidingWindowLimiter(window_seconds=3600)
     app.state.simulation_limiter = SlidingWindowLimiter(window_seconds=3600)
