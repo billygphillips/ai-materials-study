@@ -8,6 +8,7 @@ and config hash; the same config again reuses its row).
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +21,8 @@ from api.settings import Settings
 from engine.config import StudyConfig, load_config
 from engine.design import Cell, build_cells
 from engine.validate import validate_study
+
+logger = logging.getLogger(__name__)
 
 
 class StudyLoadError(RuntimeError):
@@ -52,8 +55,15 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
             problems.append(f"study_id {config.study_id!r} is listed more than once")
         seen.add(config.study_id)
     if problems:
+        # One log line per problem, so a refused launch (for example a live study with
+        # invented materials) is visible in the server log, not only in the traceback.
+        for problem in problems:
+            logger.error("study not loaded, app will not start: %s", problem.replace("\n", " "))
         raise StudyLoadError("cannot start, invalid study config:\n" + "\n".join(problems))
 
+    # TODO(#83): once studies can supply their own consent and debrief text, refuse a
+    # `mode: live` study here (and in the launch guard in engine/validate.py) while that text is
+    # still the built-in default from engine/step_text.py. Until then live studies use the default.
     loaded: dict[str, LoadedStudy] = {}
     with Session(engine) as db, db.begin():
         for config in configs:

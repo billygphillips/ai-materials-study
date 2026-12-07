@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; done, PR #52 merged), #57 (aid source field; done, PR #78 merged), #67 (C4, instructions built from the config; PR #80 open, review changes applied), #76 (C5, attention item blends in; PR open), #25 and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
+**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; done, PR #52 merged), #57 (aid source field; done, PR #78 merged), #67 (C4, instructions built from the config; PR #80 open, review changes applied), #76 (C5, attention item blends in; PR open), #25 (C7, API respects demo and live mode; PR open) and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs scaffold (#59, `docs-site/`, CI job `docs`, Pages deploy) is in review; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#25)
+- Done (branch `feat/api-modes`): `GET /api/session/explain` (demo and `explain_mode` only; 403 in live; no answer keys), startup ERROR log lines for refused studies, `explain_purpose` in `engine/step_text.py`, tests for every criterion in both modes (live session walk uses a tmp copy of the demo files with `is_fake` flipped), decision in `docs/architecture.md`. The mode fields (`mode`, `is_demo`, `explain_mode`) were already in `PublicState`. Learning note C7 in `private/LEARNING_NOTES.md`.
+- Not done: the criterion that a live study refuses to start on the default consent or debrief text waits for #83 (TODO in `api/studies.py`, note posted on #83).
+- Next: #83 (study-supplied step text, then add the live refusal), #53.
+
+### Earlier session (drafted text)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#68)
 - Done (branch `feat/drafted-text`): all `TODO(Billy)` placeholders replaced with drafts. Both demo configs have a researcher `title`, `public_description` and two comprehension questions with four options and answers (checked against the generated instructions by tests). New `engine/step_text.py` drafts the text of the consent, comprehension, recall, feedback, final-question, complete (debrief) and screened-out steps (no config override yet; only `flow.instructions_text` exists). README, `web/index.html` and `web/src/App.jsx` say StudyRig. Test: hints_demo questions and every text the unaided group sees contain no aid wording. `engine/validate.py`: word boundary in the letter rule, "the option labelled C" caught, `_names_option_by_letter_or_position`. Config hashes changed (see CHANGELOG); schema unchanged. Strings listed on #69.
 - Next: #25 (API and UI respect demo and live mode). Real studies need their own ethics-approved consent text; there is no config field for it yet.

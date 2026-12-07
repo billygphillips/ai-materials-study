@@ -38,6 +38,7 @@ from engine.state import (
     make_state,
     public_state,
 )
+from engine.step_text import explain_purpose
 
 router = APIRouter(prefix="/api", tags=["participant"])
 bearer = HTTPBearer(auto_error=False, description="The session token returned by the start route.")
@@ -105,6 +106,22 @@ class StartResponse(SessionResponse):
     token: str = Field(
         description="The session token. Shown only once: keep it to resume the session."
     )
+
+
+class ExplainRecord(BaseModel):
+    """One recorded response, as explain mode shows it. Never the answer key or the score."""
+
+    step_kind: str
+    task_type: str | None
+    aided: bool | None
+    aid_source: str | None
+    response_ms: int | None
+
+
+class ExplainResponse(BaseModel):
+    step_kind: str = Field(description="The step the participant is on.")
+    purpose: str = Field(description="What this step is for, in plain words.")
+    recorded: list[ExplainRecord] = Field(description="What has been recorded so far.")
 
 
 class ErrorBody(BaseModel):
@@ -275,6 +292,41 @@ def get_session(row: SessionRow, response: Response) -> SessionResponse:
     response.headers["Cache-Control"] = "no-store"
     state = _load_state(row)
     return SessionResponse(revision=state.revision, state=public_state(state))
+
+
+@router.get(
+    "/session/explain",
+    response_model=ExplainResponse,
+    responses={
+        403: {"model": ErrorBody, "description": "Explain mode is off (always in live mode)."},
+        **_ERRORS,
+    },
+    summary="Explain mode data for the current step",
+    description="Demo mode only, and only when the study has explain_mode on: what the current "
+    "step is for and what has been recorded so far (no answer keys, no scores). In live mode "
+    "this is always 403, whatever the stored state says.",
+)
+def get_explain(row: SessionRow, response: Response) -> ExplainResponse:
+    response.headers["Cache-Control"] = "no-store"
+    state = _load_state(row)
+    # The engine already forces explain_mode off in live mode; the mode check is a second lock
+    # in case a state ever says otherwise.
+    if state.config.mode != "demo" or not state.config.explain_mode:
+        raise HTTPException(status_code=403, detail="explain mode is not available in this study")
+    return ExplainResponse(
+        step_kind=state.current_step.kind,
+        purpose=explain_purpose(state.current_step.kind),
+        recorded=[
+            ExplainRecord(
+                step_kind=r.step_kind,
+                task_type=r.task_type,
+                aided=r.aided,
+                aid_source=r.aid_source,
+                response_ms=r.response_ms,
+            )
+            for r in state.responses
+        ],
+    )
 
 
 @router.post(
