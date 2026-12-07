@@ -376,8 +376,8 @@ def get_explain(row: SessionRow, response: Response) -> ExplainResponse:
     return ExplainResponse(
         step_kind=state.current_step.kind,
         purpose=explain_purpose(state.current_step.kind),
-        decisions=explain_decisions(state.config, state.current_step.kind),
-        decisions_by_kind=explain_decisions_by_kind(state.config),
+        decisions=explain_decisions(state.config, state.current_step.kind, state.demo_chosen),
+        decisions_by_kind=explain_decisions_by_kind(state.config, state.demo_chosen),
         recorded=[
             ExplainRecord(
                 step_kind=r.step_kind,

@@ -1029,3 +1029,13 @@ def test_explain_decisions_are_the_same_at_every_item_so_the_attention_item_is_n
         body = {**body, "revision": advanced["revision"]}
         state = advanced["state"]
     assert len(lists) > 2 and all(x == lists[0] for x in lists)
+
+
+def test_explain_decisions_use_the_session_state_for_a_chosen_condition(api: Api) -> None:
+    chosen = api.start("hints_demo", chosen_condition="no_hint").json()
+    plain = api.start("hints_demo", participant_id="other-person").json()
+    for body, expect_chosen in ((chosen, True), (plain, False)):
+        data = api.client.get("/api/session/explain", headers=auth(body["token"])).json()
+        text = " ".join(data["decisions_by_kind"]["instructions"])
+        assert ("was chosen" in text) is expect_chosen
+        assert ("not a choice made by the participant" in text) is not expect_chosen

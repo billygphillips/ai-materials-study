@@ -179,9 +179,15 @@ def _design_line(config: StudyConfig) -> str:
     )
 
 
-def _counterbalancing_line(config: StudyConfig) -> str:
+def _counterbalancing_line(config: StudyConfig, demo_chosen: bool = False) -> str | None:
     design = config.design
     if design.type == "between":
+        if demo_chosen:
+            return (
+                "Counterbalancing: in a real study the server balances how many participants go "
+                "into each condition. In this demo session the condition was chosen, so this "
+                "session is left out of any analysis."
+            )
         return (
             "Counterbalancing: the server balances how many participants go into each "
             "condition, using a counter, not a choice made by the participant or the researcher."
@@ -189,12 +195,15 @@ def _counterbalancing_line(config: StudyConfig) -> str:
     parts = []
     if design.condition_assignment == "balanced_per_task":
         parts.append("which task types come with the aid is balanced across participants")
-    if design.task_order == "latin_square":
-        parts.append("the order of the task types is rotated (a Latin square)")
-    else:
-        parts.append("the task types always come in the same order")
+    if len(design.task_types) > 1:
+        if design.task_order == "latin_square":
+            parts.append("the order of the task types is rotated (a Latin square)")
+        else:
+            parts.append("the task types always come in the same order")
     if design.starting_condition == "balanced":
         parts.append("whether the first block has the aid is balanced")
+    if not parts:
+        return None
     return "Counterbalancing: " + "; ".join(parts) + "."
 
 
@@ -223,7 +232,7 @@ def _aid_label_line(config: StudyConfig) -> str:
     )
 
 
-def explain_decisions(config: StudyConfig, kind: str) -> list[str]:
+def explain_decisions(config: StudyConfig, kind: str, demo_chosen: bool = False) -> list[str]:
     """The design decisions a step of this kind reflects, in plain words, for explain mode.
 
     Generated from the config, so two studies can differ. Depends only on the config and the
@@ -235,9 +244,13 @@ def explain_decisions(config: StudyConfig, kind: str) -> list[str]:
     elif kind == "instructions":
         lines = [
             _design_line(config),
-            _counterbalancing_line(config),
-            "The instructions are built from the study's config, so every participant in a "
-            "condition reads the same words.",
+            _counterbalancing_line(config, demo_chosen),
+            (
+                "The instructions text is written by the study."
+                if config.flow.instructions_text is not None
+                else "The built-in instructions are built from the study's config, so every "
+                "participant in a condition reads the same words."
+            ),
         ]
     elif kind == "practice":
         lines = [
@@ -254,7 +267,7 @@ def explain_decisions(config: StudyConfig, kind: str) -> list[str]:
                 lines.append(
                     f"Attempt limit: a participant who has not passed after {check.max_attempts} "
                     f"{'attempt' if check.max_attempts == 1 else 'attempts'} is stopped, so "
-                    "nobody reaches the scored puzzles without having understood the task."
+                    "nobody reaches the scored puzzles without passing the check."
                 )
             else:
                 lines.append(
@@ -263,7 +276,7 @@ def explain_decisions(config: StudyConfig, kind: str) -> list[str]:
     elif kind == "aid":
         lines = [
             _aid_label_line(config),
-            _counterbalancing_line(config),
+            _counterbalancing_line(config, demo_chosen),
             f"Aid display: {_aid_display(config)}",
         ]
     elif kind == "example":
@@ -280,8 +293,14 @@ def explain_decisions(config: StudyConfig, kind: str) -> list[str]:
         ]
         if config.checks.attention_item:
             lines.append(
-                "Attention item: one scored puzzle is a check that people are reading. It looks "
-                "like the other puzzles, so it does not stand out, and its position is not shown."
+                "Attention item: one of the puzzles checks that people are reading. It is "
+                "numbered and shown like the others, and its position is not given in advance. "
+                "It is not scored and is not part of the accuracy analysis."
+                + (
+                    " Failing it is one of the exclusion rules, fixed in advance."
+                    if "failed_attention_item" in config.exclusions
+                    else ""
+                )
             )
         if config.materials.aid_display in ("with_each_item", "both"):
             lines.append(_aid_label_line(config))
@@ -291,7 +310,12 @@ def explain_decisions(config: StudyConfig, kind: str) -> list[str]:
             "The free-text answer is stored for the researcher to read and is not scored.",
         ]
     elif kind == "feedback":
-        lines = ["Feedback here is a pause between blocks, so it says nothing about results."]
+        lines = [
+            "The feedback text is written by the study."
+            if config.flow.step_text.feedback is not None
+            else "The built-in feedback message is a pause between blocks and says nothing "
+            "about results."
+        ]
     elif kind == "final":
         lines = ["The closing questions are stored with the session and are not scored."]
     elif kind == "complete":
@@ -318,5 +342,7 @@ def _aid_display(config: StudyConfig) -> str:
 STEP_KINDS = tuple(_PURPOSES)
 
 
-def explain_decisions_by_kind(config: StudyConfig) -> dict[str, list[str]]:
-    return {kind: explain_decisions(config, kind) for kind in STEP_KINDS}
+def explain_decisions_by_kind(
+    config: StudyConfig, demo_chosen: bool = False
+) -> dict[str, list[str]]:
+    return {kind: explain_decisions(config, kind, demo_chosen) for kind in STEP_KINDS}

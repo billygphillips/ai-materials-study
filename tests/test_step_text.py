@@ -410,3 +410,65 @@ def test_aid_label_is_shown_and_source_is_not_named() -> None:
     line = next(x for x in explain_decisions(config, "aid") if x.startswith("Aid and its origin"))
     assert f"'{config.materials.aid_label}'" in line
     assert "not shown to them" in line
+
+
+def _with(config, **flow_updates):
+    return config.model_copy(update={"flow": config.flow.model_copy(update=flow_updates)})
+
+
+def test_attention_line_is_true_and_never_calls_the_item_scored_or_hidden() -> None:
+    config, _ = load("strategy_demo")
+    line = next(x for x in explain_decisions(config, "item") if x.startswith("Attention item"))
+    assert "It is not scored" in line and "scored puzzle" not in line
+    assert "does not stand out" not in line and "looks like" not in line
+    assert "exclusion" in line  # strategy_demo lists failed_attention_item
+
+
+def test_comprehension_line_claims_only_passing_the_check() -> None:
+    config, _ = load("strategy_demo")
+    text = " ".join(explain_decisions(config, "comprehension"))
+    assert "without passing the check" in text and "understood" not in text
+    one = _with(
+        config,
+        comprehension_check=config.flow.comprehension_check.model_copy(update={"max_attempts": 1}),
+    )
+    assert "after 1 attempt is stopped" in " ".join(explain_decisions(one, "comprehension"))
+
+
+def test_demo_chosen_between_session_does_not_claim_no_choice() -> None:
+    config, _ = load("hints_demo")
+    normal = " ".join(explain_decisions(config, "instructions"))
+    chosen = " ".join(explain_decisions(config, "instructions", demo_chosen=True))
+    assert "not a choice made by the participant" in normal
+    assert "not a choice" not in chosen and "was chosen" in chosen
+
+
+def test_overridden_feedback_and_instructions_get_neutral_lines() -> None:
+    config, _ = load("strategy_demo")
+    text = "A study's own words that are long enough to pass validation."
+    over = _with(
+        config,
+        instructions_text=text,
+        step_text=config.flow.step_text.model_copy(update={"feedback": text}),
+    )
+    assert any("written by the study" in x for x in explain_decisions(over, "instructions"))
+    assert not any("built-in" in x for x in explain_decisions(over, "instructions"))
+    assert explain_decisions(over, "feedback") == ["The feedback text is written by the study."]
+    assert "built-in" in explain_decisions(config, "feedback")[0]
+
+
+def test_counterbalancing_wording_for_one_task_type_and_fixed_order() -> None:
+    config, _ = load("strategy_demo")
+    fixed = config.model_copy(
+        update={"design": config.design.model_copy(update={"task_order": "fixed"})}
+    )
+    assert any("always come in the same order" in x for x in explain_decisions(fixed, "aid"))
+    one = config.model_copy(
+        update={
+            "design": config.design.model_copy(
+                update={"task_order": "fixed", "task_types": config.design.task_types[:1]}
+            )
+        }
+    )
+    text = " ".join(explain_decisions(one, "aid"))
+    assert "order" not in text.split("Counterbalancing")[1].split("Aid display")[0]
