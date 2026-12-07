@@ -24,6 +24,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import APIKeyHeader
 
+from api.clientip import client_ip
 from api.models import StudySession
 from api.routes_participant import (
     _ERRORS,
@@ -100,7 +101,7 @@ def start_agent_session(
     study_id: str, body: StartRequest, request: Request, response: Response, db: DbSession
 ) -> StartResponse:
     loaded = loaded_study(request, study_id)
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     limit = request.app.state.settings.agent_starts_per_hour
     if not request.app.state.start_limiter.allow(f"agent|{study_id}|{ip}", limit):
         raise HTTPException(

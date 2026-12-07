@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from sqlalchemy.orm import Session
 
 from api import repository as repo
+from api.clientip import client_ip
 from api.completion import CompletionInfo, completion_info
 from api.models import Study, StudySession
 from api.studies import LoadedStudy
@@ -53,6 +54,9 @@ MAX_TOKEN_CHARS = 200  # real tokens are 43 characters; longer is junk, refused 
 
 
 # Request and response shapes ---------------------------------------------------------
+
+
+NOT_ALLOWED = "this study is not open to this participant id"
 
 
 def _clean_id(value: str) -> str:
@@ -230,7 +234,8 @@ SessionRow = Annotated[StudySession, Depends(get_session_row)]
     responses={
         403: {
             "model": ErrorBody,
-            "description": "Choosing a condition is not allowed in live mode.",
+            "description": "Choosing a condition is not allowed in live mode, or the "
+            "participant id is not on the study's allowlist.",
         },
         404: {"model": ErrorBody, "description": "Unknown study."},
         429: {"model": ErrorBody, "description": "Too many starts from this address."},
@@ -246,13 +251,17 @@ def start_session(
 ) -> StartResponse:
     app = request.app
     loaded = loaded_study(request, study_id)
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     if not app.state.start_limiter.allow(
         f"{study_id}|{ip}", loaded.config.caps.starts_per_ip_per_hour
     ):
         raise HTTPException(
             status_code=429, detail="too many session starts from this address; try again later"
         )
+    # After the rate limit, so guessing ids is limited too. The same neutral answer for every
+    # id that is not listed: no hint about the list, its size or near misses.
+    if loaded.allowed_ids is not None and body.participant_id not in loaded.allowed_ids:
+        raise HTTPException(status_code=403, detail=NOT_ALLOWED)
     participant_type = "human_demo" if loaded.config.mode == "demo" else "human"
     return create_participant_session(request, response, db, loaded, body, participant_type)
 

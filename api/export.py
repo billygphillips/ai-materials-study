@@ -382,6 +382,8 @@ def redacted_config(config: StudyConfig) -> dict[str, Any]:
         participants["completion"]["study_code"] = WITHHELD
     if participants.get("allowlist") is not None:
         participants["allowlist"] = WITHHELD
+    if participants.get("allowlist_file") is not None:
+        participants["allowlist_file"] = WITHHELD
     check = data["flow"].get("comprehension_check")
     if check:
         for question in check["questions"]:

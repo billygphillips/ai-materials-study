@@ -23,6 +23,12 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#53)
+- Done (branch `feat/client-ip-allowlist`): `api/clientip.py` (one helper for every per-address limit; `CLIENT_IP_MODE` `direct` default, `forwarded_rightmost` + `TRUSTED_PROXIES`, `header` + `CLIENT_IP_HEADER`; Render uses `CF-Connecting-IP` from `render.yaml`; never the left-most `X-Forwarded-For`; fallback to the socket peer; IPv6 by /64; uvicorn `--no-proxy-headers`, `FORWARDED_ALLOW_IPS` removed); allowlist enforced on the participant start (403, neutral message), inline or `participants.allowlist_file` (`engine/allowlist.py`, read at startup, checked by `cli validate`), kept out of the export; tests (`tests/test_client_ip.py`); `docs/deploy.md` (Render's documentation with URLs, the manual live check), `docs/data_governance.md`, decision in `docs/architecture.md`, CHANGELOG, learning note C18.
+- Not done: the live check on Render (nothing was sent to the live API; the procedure is in `docs/deploy.md`, for the Architect to run with Billy's OK; result to be recorded there). The "validation refuses a live config with an allowlist" refusal named in the issue did not exist, so nothing was removed. Render's official reference pages say nothing on client-IP headers; the facts come from Render's own articles.
+- Next: run the live check, then #55, #72 (docker-compose keeps the `direct` default), the Power section.
+
+### Earlier session (#114)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#114)
 - Done (branch `feat/dashboard-sections`): dashboard Setup, Data and Export (`api/routes_dashboard.py` routes `/setup`, `/data`, `/export`; `api/export.py` builds the zip with a data dictionary generated from model field descriptions; `info` descriptions on the `sessions` columns), pages `SetupPage`, `DataPage`, `ExportPage`, tour of 10 steps, `/studies/:id` redirects to `/setup`, tests (`tests/test_dashboard_sections.py`, unit, `web/e2e/dashboard.spec.js`), docs page `export.md`, decision in `docs/architecture.md`.
 - Not done: Power (split off into its own follow-up issue; the section is still one sentence); the docs-site data dictionary page is still a stub (the dictionary is in the bundle); no `cli export` command.

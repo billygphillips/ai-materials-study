@@ -25,6 +25,8 @@ with its access log turned off (`--no-access-log`), so it writes no per-request 
 error logs are kept. The hosting provider (Render) may keep its own request logs, which include
 client IP addresses and paths, under its own retention; the app cannot see or delete them. A real
 study should check its provider's log retention and set it to match the study's retention.
+The address is found by `api/clientip.py` (see `docs/deploy.md`, "Client IP and the start rate limit"); an IPv6 address is reduced to its /64 network before it is used as a key, and it is never written anywhere.
+The participant allowlist (`participants.allowlist` or `allowlist_file`) holds the ids you recruited, which may be platform ids that identify people to you. It lives only in the config or the file on the server, is not exported or sent to the browser, and is not in the database. Keep a file with real ids out of the repository.
 Participants are told not to type personal details.
 
 All of it is in the database named by `DATABASE_URL` (managed Postgres on the Render deployment).
