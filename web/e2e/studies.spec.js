@@ -13,8 +13,8 @@ test('demo copy: the table lists the demo studies with their counts', async ({ p
   await expect(rows.filter({ hasText: 'arms_demo' })).toContainText('No aid')
   await expect(rows.filter({ hasText: 'strategy_demo' })).toContainText('Within-subjects')
   await expect(rows.filter({ hasText: 'hints_demo' })).toContainText('Between-subjects')
-  await expect(rows.first()).toContainText('vs No aid')
-  await expect(rows.first()).toContainText('Demo')
+  await expect(rows.filter({ hasText: 'strategy_demo' })).toContainText('vs No aid')
+  await expect(rows.filter({ hasText: 'strategy_demo' })).toContainText('Demo')
 
   // Starting a preview session adds one to the count.
   const row = rows.filter({ hasText: 'hints_demo' })

@@ -407,6 +407,14 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
   page.on('request', (request) => {
     if (request.url().includes('/api/session/explain')) explainCalls.push(request)
   })
+  // What the explain route says about the session, in the order it said it. The attention item
+  // falls at a random place, so it is found from these records (step: "attention") and never
+  // by its position among the puzzles.
+  const explained = []
+  page.on('response', async (response) => {
+    if (!response.url().includes('/api/session/explain') || !response.ok()) return
+    explained.push(await response.json())
+  })
   await begin(page, 'strategy_demo')
   const toggle = page.getByRole('switch', { name: 'Explain mode' })
   await expect(toggle).toBeVisible()
@@ -483,13 +491,20 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
     const before = await position(page)
     await answerStep(page, 'strategy_demo')
     await waitForChange(page, before)
-    await expect(panel.locator('p').first()).not.toHaveText('Loading…')
+    // The panel asks again for the new step; wait for its answer before reading it.
+    await expect(panel.getByRole('heading', { name: 'What this step is for' })).toBeVisible()
   }
   expect(sawRecord).toBe(true)
   expect(itemLists.length).toBeGreaterThan(2)
   expect(new Set(itemLists).size).toBe(1)
-  // The answered attention item is named only under the earlier-step label. It is seen only
-  // when another puzzle follows it (its place is random), so the API test covers that label.
+  // The attention item is named once it has been answered, wherever it fell: the last answer
+  // the route gave holds exactly one such record, and no earlier answer held more than one.
+  await expect.poll(() => explained.length).toBeGreaterThan(0)
+  const named = (data) => data.recorded.filter((r) => r.step === 'attention')
+  for (const data of explained) expect(named(data).length).toBeLessThanOrEqual(1)
+  await expect.poll(() => named(explained[explained.length - 1]).length).toBe(1)
+  // An item screen shows an attention record only under the earlier-step label (checked in the
+  // loop above), so it never says which puzzle is the check before the answer.
   // Every request carried the token in the header only.
   for (const call of explainCalls) expect(call.url()).not.toMatch(/token|Bearer/i)
   // Switching off removes the panel.
