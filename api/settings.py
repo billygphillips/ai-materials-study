@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     # How often the demo cleanup runs while the API is up (it also runs once at startup).
     # Demo sessions are kept 24 hours (api/cleanup.py), so this is how late a deletion can be.
     demo_cleanup_interval_minutes: int = Field(default=15, ge=1)
+    # Load the shared demo dataset (simulated people and labelled bots, shown by the demo's Data
+    # and Export sections) into the database after startup, for each `mode: demo` study that
+    # has none yet. Never for live studies. On by default; set LOAD_DEMO_DATASET=false to turn
+    # it off (api/demo_dataset.py, docs/deploy.md).
+    load_demo_dataset: bool = True
     # Simulation runs per hour from one address on the dashboard's simulation route (the work
     # is real CPU time on a small server, so it is limited; see api/routes_dashboard.py).
     simulations_per_hour: int = Field(default=60, ge=1)

@@ -118,6 +118,7 @@ def make_app(
         study_configs=",".join(configs),
         study_root=str(study_root),
         agent_token=token,
+        load_demo_dataset=False,  # the builder fills this database itself
     )
     app = _create_app(settings, clock.now, session_seed)
     if unlimited_starts:
