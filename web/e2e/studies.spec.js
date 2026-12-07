@@ -33,7 +33,7 @@ test('demo copy: the table lists the demo studies with their counts', async ({ p
     .filter({ hasText: 'strategy_demo' })
     .getByRole('link', { name: /Open dashboard/ })
     .click()
-  await expect(page).toHaveURL(/\/studies\/strategy_demo$/)
+  await expect(page).toHaveURL(/\/studies\/strategy_demo\/setup$/)
 })
 
 test('demo copy on a phone: rows become cards without side scrolling', async ({ page }) => {

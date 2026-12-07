@@ -29,7 +29,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from engine.quality import apply_exclusions
+from engine.quality import ExclusionResult, apply_exclusions
 from engine.state import SessionState
 
 # Columns of the response table (one row per scored item response).
@@ -82,6 +82,42 @@ class SessionRecord:
     true_arm_effects_pp: dict | None = None
 
 
+def record_rows(record: SessionRecord, verdict: ExclusionResult) -> list[dict]:
+    """The frame rows of one session: one per scored item response, each carrying the
+    session's exclusion verdict. Practice and attention items do not appear."""
+    state = record.state
+    rows: list[dict] = []
+    for response in state.responses:
+        if response.step_kind != "item" or response.is_attention or response.is_practice:
+            continue
+        rows.append(
+            {
+                "participant_id": record.participant_id,
+                "participant_type": record.participant_type,
+                "profile": record.profile,
+                "design": state.config.design.type,
+                "cell_id": state.cell.id,
+                "task_type": response.task_type,
+                "item_id": response.item_id,
+                "aided": bool(response.aided),
+                "correct": bool(response.correct),
+                "response_ms": response.response_ms,
+                "status": state.status,
+                "excluded": verdict.excluded,
+                "exclusion_reasons": "; ".join(r.split(":")[0] for r in verdict.reasons),
+                "bot_flag_score": verdict.quality.bot_flag_score,
+                "true_effect_pp": record.true_effect_pp,
+                "arm": response.arm,
+                "aid_source": response.aid_source,
+            }
+        )
+    return rows
+
+
+def rows_to_frame(rows: Sequence[dict]) -> pd.DataFrame:
+    return pd.DataFrame(list(rows), columns=FRAME_COLUMNS)
+
+
 def sessions_to_frame(records: Sequence[SessionRecord]) -> pd.DataFrame:
     """One row per scored item response, with the engine's exclusion verdict on every row.
 
@@ -94,32 +130,8 @@ def sessions_to_frame(records: Sequence[SessionRecord]) -> pd.DataFrame:
     for group in by_hash.values():
         verdicts = apply_exclusions([r.state for r in group])
         for record, verdict in zip(group, verdicts, strict=True):
-            state = record.state
-            for response in state.responses:
-                if response.step_kind != "item" or response.is_attention or response.is_practice:
-                    continue
-                rows.append(
-                    {
-                        "participant_id": record.participant_id,
-                        "participant_type": record.participant_type,
-                        "profile": record.profile,
-                        "design": state.config.design.type,
-                        "cell_id": state.cell.id,
-                        "task_type": response.task_type,
-                        "item_id": response.item_id,
-                        "aided": bool(response.aided),
-                        "correct": bool(response.correct),
-                        "response_ms": response.response_ms,
-                        "status": state.status,
-                        "excluded": verdict.excluded,
-                        "exclusion_reasons": "; ".join(r.split(":")[0] for r in verdict.reasons),
-                        "bot_flag_score": verdict.quality.bot_flag_score,
-                        "true_effect_pp": record.true_effect_pp,
-                        "arm": response.arm,
-                        "aid_source": response.aid_source,
-                    }
-                )
-    return pd.DataFrame(rows, columns=FRAME_COLUMNS)
+            rows.extend(record_rows(record, verdict))
+    return rows_to_frame(rows)
 
 
 def _percentile_ci(draws: np.ndarray, level: float) -> tuple[float, float]:

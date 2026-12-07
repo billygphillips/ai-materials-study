@@ -189,8 +189,10 @@ def _simulate_one(
             else:
                 task = blocks[step.block_index].task_type if step.block_index is not None else ""
                 p = _baseline(params, task) + person
-                if not step.is_practice and step.aided:
-                    p += (effects[step.arm] + person_effect) / 100
+                if not step.is_practice:
+                    if step.aided:
+                        p += (effects[step.arm] + person_effect) / 100
+                    # Item difficulty applies to every scored item, aided or not.
                     p -= (
                         params.difficulty_slope_pp
                         / 100

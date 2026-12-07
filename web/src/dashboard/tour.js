@@ -13,6 +13,9 @@ export const TOUR_STEPS = [
   { page: 'results', target: 'tour-effect', action: false },
   { page: 'results', target: 'tour-types', action: false },
   { page: 'results', target: 'tour-accuracy', action: false },
+  { page: 'setup', target: 'tour-validation', action: false },
+  { page: 'data', target: 'tour-data-types', action: false },
+  { page: 'export', target: 'tour-export', action: false },
 ].map((step, i) => ({ ...step, ...D.tourSteps[i] }))
 
 export const TOUR_LENGTH = TOUR_STEPS.length

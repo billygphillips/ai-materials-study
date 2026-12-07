@@ -694,3 +694,45 @@ def test_the_studies_and_dashboard_routes_work_for_a_study_with_arms(tmp_path, m
         "/api/studies/arms_demo/simulation", json={"n": 30, "seed": 1, "bootstrap": 100}
     )
     assert sim.status_code == 200 and sim.json()["provenance"]["aid_source"] == "mixed"
+
+
+# ---------------------------------------------------------------- studies without arms simulate as before
+
+
+@pytest.mark.parametrize(
+    "name,digest,rows,correct,estimates",
+    [
+        ("strategy_demo", "8720b1f326a0b555", 171, 84, [1.7241, 7.1429]),
+        ("hints_demo", "fbd1f97dd1e020d0", 230, 101, [-5.877, 1.7857]),
+    ],
+)
+def test_simulated_data_of_studies_without_arms_is_identical_to_before_arms(
+    name, digest, rows, correct, estimates
+):
+    """Pinned against values computed on origin/main before aid arms: any change to the
+    simulator's random draws or probabilities for a study without arms fails here."""
+    import hashlib
+
+    config, _ = load_config(ROOT / f"config/{name}.yaml")
+    with cached_yaml():
+        sim = simulate(
+            config,
+            SimParams(n=30, seed=3, aid_effect_pp=10, inattentive=.1, too_fast=.1, quitting=.1, undeclared_bot=.1),
+            root=ROOT,
+        )  # fmt: skip
+    frame = sessions_to_frame(sim.records)
+    cols = [
+        "participant_id",
+        "cell_id",
+        "task_type",
+        "item_id",
+        "aided",
+        "correct",
+        "response_ms",
+        "excluded",
+    ]
+    assert hashlib.sha256(frame[cols].to_csv(index=False).encode()).hexdigest()[:16] == digest
+    assert (len(frame), int(frame["correct"].sum())) == (rows, correct)
+    assert [
+        round(float(x), 4) for x in analyze(frame, n_boot=200, seed=1)["estimate_pp"]
+    ] == estimates

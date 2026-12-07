@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     # Simulation runs per hour from one address on the dashboard's simulation route (the work
     # is real CPU time on a small server, so it is limited; see api/routes_dashboard.py).
     simulations_per_hour: int = Field(default=60, ge=1)
+    # Data page loads and export downloads per hour from one address (they read every session
+    # of a study, so they are limited too; see api/routes_dashboard.py).
+    reads_per_hour: int = Field(default=30, ge=1)
     # Mixed into the key of every completion code (api/completion.py), so codes cannot be
     # worked out from a copy of the database alone. Required when any study is `mode: live`
     # (the app refuses to start without it); a demo copy may leave it unset (a warning is

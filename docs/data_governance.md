@@ -69,8 +69,8 @@ says; this page is only the template for it. A session is kept until the researc
 ## Who can delete
 
 - Demo: the cleanup job (automatic) or anyone with access to the deployment who runs
-  `cli cleanup-demo`. A visitor cannot delete or export anything through the web.
-- Live: only the person running the deployment, directly in the database. There is no delete
+  `cli cleanup-demo`. A visitor cannot delete anything through the web. On a demo copy the dashboard's Data page and Export download are open to everyone, so they show and export only the shared demo dataset (simulated people and labelled bots, marked `shared_dataset`), never another visitor's session.
+- Live: the Data page and the Export download need the researcher token and cover every session of the study (the export holds participant ids and free text: treat it as personal data). Deletion: only the person running the deployment, directly in the database. There is no delete
   button, no participant-facing deletion route and no researcher dashboard deletion yet.
   Backups made by the hosting provider are outside the app's control.
 
