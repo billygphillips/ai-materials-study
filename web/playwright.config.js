@@ -30,7 +30,7 @@ export default defineConfig({
       // The API with both demo studies and a new, empty database.
       command:
         `rm -f '${DB_FILE}' && uv run alembic upgrade head && ` +
-        `uv run uvicorn api.main:app --host 127.0.0.1 --port ${API_PORT}`,
+        `uv run uvicorn api.main:app --no-access-log --host 127.0.0.1 --port ${API_PORT}`,
       cwd: '..',
       url: `${API_URL}/health`,
       reuseExistingServer: false,

@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#54)
+- Done (branch `feat/demo-data-cleanup`): `api/cleanup.py` deletes `human_demo` sessions older than 24 hours (with responses and events) in demo-mode studies, at startup and every 15 minutes (lifespan task); never live data or the shared dataset (migration `0006` `sessions.shared_dataset`, set by `cli demo-dataset`); `cli cleanup-demo [--dry-run]`; `assign` no longer compares the counter with the cap in demo mode, so the demo cap frees up (counter not reset, balance approximate after deletion); demo consent, debrief and the about data-policy mention deletion; `docs/data_governance.md`, `docs/deploy.md`, `.env.example`, CHANGELOG, decision in `docs/architecture.md`; `tests/test_demo_cleanup.py`. Learning note C15. Strings listed on #69.
+- Not done: the docs-site page `data-governance.md` is still its stub (docs track); no live-data deletion route or dashboard.
+- Next: #58 follow-ups, #89, #90.
+
+### Earlier session (#94)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#94)
 - Done (branch `feat/study-dashboard`): study dashboard with Design and Results and a guided tour (`web/src/dashboard/`), API routes `api/routes_dashboard.py` (design, bounded simulation and planned analysis), `accuracy_by_condition` in `analysis/analyze.py`, `plotly.js-basic-dist-min` 4.3.1, tests (`tests/test_api_dashboard.py`, `web/src/dashboard/dashboard.test.js`, `web/e2e/dashboard.spec.js`), `web/scripts/dashboard-shots.mjs`, decision in `docs/architecture.md`. The e2e ports can be set with `E2E_API_PORT` and `E2E_WEB_PORT`. Learning note E1.
 - Not done: Setup, Data, Power and Export (one sentence each); real sessions in the results; docs walkthrough page.

@@ -55,6 +55,23 @@ uv run python -m cli demo-dataset --database-url sqlite:///demo_dataset.db
 ```
 For each demo study it writes 60 simulated participants (`simulated`, from `analysis/simulate.py`) and 3 bots of each kind (`bot`; the undeclared ones are stored as `human_demo`, so only their flags tell them apart). It refuses a database that is not SQLite, one that already holds sessions, and any study that is `mode: live`; it never reads `DATABASE_URL` from the environment. **Do not point it at the live Render database.** Ship the resulting file with the demo copy (how the demo copy opens it is decided with the demo deployment; this repository only builds the file). The build is reproducible: with the same seed, config and code, two builds hold the same sessions (same participants, orders, answers, times and flags). Only the internal session ids and token hashes are random, because they are secrets. Rebuild it from scratch whenever the config or the engine changes. The built sessions count towards each study's `max_sessions` (60 simulated and 15 bots per study by default, of 300).
 
+## Deleting demo data after 24 hours
+On a demo copy, a visitor's session (`human_demo`) is deleted 24 hours after it started, with its responses and browser events. Only studies with `mode: demo` are touched, and never the shared demo dataset (its sessions are marked `shared_dataset` by `cli demo-dataset`) or any live data. Migration `0006` adds that column; existing rows get false.
+
+The API runs the cleanup once when it starts and then every `DEMO_CLEANUP_INTERVAL_MINUTES` (default 15) in a background task, so a session can outlive 24 hours by up to that interval. A background task is used instead of a check before each session start because it adds no work to a visitor's request and is safe with several requests or API processes: deleting rows that are already gone changes nothing. Failures are logged (`demo cleanup failed`) and the task carries on. A sleeping or restarted service catches up at its next start.
+
+By hand (uses `DATABASE_URL`, or `--database-url`):
+```
+uv run python -m cli cleanup-demo --dry-run   # prints what would be deleted
+uv run python -m cli cleanup-demo --yes     # without --yes (or --dry-run) it refuses
+```
+It prints the target database (password hidden) first and reports the rows it really deleted.
+
+**IP addresses and logs:** the app stores no IP addresses (the start rate limit keeps them in memory only, briefly). The image starts uvicorn with `--no-access-log`, so no per-request lines are written by the app; error logs stay. Render may keep its own request logs with client IPs: a real study should check and set its provider's log retention.
+
+**Older dataset files:** a demo dataset file built before migration `0006` has unmarked rows (`shared_dataset` false), so the cleanup would delete its undeclared bots. Rebuild it with `cli demo-dataset` before the cleanup runs against it.
+In demo mode the session cap counts only sessions that still exist, so deletion frees room. The assignment counter is not reset (it only picks the cell), so after deletions the remaining sessions are not perfectly balanced across conditions. Live caps are unchanged. See `docs/data_governance.md`.
+
 ## Client IP and the start rate limit
 The API limits session starts per client IP. Behind Render's proxy the socket peer is the proxy, so the image runs uvicorn with `--proxy-headers` and `FORWARDED_ALLOW_IPS` (set to `*` in `render.yaml`, which is safe only because the API is reachable solely through Render's proxy). Then uvicorn takes the client address from `X-Forwarded-For`.
 

@@ -29,6 +29,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -131,6 +132,9 @@ class StudySession(Base):
     ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     # The commit of the code that started the session (for provenance); null if unknown.
     git_commit: Mapped[str | None] = mapped_column(String(100), default=None)
+    # True for the sessions of the shared demo dataset (`cli demo-dataset` marks them). The
+    # demo cleanup never deletes them, even the undeclared bots stored as `human_demo`.
+    shared_dataset: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class ResponseRow(Base):

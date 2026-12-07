@@ -22,7 +22,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -294,6 +294,11 @@ def build_demo_dataset(
             dict.fromkeys(BOT_KINDS, bots_per_kind),
             seed=seed,
         )
+
+    # Mark every session of the dataset, so the demo cleanup never deletes it (the undeclared
+    # bots are stored as `human_demo`, like a visitor).
+    with Session(api.app.state.engine) as db, db.begin():  # type: ignore[attr-defined]
+        db.execute(update(StudySession).values(shared_dataset=True))
 
     summary: dict[str, dict[str, int]] = {}
     for name in configs:
