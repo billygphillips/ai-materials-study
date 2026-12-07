@@ -1,8 +1,10 @@
 """The FastAPI app: health endpoints and the participant routes."""
 
+import asyncio
 import logging
 import secrets
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
@@ -11,6 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from api.cleanup import cleanup_loop
 from api.db import make_engine
 from api.middleware import BodySizeLimitMiddleware
 from api.ratelimit import SlidingWindowLimiter
@@ -30,7 +33,17 @@ def create_app(
 ) -> FastAPI:
     # Taking settings as an argument lets tests build an app with their own database.
     settings = settings or Settings()
-    app = FastAPI(title="StudyRig API", version=settings.app_version)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Old demo data is deleted at startup and then periodically (api/cleanup.py).
+        task = asyncio.create_task(cleanup_loop(app, settings.demo_cleanup_interval_minutes * 60))
+        try:
+            yield
+        finally:
+            task.cancel()
+
+    app = FastAPI(title="StudyRig API", version=settings.app_version, lifespan=lifespan)
     engine = make_engine(settings.database_url)
     # Shared with the routes through app.state. load_studies raises (so the app does not
     # start) if a configured study is invalid. The start rate limiter is per process.

@@ -155,8 +155,9 @@ def test_within_design_rejects_aided_condition() -> None:
         demo("strategy_demo", aided_condition="hint")
 
 
-def test_caps_are_enforced() -> None:
-    config = demo("strategy_demo")
+def test_caps_are_enforced_in_live_mode() -> None:
+    # Demo mode decides the cap by counting the sessions that still exist (see test_demo_cleanup).
+    config = demo("strategy_demo").model_copy(update={"mode": "live"})
     cells = build_cells(config)
     last = config.caps.max_sessions - 1
     assert assign(cells, last, config=config).cell in cells
