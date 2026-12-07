@@ -228,6 +228,43 @@ class ScratchPad(FrozenModel):
     )
 
 
+StepTextStr = Annotated[str, AfterValidator(_not_blank), Field(min_length=20, max_length=3000)]
+
+
+class StepText(FrozenModel):
+    """The researcher's own wording for the fixed steps. Each field replaces the built-in text
+    of that step entirely and reaches the participant unchanged (no automatic additions)."""
+
+    consent: StepTextStr | None = Field(
+        default=None,
+        description="Replaces the whole consent text, including the list of what is recorded: "
+        "the researcher then lists what the study stores (the built-in text builds that list "
+        "from this config). Required when mode is live and flow.consent is true. Separate "
+        "paragraphs with a blank line. Null: use the built-in text.",
+    )
+    comprehension: StepTextStr | None = Field(
+        default=None, description="Replaces the text above the comprehension questions."
+    )
+    recall: StepTextStr | None = Field(
+        default=None, description="Replaces the recall question's prompt."
+    )
+    feedback: StepTextStr | None = Field(
+        default=None, description="Replaces the message shown after a block."
+    )
+    final: dict[str, StepTextStr] = Field(
+        default_factory=dict,
+        description="Replaces the text of final questions, by question name. Every name must "
+        "be listed in flow.final_questions.",
+    )
+    complete: StepTextStr | None = Field(
+        default=None,
+        description="Replaces the debrief shown at the end. Required when mode is live.",
+    )
+    screened_out: StepTextStr | None = Field(
+        default=None, description="Replaces the text shown to someone who cannot continue."
+    )
+
+
 class Flow(FrozenModel):
     consent: bool = Field(default=True, description="Show a consent step.")
     comprehension_check: ComprehensionCheck | None = Field(
@@ -250,6 +287,11 @@ class Flow(FrozenModel):
         "which condition should do better, or the aid's source. Separate paragraphs with a "
         "blank line. Null: use the generated text.",
     )
+    step_text: StepText = Field(
+        default_factory=StepText,
+        description="The researcher's own text for the consent, debrief and other fixed steps. "
+        "A live study must supply its consent (when flow.consent is true) and debrief.",
+    )
     recall_question_per_block: bool = Field(
         default=False, description="Ask a recall question after each block."
     )
@@ -257,6 +299,16 @@ class Flow(FrozenModel):
     final_questions: tuple[str, ...] = Field(
         default_factory=tuple, description="Names of questions asked at the end."
     )
+
+    @model_validator(mode="after")
+    def _final_text_names_exist(self) -> Flow:
+        unknown = sorted(set(self.step_text.final) - set(self.final_questions))
+        if unknown:
+            raise ValueError(
+                f"step_text.final names {unknown}, which are not in final_questions "
+                f"{list(self.final_questions)}"
+            )
+        return self
 
 
 class Checks(FrozenModel):
@@ -430,6 +482,24 @@ def validate_config(data: Any, source: str = "<config>") -> tuple[StudyConfig, l
         warnings.append(
             f"{source}: explain_mode is true but mode is live; explain_mode was forced to false"
         )
+    texts = config.flow.step_text
+    if texts.consent is not None and not config.flow.consent:
+        warnings.append(
+            f"{source}: flow.step_text.consent is set but flow.consent is false, so it is ignored"
+        )
+    pad = config.flow.scratch_pad
+    if (
+        config.mode == "live"
+        and texts.consent is not None
+        and pad.enabled
+        and pad.record
+        and "scratch" not in texts.consent.lower()
+    ):
+        warnings.append(
+            f"{source}: the scratch pad is recorded but flow.step_text.consent does not "
+            "mention it; the consent text you supply replaces the built-in list of what is "
+            "recorded, so check that your text covers the scratch pad"
+        )
     check = config.flow.comprehension_check
     if check is not None and check.show_wrong_questions:
         fewest = min(len(q.options) for q in check.questions)
@@ -457,7 +527,12 @@ def load_config(path: str | Path) -> tuple[StudyConfig, list[str]]:
 def config_hash(config: StudyConfig) -> str:
     """SHA-256 of the normalised config. Same settings give the same hash, whatever the YAML
     key order or whitespace. Frozen into each session to prove which config produced it."""
-    normalised = json.dumps(config.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    data = config.model_dump(mode="json")
+    # A study that sets no step text hashes as it did before the field existed, so adding the
+    # optional field did not change the hash of any existing config.
+    if not config.flow.step_text.model_dump(exclude_defaults=True):
+        del data["flow"]["step_text"]
+    normalised = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 
 

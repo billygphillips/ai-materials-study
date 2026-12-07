@@ -3,7 +3,7 @@
 Updated at the end of every session. A fresh session reads this after `AGENTS.md`.
 
 ## Current phase
-**C. Participant API and screens** (see `private/design.md` section 14). Issues: #49 (C0, housekeeping; done, PR #50 merged), #47 (C1, database models and repository; done, PR #51 merged), #48 (C2, participant API; done, PR #52 merged), #57 (aid source field; done, PR #78 merged), #67 (C4, instructions built from the config; PR #80 open, review changes applied), #76 (C5, attention item blends in; PR open), #25 (C7, API respects demo and live mode; PR open) and #26. Phases A and B are complete (2026-12-06): phase B closed 13 / 13 issues, the last being #45 (PR #46).
+**C. Participant API and screens** (see `private/design.md` section 14). Merged: participant API (#48, PR #52), aid source (#57, PR #78), instructions from the config (#67, PR #80), attention item (#76, PR #81), drafted text (#68, PR #82), API demo and live mode (#25, PR #84). In review: studies' own step text (#83, PR #85). In progress: app shell (#86). Next: participant screens (#88), then #87, #58, #89, #90. Phases A and B are complete (2026-12-06).
 
 **Docs track (parallel, from 2026-12-06):** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The app track has priority; the docs scaffold (#59, `docs-site/`, CI job `docs`, Pages deploy) is in review; the docs are capped at the minimum page list; checkpoint on the evening of 2026-12-07 (if the app is late by then, the docs stop where they are).
 
@@ -19,7 +19,15 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - Not done / follow-ups: the API has no route that says whether the copy is demo or live, or lists studies. The shell asks `GET /api/instance` (`{mode, version}`) and shows the neutral live page if that fails, so a demo copy shows the neutral page until the API issue adds it. `npm test` is not in CI (`ci.yml` is outside `web/`). Render's static site needs a rewrite of all paths to `/index.html` for `/s/...` links to work on reload.
 - Next: the API route for instance mode and the studies list, then the screens.
 
-### Earlier session (#25, modes)
+
+### Earlier session (#83, step text)
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#83)
+- Done (branch `feat/study-step-text`): `flow.step_text` (consent, comprehension, recall, feedback, final by name, complete, screened_out) in `engine/config.py`; `engine/step_text.py` returns an override unchanged; the launch guard in `engine/validate.py` refuses live with the default consent (if `flow.consent`) or debrief and the demo note in a live override; warnings for a live consent override that omits a recorded scratch pad and for a consent override with no consent step; `TODO(#83)` removed from `api/studies.py` (the guard already runs at startup); config hash omits an unset `step_text`, so demo hashes are unchanged; schema regenerated; tests; decision in `docs/architecture.md`; CHANGELOG; learning note C8.
+- Not done: nothing from the issue. Live studies using the demo configs must now add `flow.step_text` (tests do this in tmp copies).
+- Next: #53.
+
+
+### Earlier session (C7, API modes)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#25)
 - Done (branch `feat/api-modes`): `GET /api/session/explain` (demo and `explain_mode` only; 403 in live; no answer keys), startup ERROR log lines for refused studies, `explain_purpose` in `engine/step_text.py`, tests for every criterion in both modes (live session walk uses a tmp copy of the demo files with `is_fake` flipped), decision in `docs/architecture.md`. The mode fields (`mode`, `is_demo`, `explain_mode`) were already in `PublicState`. Learning note C7 in `private/LEARNING_NOTES.md`.
 - Not done: the criterion that a live study refuses to start on the default consent or debrief text waits for #83 (TODO in `api/studies.py`, note posted on #83).
@@ -92,7 +100,7 @@ Issues (label `phase-C`): #49 (C0, housekeeping), #47 (C1, database models and r
 Start of phase C, before any React screens:
 1. UI style guide: ported from Billy's draft to git-ignored `private/STYLE.md` (done 2026-12-06); updated with Billy's choice after the mockups.
 2. Static HTML mockups in git-ignored `private/mockups/`, in two rounds: four style variants (font and accent options) of the landing page and one guided-tour step (simulation and results); **Billy picks one**; then a researcher workspace view, a participant puzzle page with the strategy box, and explain mode in the chosen style. Based on Billy's private reference screenshots (never committed). All copy is `TODO(Billy): text`. *(Superseded 2026-12-06: round 1 was rejected; round 1b was approved, and agents now draft all text.)*
-3. **Billy approves the mockups** before React work starts; record the approval here.
+3. **Billy approves the mockups** before React work starts. Approved on 2026-12-06: round 1b (studies list, dashboard Results, docs home and Overview) and round 2 (participant puzzle page, unaided page, explain mode, submit states), all in `private/mockups/round1b/`.
 4. Playwright (`@playwright/test`, dev dependency in `web/`): a screenshot script at 1440px and 390px; Engineers check screenshots against `private/STYLE.md` and the mockups after UI changes and attach them to the pull request.
 
 Practice feedback appears in the public state of the step after the practice item (`practice_feedback` in the public state; the engine fills it from the submit that answered the practice item); the UI for #26 must show it there.
@@ -127,14 +135,18 @@ Main track, phase G: the README links to both the documentation and the demo app
 Billy: after DOC1's pull request has run the `docs` check once, add `docs` to the required checks of the "protect main" ruleset. GitHub Pages is enabled (source: GitHub Actions).
 
 ## Next steps (in order)
-1. PR #52 (C2, participant API; review fixes in 8975fe8, `main` merged in): Reviewer re-review; Architect merges after APPROVE and green CI.
-2. Round 2 mockups (participant puzzle page, explain mode), reviewed by two agents, then Billy's approval.
-3. App track: #57, #67, #68, #25, #53, #54, #55; React work once the mockups are approved (#58 among it).
-4. Docs track, only alongside the app track: #59, #60, #61, #65, #66; later #62, #63, #64, #71 as their features land.
-5. Billy edits drafted text listed in #69. (Name StudyRig and the MIT licence are settled.)
+Reordered on 2026-12-07 so that a study can be taken in the browser and analysed before the application deadline; nothing is dropped, and work continues after submission. All mockups the screens need are approved (see "Planned for phase C"), so #86, #88 and #89 can start.
+1. #83 (studies' own consent and debrief text; PR #85).
+2. Screens: #86 app shell, API client, styles and screenshot script; then #88 participant screens (a full session in the browser; closes #26); #87 API routes for the studies list; #58 studies list; #89 explain mode; #90 embeddable mode.
+3. Analysis: #91 simulated participants and the planned analysis (parameter recovery); #92 power curve and secondary analysis; #93 scripted bots and the demo dataset.
+4. Dashboard: #94 Design and Results with the guided tour; then the other dashboard sections.
+5. Hardening for real studies: #53, #54, #55, #72; language models as participants: #70.
+6. Docs alongside: #60, #61, #65, #66, then #62, #63, #64, #71 as their features land; release #75.
+7. Billy edits drafted text listed in #69.
+
+Work that touches different folders runs in parallel (for example web/ and analysis/ next to engine/ and api/), each Engineer in its own git worktree.
 
 ## Blockers and open questions for Billy
-- Round 2 mockups (participant puzzle page, explain mode) to approve before the participant screens.
 - Drafted text (#68) is listed on #69 for Billy to edit.
 - Starlette's TestClient warns that it prefers `httpx2` over `httpx`; accepted for now; switching needs Billy's approval as a new dev dependency.
 - Billy's private notes are in `~/Projects/private-notes/` (`STYLE.md`, `strategy_and_question_examples.md`, `ui-references/`). Background only: nothing is copied, quoted or closely paraphrased into the repo, issues or pull requests; the Reviewer's local overlap check runs against everything in that folder.
@@ -166,4 +178,4 @@ Billy: after DOC1's pull request has run the `docs` check once, add `docs` to th
 |---|---|---|---|
 | A | 7 / 7 | yes (being rewritten for a beginner) | Complete 2026-12-06; live on Render |
 | B | 13 / 13 | no | Complete 2026-12-06 (checkpoint met, PR #32; last issue #45, PR #46) |
-| C | 2 / 5 so far (#49, PR #50; #47, PR #51) | no | In progress: #48 in review; #25, #26 to do |
+| C | 11 merged so far (#50, #51, #52, #78, #79, #80, #81, #82, #84 and docs #73, #74, #77) | no | In progress: #83 (PR #85), #86; then #88, #87, #58, #89, #90 |

@@ -26,6 +26,15 @@ All notable changes to this project are documented here. The format follows
   and `explain_mode`; a new `GET /api/session/explain` (what the step is for, what has been
   recorded, no answer keys or scores) works in demo mode only and is 403 in live mode; the
   app logs why a live study with invented materials is refused at startup.
+- A study can supply its own text for the fixed steps with `flow.step_text` (`consent`,
+  `comprehension`, `recall`, `feedback`, `final` by question name, `complete` for the debrief
+  and `screened_out`), 20 to 3000 characters each. An override replaces the built-in text
+  entirely and is shown unchanged, so with a consent override the researcher lists what the
+  study records. `mode: live` is now refused by the launch guard (`cli validate` and API
+  startup) while the consent (when `flow.consent` is true) or the debrief is still the built-in
+  default, or contains the demonstration note; a live consent override that does not mention a
+  recorded scratch pad gets a warning. `docs/config.schema.json` regenerated; the demo configs'
+  hashes did not change.
 
 ### Changed
 

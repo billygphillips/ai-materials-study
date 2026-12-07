@@ -139,4 +139,186 @@ def test_instructions_promise_what_the_feedback_step_gives() -> None:
 
     config, _ = load("strategy_demo")
     assert "a short question and a short message" in build_instructions(config)
-    assert feedback_text()  # a message, not scores
+    assert feedback_text(config)  # a message, not scores
+
+
+# Studies supply their own step text (#83) --------------------------------------------------
+
+from engine.config import ConfigError, config_hash, validate_config  # noqa: E402
+from engine.step_text import (  # noqa: E402
+    DEMO_NOTE,
+    complete_text,
+    comprehension_text,
+    consent_text,
+    feedback_text,
+    final_text,
+    recall_text,
+    screened_out_text,
+)
+from engine.validate import _launch_guard  # noqa: E402
+
+OWN = "Text written by the researcher and approved by the ethics board."
+
+
+def _raw(name: str) -> dict:
+    import yaml
+
+    return yaml.safe_load((ROOT / "config" / f"{name}.yaml").read_text())
+
+
+def _with_text(name: str = "strategy_demo", *, mode: str = "demo", **texts):
+    data = _raw(name)
+    data["mode"] = mode
+    if mode == "live":
+        data["explain_mode"] = False
+    data["flow"]["step_text"] = texts
+    return validate_config(data)
+
+
+def test_defaults_are_used_without_overrides() -> None:
+    config, _ = load("strategy_demo")
+    assert config.flow.step_text.model_dump(exclude_defaults=True) == {}
+    assert "voluntary" in consent_text(config)
+    assert "Thank you for taking part" in complete_text(config)
+
+
+def test_every_override_replaces_its_step_text_unchanged() -> None:
+    config, _ = _with_text(
+        consent=OWN + " consent",
+        comprehension=OWN + " comprehension",
+        recall=OWN + " recall",
+        feedback=OWN + " feedback",
+        complete=OWN + " complete",
+        screened_out=OWN + " screened",
+    )
+    assert consent_text(config) == OWN + " consent"
+    assert comprehension_text(config) == OWN + " comprehension"
+    assert recall_text(config) == OWN + " recall"
+    assert feedback_text(config) == OWN + " feedback"
+    assert complete_text(config) == OWN + " complete"
+    assert screened_out_text(config) == OWN + " screened"
+
+
+def test_overrides_reach_the_public_state_unchanged() -> None:
+    config, cells = _with_text(
+        consent="  Paragraph one of the consent.\n\nParagraph two, with <b>tags</b> & symbols.  ",
+        complete=OWN + " complete",
+        recall=OWN + " recall",
+        feedback=OWN + " feedback",
+        comprehension=OWN + " comprehension",
+        screened_out=OWN + " screened",
+    )
+    from engine.design import build_cells
+
+    state = make_state(config, build_cells(config)[0], 1, root=ROOT, now=T0)
+    shown = {}
+    for i, step in enumerate(state.steps):
+        shown.setdefault(step.kind, public_state(state.model_copy(update={"current": i})).text)
+    assert shown["consent"] == config.flow.step_text.consent
+    assert shown["complete"] == OWN + " complete"
+    assert shown["recall"] == OWN + " recall"
+    assert shown["feedback"] == OWN + " feedback"
+    assert shown["comprehension"] == OWN + " comprehension"
+    out = state.model_copy(update={"status": "screened_out"})
+    assert public_state(out).text == OWN + " screened"
+
+
+def test_final_question_override_by_name() -> None:
+    data = _raw("strategy_demo")
+    assert data["flow"]["final_questions"]
+    name = data["flow"]["final_questions"][0]
+    data["flow"]["step_text"] = {"final": {name: OWN + " final"}}
+    config, _ = validate_config(data)
+    assert final_text(config, name) == OWN + " final"
+    data["flow"]["step_text"] = {"final": {"not_asked": OWN + " final"}}
+    with pytest.raises(ConfigError, match="not_asked"):
+        validate_config(data)
+
+
+@pytest.mark.parametrize("field", ["consent", "complete", "recall"])
+@pytest.mark.parametrize("bad", ["", "   \n ", "too short", "x" * 3001])
+def test_step_text_is_validated_like_instructions(field: str, bad: str) -> None:
+    data = _raw("strategy_demo")
+    data["flow"]["step_text"] = {field: bad}
+    with pytest.raises(ConfigError, match=field):
+        validate_config(data)
+
+
+def test_unknown_step_text_field_is_refused() -> None:
+    data = _raw("strategy_demo")
+    data["flow"]["step_text"] = {"consnet": OWN}
+    with pytest.raises(ConfigError):
+        validate_config(data)
+
+
+def test_unset_step_text_leaves_the_config_hash_unchanged() -> None:
+    config, _ = load("strategy_demo")
+    with_text, _ = _with_text(consent=OWN)
+    assert config_hash(config) != config_hash(with_text)
+    # The committed demo hashes (recorded in the CHANGELOG) did not move.
+    assert config_hash(config).startswith("468976afc9c5")
+
+
+def test_demo_note_not_added_to_an_override_in_either_mode() -> None:
+    demo, _ = _with_text(consent=OWN, complete=OWN + " complete")
+    live, _ = _with_text(mode="live", consent=OWN, complete=OWN + " complete")
+    for config in (demo, live):
+        assert DEMO_NOTE not in consent_text(config)
+        assert DEMO_NOTE not in complete_text(config)
+    # and the built-in live text has none either
+    built_in = load("strategy_demo")[0].model_copy(update={"mode": "live"})
+    assert DEMO_NOTE not in consent_text(built_in) + complete_text(built_in)
+
+
+def test_launch_guard_refuses_live_with_default_consent_or_debrief() -> None:
+    both, _ = _with_text(mode="live")
+    errors = _launch_guard(both, None, None)
+    assert len(errors) == 2
+    assert "consent text is still the built-in default" in errors[0]
+    assert "flow.step_text.consent" in errors[0]
+    assert "debrief text is still the built-in default" in errors[1]
+    only_debrief, _ = _with_text(mode="live", consent=OWN)
+    assert len(_launch_guard(only_debrief, None, None)) == 1
+    only_consent, _ = _with_text(mode="live", complete=OWN)
+    assert "consent" in _launch_guard(only_consent, None, None)[0]
+    ok, _ = _with_text(mode="live", consent=OWN, complete=OWN)
+    assert _launch_guard(ok, None, None) == []
+
+
+def test_launch_guard_does_not_ask_for_consent_text_when_there_is_no_consent_step() -> None:
+    data = _raw("strategy_demo")
+    data.update(mode="live", explain_mode=False)
+    data["flow"].update(consent=False, step_text={"complete": OWN})
+    config, _ = validate_config(data)
+    assert _launch_guard(config, None, None) == []
+
+
+def test_launch_guard_refuses_the_demo_note_in_a_live_override() -> None:
+    config, _ = _with_text(
+        mode="live", consent=OWN + " " + DEMO_NOTE, complete=OWN + " " + DEMO_NOTE
+    )
+    errors = _launch_guard(config, None, None)
+    assert len(errors) == 2 and all("demonstration note" in e for e in errors)
+
+
+def test_demo_mode_never_needs_overrides() -> None:
+    config, _ = load("strategy_demo")
+    assert _launch_guard(config, None, None) == []
+
+
+def test_live_consent_override_without_scratch_pad_warns() -> None:
+    _, warnings = _with_text(mode="live", consent=OWN, complete=OWN)
+    assert any("scratch pad is recorded" in w for w in warnings)
+    _, ok = _with_text(
+        mode="live", consent=OWN + " What you type in the scratch pad is kept.", complete=OWN
+    )
+    assert not any("scratch pad" in w for w in ok)
+    _, demo = _with_text(consent=OWN)
+    assert not any("scratch pad" in w for w in demo)  # only a live study is warned
+
+
+def test_consent_override_with_no_consent_step_warns() -> None:
+    data = _raw("strategy_demo")
+    data["flow"].update(consent=False, step_text={"consent": OWN})
+    _, warnings = validate_config(data)
+    assert any("flow.consent is false" in w for w in warnings)
