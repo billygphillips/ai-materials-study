@@ -384,13 +384,16 @@ table.kv tr:last-child td {
 table.studies td {
   padding: 10px 12px;
 }
+table.studies .col-study {
+  width: 38%;
+}
 table.studies .q {
   max-width: 46ch;
   margin-top: 2px;
   color: var(--text-secondary);
   font-size: 13px;
 }
-table.studies td.num,
+table.studies td.sessions,
 table.studies td[data-label='Design'] {
   white-space: nowrap;
 }
@@ -433,6 +436,9 @@ table.studies .line {
   border: 1px solid var(--control-border);
   border-radius: var(--radius);
   font: inherit;
+}
+.token-form .muted {
+  color: var(--text-secondary);
 }
 .token-form p {
   margin: 0;
@@ -480,9 +486,6 @@ table.studies .line {
     color: var(--text-muted);
     font-size: 12px;
     font-weight: 500;
-  }
-  table.studies td.num {
-    text-align: left !important;
   }
   .acts a {
     display: inline-block;

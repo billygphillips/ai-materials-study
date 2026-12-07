@@ -72,7 +72,8 @@ export const S = {
     'correct answer, with or without an aid, and is defined by one config file.',
   demoNoticeLead: 'This is a demo copy.',
   demoNoticeRest:
-    ' The studies here use invented material, simulated people and labelled LLM agent runs. ' +
+    ' The studies here are demonstrations: their sessions come from visitors trying the demo, and ' +
+    'nothing recorded is used for research. ' +
     'Real studies run on your own copy; see ',
   demoNoticeLink: 'Self-hosting your own copy',
   colStudy: 'Study',

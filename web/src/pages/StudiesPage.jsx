@@ -57,13 +57,13 @@ export default function StudiesPage({ onUnauthorized }) {
           <table className="plain studies">
             <thead>
               <tr>
-                <th scope="col">{S.colStudy}</th>
+                <th scope="col" className="col-study">
+                  {S.colStudy}
+                </th>
                 <th scope="col">{S.colDesign}</th>
                 <th scope="col">{S.colConditions}</th>
                 <th scope="col">{S.colStatus}</th>
-                <th scope="col" className="num">
-                  {S.colSessions}
-                </th>
+                <th scope="col">{S.colSessions}</th>
                 <th scope="col">
                   <span className="visually-hidden">{S.colActions}</span>
                 </th>
@@ -152,7 +152,7 @@ function StudyRow({ study }) {
       <td data-label={S.colStatus}>
         <Tag demo={demo}>{demo ? S.statusDemo : S.statusLive}</Tag>
       </td>
-      <td data-label={S.colSessions} className="num">
+      <td data-label={S.colSessions} className="sessions">
         {lines.length === 0
           ? S.noSessions
           : lines.map((line) => (
