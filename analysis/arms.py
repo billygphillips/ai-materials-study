@@ -24,7 +24,8 @@ positive at 5% across the family, for any dependence between the comparisons (th
 participants, so they are dependent), and it is never less powerful than Bonferroni. The
 family is all planned comparisons: the arm-against-no-aid ones and the declared ones. A
 comparison is called significant when its Holm-adjusted p-value is below 0.05. The CI shown is
-the ordinary (unadjusted) 95% interval; read it with the adjusted p-value.
+the ordinary (unadjusted) 95% interval: it can exclude 0 while `significant` is False,
+because significance is decided by the Holm-adjusted p-value (`p_holm`), not by the CI.
 
 Participant types are never pooled: every row belongs to one type (a result for simulated
 participants says nothing about people).

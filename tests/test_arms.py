@@ -520,11 +520,24 @@ def test_parameter_recovery_between_design():
         assert abs(mean[contrast] - true) < 3.5, (contrast, mean)
 
 
-def test_with_no_true_difference_holm_keeps_false_positives_low():
+def test_with_no_true_difference_the_familywise_false_positive_rate_stays_near_5_percent():
+    """With every true effect 0, the share of runs in which ANY of the three comparisons is
+    significant after Holm is the family-wise error rate. Uncorrected, three comparisons would
+    give about 14% (and 5% each); Holm keeps it near 5%. 100 seeded runs have a Monte Carlo
+    standard error of about 2 pp, so 10% is a bound a wrong correction would break."""
     config = arms_config()
-    _, _, sig = recovery(config, runs=40, n=100, effects={"ai_strategy": 0.0, "generic_tip": 0.0})
-    # Family-wise: any false positive among 3 comparisons stays near 5%; each is below that.
-    assert max(sig.values()) <= 0.10, sig
+    effects = {"ai_strategy": 0.0, "generic_tip": 0.0}
+    any_significant = uncorrected = 0
+    runs = 100
+    for i in range(runs):
+        _, frame = sim_frame(config, 80, 3000 + i, effects)
+        table = analyze_arms(frame, config.arms, n_boot=300, seed=i)
+        table = table[table["exclusions"] == "with"]
+        assert (table["p_holm"] >= table["p_boot"]).all()
+        any_significant += bool(table["significant"].any())
+        uncorrected += bool((table["p_boot"] < 0.05).any())
+    assert any_significant / runs <= 0.10, any_significant
+    assert any_significant <= uncorrected  # the correction only ever removes findings
 
 
 def test_a_simulation_can_give_arms_different_true_effects_and_refuses_unknown_arms():
@@ -693,10 +706,17 @@ def test_the_studies_and_dashboard_routes_work_for_a_study_with_arms(tmp_path, m
     sim = client.post(
         "/api/studies/arms_demo/simulation", json={"n": 30, "seed": 1, "bootstrap": 100}
     )
-    assert sim.status_code == 200 and sim.json()["provenance"]["aid_source"] == "mixed"
+    body = sim.json()
+    assert sim.status_code == 200 and body["provenance"]["aid_source"] == "mixed"
+    # Several aids are pooled as "aided" here, and the page is told to say so.
+    assert body["arms_pooled"] is True
+    assert {a["condition"] for a in body["accuracy"] if a["aided"]} == {"All aid arms (pooled)"}
+    assert {a["condition"] for a in body["accuracy"] if not a["aided"]} == {"No aid"}
+    setup = client.get("/api/studies/arms_demo/setup")
+    assert setup.status_code == 200 and sum(t["aids"] for t in setup.json()["task_types"]) == 15
 
 
-# ---------------------------------------------------------------- studies without arms simulate as before
+# ------------------------------------------------------- no-arms studies simulate as before
 
 
 @pytest.mark.parametrize(
@@ -717,9 +737,17 @@ def test_simulated_data_of_studies_without_arms_is_identical_to_before_arms(
     with cached_yaml():
         sim = simulate(
             config,
-            SimParams(n=30, seed=3, aid_effect_pp=10, inattentive=.1, too_fast=.1, quitting=.1, undeclared_bot=.1),
+            SimParams(
+                n=30,
+                seed=3,
+                aid_effect_pp=10,
+                inattentive=0.1,
+                too_fast=0.1,
+                quitting=0.1,
+                undeclared_bot=0.1,
+            ),
             root=ROOT,
-        )  # fmt: skip
+        )
     frame = sessions_to_frame(sim.records)
     cols = [
         "participant_id",
@@ -736,3 +764,37 @@ def test_simulated_data_of_studies_without_arms_is_identical_to_before_arms(
     assert [
         round(float(x), 4) for x in analyze(frame, n_boot=200, seed=1)["estimate_pp"]
     ] == estimates
+
+
+def test_the_secondary_model_says_when_it_pools_arms(tmp_path, capsys):
+    from analysis.secondary import POOLED_NOTE, secondary_analysis
+    from cli.__main__ import main
+
+    config = arms_config()
+    _, frame = sim_frame(config, 30, 5)
+    assert secondary_analysis(frame)["note"].str.startswith(POOLED_NOTE).all()
+    out = tmp_path / "sim.csv"
+    assert (
+        main(
+            [
+                "simulate",
+                str(ARMS),
+                "--n",
+                "30",
+                "--seed",
+                "2",
+                "--root",
+                str(ROOT),
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert main(["analyze", str(out), "--secondary", "--n-boot", "100"]) == 0
+    assert "treats all aid arms together" in capsys.readouterr().out
+    plain, _ = load_config(ROOT / "config/strategy_demo.yaml")
+    with cached_yaml():
+        frame = sessions_to_frame(simulate(plain, SimParams(n=30, seed=1), root=ROOT).records)
+    assert not secondary_analysis(frame)["note"].str.contains("pooled").any()

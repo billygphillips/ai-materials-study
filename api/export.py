@@ -139,6 +139,7 @@ _RESPONSE_FIELDS: tuple[tuple[str, str, str], ...] = (
     ("block_index", "integer", "block_index"),
     ("task_type", "text", "task_type"),
     ("aided", "true/false", "aided"),
+    ("arm", "text", "arm"),
     ("aid_source", "text", "aid_source"),
     ("chosen_option", "text", "chosen_option"),
     ("correct", "true/false", "correct"),

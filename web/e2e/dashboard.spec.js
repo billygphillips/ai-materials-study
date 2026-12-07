@@ -48,6 +48,20 @@ test('Design of a study with aid arms lists its nine cells without crashing', as
   await expect(page.locator('section[aria-labelledby="design-cells"] tbody tr')).toHaveCount(9)
 })
 
+test('Results of a study with aid arms say that the arms are pooled', async ({ page }) => {
+  await page.goto('/studies/arms_demo/results')
+  await closeTour(page)
+  await page.getByLabel('Seed').fill('42')
+  await page.getByRole('button', { name: 'Generate' }).click()
+  await expect(page.getByTestId('arms-pooled-note')).toContainText('all aid arms together')
+  await expect(page.locator('section[aria-labelledby="accuracy-heading"]')).toContainText(
+    'All aid arms (pooled)',
+  )
+  await expect(page.locator('section[aria-labelledby="accuracy-heading"]')).not.toContainText(
+    'Generic aid',
+  )
+})
+
 test('Results: Generate shows a recovered effect whose CI contains the true effect', async ({
   page,
 }) => {

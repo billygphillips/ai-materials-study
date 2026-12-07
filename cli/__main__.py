@@ -17,7 +17,7 @@ from analysis.analyze import analyze as run_analysis
 from analysis.analyze import sessions_to_frame
 from analysis.arms import analyze_arms
 from analysis.power import arms_power_curve, default_grid, power_curve
-from analysis.secondary import secondary_analysis
+from analysis.secondary import has_arms, secondary_analysis
 from analysis.simulate import SimParams, params_json, simulate_file
 from engine.config import ConfigError, config_json_schema, load_config
 from engine.state import StateError
@@ -123,8 +123,9 @@ def _analyze(args: argparse.Namespace) -> int:
         if config.arms is not None:
             arm_results = analyze_arms(frame, config.arms, n_boot=args.n_boot, seed=args.seed)
             print(
-                "\nPlanned arm comparisons (first arm minus second; bootstrap CI; p_holm is "
-                "Holm-adjusted across all planned comparisons, per participant type)"
+                "\nPlanned arm comparisons (first arm minus second; the CI is unadjusted; "
+                "significance uses p_holm, which is Holm-adjusted across all planned "
+                "comparisons, per participant type)"
             )
             print(
                 arm_results.drop(columns=["arm_a", "arm_b", "true_contrast_pp"]).to_string(
@@ -137,6 +138,12 @@ def _analyze(args: argparse.Namespace) -> int:
                 print(f"arm comparisons -> {arm_path}")
     if args.secondary:
         second = secondary_analysis(frame)
+        if has_arms(frame):
+            print(
+                "\nNote: this study has aid arms. The model below treats all aid arms together "
+                "as 'aided' (pooled); it is not arm-aware and is not the planned comparison "
+                "(see the arm comparisons above, with --config)."
+            )
         print(
             "\nSecondary: logistic regression, correct ~ aided + task type, SEs clustered "
             "by participant (odds ratio > 1 favours the aid)"

@@ -59,7 +59,7 @@ from api.routes_studies import (
     study_conditions,
 )
 from api.studies import LoadedStudy
-from engine.aids import load_aids
+from engine.aids import aid_libraries, load_aids
 from engine.config import StudyConfig, config_hash
 from engine.design import BalanceReport, Cell, balance_report
 from engine.materials import MaterialsError, load_items
@@ -74,6 +74,7 @@ MAX_SHARE = 0.5  # largest share of any one kind of problem participant
 BUSY = "A simulation is already running on this server. Try again in a moment."
 TOO_MANY = "Too many simulations from this address. Try again later."
 NOT_FOUND = "No study with that id."
+POOLED_LABEL = "All aid arms (pooled)"
 
 router = APIRouter(
     prefix="/api/studies/{study_id}",
@@ -199,6 +200,12 @@ class SimulationResponse(BaseModel):
     estimates: list[EstimateRow] = Field(description="Without and with exclusions, per type.")
     accuracy: list[AccuracyRow] = Field(description="Accuracy by condition and task type.")
     provenance: RunProvenance = Field(description="What produced these numbers.")
+    arms_pooled: bool = Field(
+        default=False,
+        description="True for a study with aid arms: the estimates and the accuracy table treat "
+        "every aid arm together as 'aided' (pooled). The per-arm analysis is "
+        "`cli analyze --config` until the dashboard shows it.",
+    )
 
 
 def _loaded(request: Request, study_id: str) -> LoadedStudy:
@@ -283,6 +290,9 @@ def run_simulation(
     accuracy = accuracy_by_condition(frame, n_boot=body.bootstrap, seed=body.seed)
     conditions = study_conditions(config, root)
     label = {c.aided: c.label for c in conditions}  # aided and unaided labels
+    if config.arms is not None:
+        # Several aids: every aid arm counts as "aided" here, so the label must say so.
+        label[True] = POOLED_LABEL
     order = {t: i for i, t in enumerate(config.design.task_types)}
     accuracy = accuracy.assign(order=accuracy["task_type"].map(order)).sort_values(
         ["participant_type", "order", "aided"], ascending=[True, True, True]
@@ -293,6 +303,7 @@ def run_simulation(
         true_effect_pp=params.aid_effect_pp,
         estimates=[_estimate_row(r) for r in results.itertuples(index=False)],
         accuracy=[_accuracy_row(r, label) for r in accuracy.itertuples(index=False)],
+        arms_pooled=config.arms is not None,
         provenance=RunProvenance(
             data="demo" if config.mode == "demo" else "simulated",
             participant_type="simulated",
@@ -467,7 +478,7 @@ def _flow_steps(config: StudyConfig) -> list[FlowStep]:
 def _task_counts(config: StudyConfig, root: str) -> tuple[list[TaskTypeCounts], bool]:
     try:
         items = load_items(Path(root) / config.materials.problems)
-        aids = load_aids(Path(root) / config.materials.aid_library)
+        aids = [a for _, path in aid_libraries(config) for a in load_aids(Path(root) / path)]
     except (MaterialsError, OSError):
         return [], False
     rows = []

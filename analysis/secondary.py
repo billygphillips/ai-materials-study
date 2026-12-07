@@ -56,6 +56,14 @@ FIT_WARNINGS = (
 Z_975 = float(norm.ppf(0.975))
 
 
+POOLED_NOTE = "all aid arms pooled as 'aided' (this model is not arm-aware)"
+
+
+def has_arms(frame: pd.DataFrame) -> bool:
+    """True when the data come from a study with aid arms."""
+    return "arm" in frame.columns and bool(frame["arm"].notna().any())
+
+
 def _empty(ptype: str, setting: str, data: pd.DataFrame, note: str) -> dict:
     row = dict.fromkeys(SECONDARY_COLUMNS, np.nan)
     row.update(
@@ -142,4 +150,7 @@ def secondary_analysis(frame: pd.DataFrame) -> pd.DataFrame:
                 rows.append(
                     {"participant_type": ptype, "exclusions": setting, **numbers, "note": note}
                 )
-    return pd.DataFrame(rows, columns=SECONDARY_COLUMNS)
+    result = pd.DataFrame(rows, columns=SECONDARY_COLUMNS)
+    if has_arms(frame):
+        result["note"] = POOLED_NOTE + result["note"].map(lambda n: f" ({n})" if n else "")
+    return result
