@@ -61,8 +61,13 @@ The API runs the cleanup once when it starts and then every `DEMO_CLEANUP_INTERV
 By hand (uses `DATABASE_URL`, or `--database-url`):
 ```
 uv run python -m cli cleanup-demo --dry-run   # prints what would be deleted
-uv run python -m cli cleanup-demo
+uv run python -m cli cleanup-demo --yes     # without --yes (or --dry-run) it refuses
 ```
+It prints the target database (password hidden) first and reports the rows it really deleted.
+
+**IP addresses and logs:** the app stores no IP addresses (the start rate limit keeps them in memory only, briefly). The image starts uvicorn with `--no-access-log`, so no per-request lines are written by the app; error logs stay. Render may keep its own request logs with client IPs: a real study should check and set its provider's log retention.
+
+**Older dataset files:** a demo dataset file built before migration `0006` has unmarked rows (`shared_dataset` false), so the cleanup would delete its undeclared bots. Rebuild it with `cli demo-dataset` before the cleanup runs against it.
 In demo mode the session cap counts only sessions that still exist, so deletion frees room. The assignment counter is not reset (it only picks the cell), so after deletions the remaining sessions are not perfectly balanced across conditions. Live caps are unchanged. See `docs/data_governance.md`.
 
 ## Client IP and the start rate limit

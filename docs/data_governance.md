@@ -19,8 +19,13 @@ For each session (one participant in one study):
 - A row in `studies` (the config snapshot) and in `assignment_counters` (how many sessions a config
   version has allocated).
 
-Not stored: names, email addresses, or IP addresses. The IP address is used in memory for the start
-rate limit and is not written to the database. Participants are told not to type personal details.
+Not stored by the app: names, email addresses or IP addresses. The start rate limit keeps client
+IP addresses in memory only, briefly (an hour at most), never in the database. The API runs uvicorn
+with its access log turned off (`--no-access-log`), so it writes no per-request lines; application
+error logs are kept. The hosting provider (Render) may keep its own request logs, which include
+client IP addresses and paths, under its own retention; the app cannot see or delete them. A real
+study should check its provider's log retention and set it to match the study's retention.
+Participants are told not to type personal details.
 
 All of it is in the database named by `DATABASE_URL` (managed Postgres on the Render deployment).
 The shared demo dataset is a separate SQLite file built by `cli demo-dataset`.
@@ -46,7 +51,7 @@ so a session can live a little longer than 24 hours, never much. You can also ru
 
 ```
 uv run python -m cli cleanup-demo --dry-run      # count what would go, delete nothing
-uv run python -m cli cleanup-demo                # delete it (uses DATABASE_URL)
+uv run python -m cli cleanup-demo --yes          # delete it (uses DATABASE_URL; prints the database first)
 ```
 
 Caps: in demo mode `caps.max_sessions` counts the sessions that still exist, so deleting frees up
@@ -81,7 +86,8 @@ Not provided by this repository; the researcher is responsible:
    participant id is the key: sessions are found by it).
 4. A decision on what the study records (scratch pad text, browser events) matching the consent
    text, and no personal details collected.
-5. Hosting in a suitable region with a data processing agreement if the provider needs one, and
+5. The hosting provider's request log retention checked and set (IP addresses may be in it).
+6. Hosting in a suitable region with a data processing agreement if the provider needs one, and
    a backup and restore policy with the same retention.
-6. Real materials instead of the invented demo ones, and the demo deployment kept separate from
+7. Real materials instead of the invented demo ones, and the demo deployment kept separate from
    the live one.

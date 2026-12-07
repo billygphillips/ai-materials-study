@@ -228,6 +228,12 @@ def _cleanup_demo(args: argparse.Namespace) -> int:
     if not url:
         print("ERROR  give --database-url or set DATABASE_URL")
         return 1
+    from sqlalchemy.engine import make_url
+
+    print(f"Database: {make_url(url).render_as_string(hide_password=True)}")
+    if not args.dry_run and not args.yes:
+        print("ERROR  this deletes data: add --yes to confirm, or --dry-run to only count")
+        return 1
     engine = make_engine(url)
     try:
         result = cleanup_demo_data(engine, now=datetime.now(UTC), dry_run=args.dry_run)
@@ -393,6 +399,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--database-url", default=None, help="default: the DATABASE_URL environment variable"
     )
     cleanup.add_argument("--dry-run", action="store_true", help="only count what would be deleted")
+    cleanup.add_argument("--yes", action="store_true", help="confirm the deletion")
     cleanup.set_defaults(func=_cleanup_demo)
     return parser
 

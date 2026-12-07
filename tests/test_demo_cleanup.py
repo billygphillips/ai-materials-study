@@ -1,5 +1,6 @@
 """Deleting old demo data (#54): what goes, what stays, and that the caps free up."""
 
+import contextlib
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -155,13 +156,16 @@ def test_demo_cap_frees_up_after_cleanup_and_balance_continues(api: Api) -> None
     for name in ("d", "e"):
         assert api.start(participant_id=name).status_code == 201
     assert api.start(participant_id="f").status_code == 409  # the cap still holds
+    cells = api.app.state.studies["strategy_demo"].cells
     with api.db() as db:
         assert repo.count_sessions(db, "strategy_demo") == 2
-        # Later sessions keep alternating cells from the counter: balance continues.
-        cells = [
+        got = [
             r.cell_id for r in db.scalars(select(StudySession).order_by(StudySession.created_at))
         ]
-    assert len(cells) == 2
+    # Guaranteed: the counter carries on (2, 3), so the new sessions get cells[2 % n] and
+    # cells[3 % n], not cells 0 and 1 again.
+    n = len(cells)
+    assert got == [cells[2 % n].id, cells[3 % n].id]
 
 
 def test_live_cap_counts_the_counter_and_is_unchanged() -> None:
@@ -193,7 +197,10 @@ def test_cli_cleanup_demo_with_dry_run(api: Api, capsys: pytest.CaptureFixture[s
     assert cli_main(["cleanup-demo", "--database-url", api.url, "--dry-run"]) == 0
     assert "would delete 1 demo sessions" in capsys.readouterr().out
     assert ids(api) == {"old", "live"}
-    assert cli_main(["cleanup-demo", "--database-url", api.url]) == 0
+    assert cli_main(["cleanup-demo", "--database-url", api.url]) == 1  # no --yes
+    assert "--yes" in capsys.readouterr().out
+    assert ids(api) == {"old", "live"}
+    assert cli_main(["cleanup-demo", "--database-url", api.url, "--yes"]) == 0
     assert "deleted 1 demo sessions" in capsys.readouterr().out
     assert ids(api) == {"live"}
 
@@ -202,3 +209,24 @@ def test_cli_cleanup_demo_needs_a_database(monkeypatch: pytest.MonkeyPatch, caps
     monkeypatch.delenv("DATABASE_URL", raising=False)
     assert cli_main(["cleanup-demo"]) == 1
     assert "DATABASE_URL" in capsys.readouterr().out
+
+
+def test_cli_hides_the_password(capsys: pytest.CaptureFixture[str]) -> None:
+    # Nothing listens here: the dry run fails to connect, but the target is printed first.
+    with contextlib.suppress(Exception):
+        cli_main(
+            ["cleanup-demo", "--database-url", "postgresql://u:s3cret@127.0.0.1:1/db", "--dry-run"]
+        )
+    out = capsys.readouterr().out
+    assert "s3cret" not in out and "127.0.0.1" in out
+
+
+def test_reported_count_is_the_rows_really_deleted(api: Api, monkeypatch) -> None:
+    import api.cleanup as module
+
+    # The select finds a session that another process has already deleted: nothing is
+    # deleted by this call, so it must not report one.
+    monkeypatch.setattr(module, "expired_demo_session_ids", lambda db, *, now: ["already-gone"])
+    with Session(api.app.state.engine) as db, db.begin():
+        result = module.delete_expired_demo_sessions(db, now=NOW)
+    assert result.sessions == 0

@@ -32,7 +32,8 @@ USER app
 
 EXPOSE 8000
 # Apply migrations, then serve. exec makes uvicorn PID 1 so it receives stop signals.
+# --no-access-log: no per-request log lines, so client IP addresses are not written by the app.
 # --proxy-headers makes uvicorn use X-Forwarded-For for the client address, but only when the
 # request comes from an address in FORWARDED_ALLOW_IPS (default: this machine only). The
 # start rate limit is per client address, so behind a proxy it needs this.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --no-access-log --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]

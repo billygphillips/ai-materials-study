@@ -65,7 +65,9 @@ def delete_expired_demo_sessions(
 ) -> CleanupResult:
     """Delete (or, with `dry_run`, only count) the expired demo sessions in the caller's
     transaction. The assignment counter is left alone (see docs/data_governance.md)."""
-    ids = expired_demo_session_ids(db, now=now)
+    # Sorted, so every process takes row locks in the same order (no lock-order deadlocks).
+    ids = sorted(expired_demo_session_ids(db, now=now))
+    deleted = 0
     responses = events = 0
     for start in range(0, len(ids), _CHUNK):
         chunk = ids[start : start + _CHUNK]
@@ -77,8 +79,16 @@ def delete_expired_demo_sessions(
         if not dry_run:
             # Responses first: they point at the session (foreign key).
             db.execute(delete(ResponseRow).where(ResponseRow.session_id.in_(chunk)))
-            db.execute(delete(StudySession).where(StudySession.id.in_(chunk)))
-    return CleanupResult(sessions=len(ids), responses=responses, events=events, dry_run=dry_run)
+            result = db.execute(delete(StudySession).where(StudySession.id.in_(chunk)))
+            deleted += result.rowcount  # type: ignore[attr-defined]
+    # A dry run reports what would go; a real run reports the rows this call really deleted
+    # (another process may have deleted some first).
+    return CleanupResult(
+        sessions=len(ids) if dry_run else deleted,
+        responses=responses,
+        events=events,
+        dry_run=dry_run,
+    )
 
 
 def cleanup_demo_data(engine: Engine, *, now: datetime, dry_run: bool = False) -> CleanupResult:
