@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+
+- The web app shell: routing for the studies list, study dashboard and participant session, an API client that keeps the session token out of URLs, shared styles from the style guide, self-hosted Roboto fonts, an app bar and a participant header, and a screenshot script.
 - Phase A (foundations): a Python and React project with continuous integration, a health
   check, a database connection and a live demo site.
 - Phase B (the study engine): a validated study config (demo and live modes, with a JSON
@@ -26,6 +28,7 @@ All notable changes to this project are documented here. The format follows
   app logs why a live study with invented materials is refused at startup.
 
 ### Changed
+
 - Drafted text replaces every `TODO(Billy)` placeholder: the researcher `title` and
   `public_description` and the comprehension questions (four options each, with answers) in both
   demo configs, the text of the consent, comprehension, recall, feedback, final-question,

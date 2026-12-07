@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#86)
+- Done (branch `feat/web-shell`): React app shell in `web/`: routing (`/`, `/studies/:id/*`, `/s/:studyId`, 404), API client (`web/src/api.js`, token in memory and sessionStorage, `{detail}` messages, safe submit retry, 9 tests via `npm test`), style tokens and shared CSS, self-hosted Roboto and Roboto Mono with OFL licences in `web/public/fonts/`, app bar and participant header, `npm run screenshots`. New dependencies: `react-router` 8.5.3, `@playwright/test` 1.49.1 (dev).
+- Not done / follow-ups: the API has no route that says whether the copy is demo or live, or lists studies. The shell asks `GET /api/instance` (`{mode, version}`) and shows the neutral live page if that fails, so a demo copy shows the neutral page until the API issue adds it. `npm test` is not in CI (`ci.yml` is outside `web/`). Render's static site needs a rewrite of all paths to `/index.html` for `/s/...` links to work on reload.
+- Next: the API route for instance mode and the studies list, then the screens.
+
+### Earlier session (#25, modes)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#25)
 - Done (branch `feat/api-modes`): `GET /api/session/explain` (demo and `explain_mode` only; 403 in live; no answer keys), startup ERROR log lines for refused studies, `explain_purpose` in `engine/step_text.py`, tests for every criterion in both modes (live session walk uses a tmp copy of the demo files with `is_fake` flipped), decision in `docs/architecture.md`. The mode fields (`mode`, `is_demo`, `explain_mode`) were already in `PublicState`. Learning note C7 in `private/LEARNING_NOTES.md`.
 - Not done: the criterion that a live study refuses to start on the default consent or debrief text waits for #83 (TODO in `api/studies.py`, note posted on #83).
