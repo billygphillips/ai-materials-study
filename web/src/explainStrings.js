@@ -9,6 +9,7 @@ export const E = {
   switchLabel: 'Explain mode',
   panelLabel: 'Explain mode',
   purposeHeading: 'What this step is for',
+  decisionsHeading: 'Design decisions behind it',
   recordedHeading: 'What is recorded at this step',
   recordedSummary: 'Stored response, abridged',
   earlierHeading: 'Last recorded answer (an earlier step)',

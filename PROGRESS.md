@@ -14,6 +14,12 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#107)
+- Done (branch `feat/explain-decisions`): explain route returns `decisions` and `decisions_by_kind` from `engine/step_text.explain_decisions` (config-driven: design type and counterbalancing, server scoring, practice not scored, comprehension attempt limit, scratch pad only when recorded, attention item without naming it, aid label and display, exclusions fixed in advance); the panel shows them under "Design decisions behind it" (practice-feedback screen uses the practice list). Tests: engine, API, web unit, e2e. Learning note C17. Strings listed on #69.
+- Not done: nothing from the issue.
+- Next: #58 follow-ups, #90.
+
+### Earlier session (#90)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#90)
 - Done (branch `feat/embeddable-mode`): ids from the link under the config's parameter names (`GET /api/studies/{id}/entry`); a `completion` object on the session responses once complete (`api/completion.py`: HMAC code, redirect URL with `code=`); redirect URLs validated in the config (`check_redirect_url`: https or localhost http, no credentials or fragment); `CompletionPanel` (code, copy button, redirect after 5 s, a link when framed); missing id: plain message on a live copy, box kept on a demo copy; `render.yaml` `frame-ancestors 'self'` for `ams-web`; `docs/deploy.md` "Embedding a study" (iframe snippet, CORS, Prolific-style link); `web/dev/embed-test.html` (not built); e2e `embed.spec.js` (second API and site on the main ports plus one for the redirect fixture `web/e2e/fixtures/redirect_demo.yaml`; the main ports plus one; `E2E_API_PORT` and `E2E_WEB_PORT` move them); `web/scripts/embed-shots.mjs`; tests in `tests/test_embed.py`; schema regenerated; decision in `docs/architecture.md`; CHANGELOG; learning note C16. The link's id parameter is now `participant_id` (was `participant`). Review round 1: `cli completion-codes`, `participants.completion.study_code`, `COMPLETION_SECRET` (required in live mode), stricter redirect validator (ASCII hosts, port range), the browser check refuses fragments, test for screened-out sessions.
 - Not done: `study_key` is still not stored (#55); `docs-site/docs/prolific.md` is still a stub (docs track); no live-mode e2e of a real live study (the launch guard refuses fake materials, so the missing-id test stubs `/api/about`).
@@ -35,7 +41,7 @@ Updated at the end of every session. A fresh session reads this after `AGENTS.md
 ### Earlier session (#89)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#89)
 - Done (branch `feat/explain-mode`, PR #106, review changes included): `ExplainPanel` and `web/src/session/explain.js`. The switch shows only for a demo with `explain_mode`; the route is fetched only while it is on. The panel describes the screen shown (including the local practice-feedback screen), says per step kind that nothing is recorded until the step is submitted, shows an earlier puzzle or practice record only under "Last recorded answer (an earlier step)", names browser events only when `log_events` is non-empty, sits after the content in tab order (above it on phones) and closes its record box on each new step. Unit and e2e tests; screenshots of consent and puzzle steps at 1440px and 390px in the session scratchpad.
-- Not done: the mockup's "Design decisions behind it" list (the route sends only a purpose and records; follow-up issue #107).
+- Not done at the time: the mockup's "Design decisions behind it" list (done in #107).
 - Next: the researcher dashboard.
 
 ### Earlier session (#93)

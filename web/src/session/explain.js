@@ -66,3 +66,14 @@ export function emptyText(screenKind, scratchRecord = false) {
   if (typeof text === 'function') return text(scratchRecord === true)
   return text ?? E.emptyDefault
 }
+
+// The design decisions to list for the screen shown. The server sends the list for the step it
+// is on (`decisions`) and for every kind of step (`decisions_by_kind`); the local
+// practice-feedback screen uses the practice list, because the server is already on the next
+// step. Anything that is not a list of strings is dropped, so the panel only ever shows text.
+export function decisionsFor(data, screenKind) {
+  const kind = screenKind === 'practice_feedback' ? 'practice' : screenKind
+  const byKind = data?.decisions_by_kind
+  const list = byKind && Array.isArray(byKind[kind]) ? byKind[kind] : data?.decisions
+  return Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x !== '') : []
+}

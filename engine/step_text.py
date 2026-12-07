@@ -160,3 +160,191 @@ _PURPOSES = {
 def explain_purpose(kind: str) -> str:
     """What a step is for, for explain mode. Unknown kinds get a neutral sentence."""
     return _PURPOSES.get(kind, "This step is part of the study flow.")
+
+
+# The design decisions each step reflects, for explain mode (demo mode only). Built from the
+# study's config where studies differ, in plain words. Two rules: a line never says which
+# condition should do better or what an answer is, and the text depends on the config, the
+# step kind and (between studies) whether a demo visitor chose the condition, which is fixed for
+# the session, never on the item on screen, so the attention item cannot be told apart.
+def _design_line(config: StudyConfig) -> str:
+    design = config.design
+    if design.type == "within":
+        return (
+            "Within-subjects design: every participant works with and without the aid, so the "
+            "analysis compares each person with themselves."
+        )
+    return (
+        "Between-subjects design: each participant is placed in one condition, so the analysis "
+        "compares groups of people."
+    )
+
+
+def _counterbalancing_line(config: StudyConfig, demo_chosen: bool = False) -> str | None:
+    design = config.design
+    if design.type == "between":
+        if demo_chosen:
+            return (
+                "Counterbalancing: in a real study the server balances how many participants go "
+                "into each condition. In this demo session the condition was chosen, so this "
+                "session is left out of any analysis."
+            )
+        return (
+            "Counterbalancing: the server balances how many participants go into each "
+            "condition, using a counter, not a choice made by the participant or the researcher."
+        )
+    parts = []
+    if design.condition_assignment == "balanced_per_task":
+        parts.append("which task types come with the aid is balanced across participants")
+    if len(design.task_types) > 1:
+        if design.task_order == "latin_square":
+            parts.append("the order of the task types is rotated (a Latin square)")
+        else:
+            parts.append("the task types always come in the same order")
+    if design.starting_condition == "balanced":
+        parts.append("whether the first block has the aid is balanced")
+    if not parts:
+        return None
+    return "Counterbalancing: " + "; ".join(parts) + "."
+
+
+def _scoring_line(config: StudyConfig) -> str:
+    return (
+        "Scoring on the server: the correct answer to a scored puzzle never reaches the browser, "
+        "so it cannot be read from the page."
+    )
+
+
+def _scratch_line(config: StudyConfig) -> str | None:
+    pad = config.flow.scratch_pad
+    if pad.enabled and pad.record:
+        return (
+            "Scratch pad: the working-out is stored with the answer, marked as working, and is "
+            "never scored."
+        )
+    return None
+
+
+def _aid_label_line(config: StudyConfig) -> str:
+    label = config.materials.aid_label
+    return (
+        f"Aid and its origin: participants see only the label '{label}'. Where the aid came "
+        "from is recorded with each answer but is not shown to them."
+    )
+
+
+def explain_decisions(config: StudyConfig, kind: str, demo_chosen: bool = False) -> list[str]:
+    """The design decisions a step of this kind reflects, in plain words, for explain mode.
+
+    Generated from the config, so two studies can differ. Depends on the config, the step kind
+    and (for a between study) whether a demo visitor chose the condition, which is fixed for the
+    session; never on which item is on screen.
+    """
+    lines: list[str | None] = []
+    if kind == "consent":
+        lines = ["Consent comes first: no puzzle response is recorded until it is given."]
+    elif kind == "instructions":
+        lines = [
+            _design_line(config),
+            _counterbalancing_line(config, demo_chosen),
+            (
+                "The instructions text is written by the study."
+                if config.flow.instructions_text is not None
+                else "The built-in instructions are built from the study's config, so every "
+                "participant in a condition reads the same words."
+            ),
+        ]
+    elif kind == "practice":
+        lines = [
+            "Practice is not scored: it is there so people can learn the format, and a practice "
+            "result never enters the analysis.",
+            "Feedback on practice puzzles is worked out on the server too.",
+            _scratch_line(config),
+        ]
+    elif kind == "comprehension":
+        check = config.flow.comprehension_check
+        if check is not None:
+            lines = ["The check is marked on the server, not in the browser."]
+            if check.must_pass:
+                lines.append(
+                    f"Attempt limit: a participant who has not passed after {check.max_attempts} "
+                    f"{'attempt' if check.max_attempts == 1 else 'attempts'} is stopped, so "
+                    "nobody reaches the scored puzzles without passing the check."
+                )
+            else:
+                lines.append(
+                    "The check is not a gate: a participant continues after a failed attempt."
+                )
+    elif kind == "aid":
+        lines = [
+            _aid_label_line(config),
+            _counterbalancing_line(config, demo_chosen),
+            f"Aid display: {_aid_display(config)}",
+        ]
+    elif kind == "example":
+        lines = [
+            "A worked example is shown before the aided puzzles so that using the aid is not "
+            "left to guesswork.",
+            _aid_label_line(config),
+        ]
+    elif kind == "item":
+        lines = [
+            _design_line(config),
+            _scoring_line(config),
+            _scratch_line(config),
+        ]
+        if config.checks.attention_item:
+            lines.append(
+                "Attention item: one of the puzzles checks that people are reading. It is "
+                "numbered and shown like the others, and its position is not given in advance. "
+                "It is not scored and is not part of the accuracy analysis."
+                + (
+                    " Failing it is one of the exclusion rules, fixed in advance."
+                    if "failed_attention_item" in config.exclusions
+                    else ""
+                )
+            )
+        if config.materials.aid_display in ("with_each_item", "both"):
+            lines.append(_aid_label_line(config))
+            lines.append(f"Aid display: {_aid_display(config)}")
+    elif kind == "recall":
+        lines = [
+            "The free-text answer is stored for the researcher to read and is not scored.",
+        ]
+    elif kind == "feedback":
+        lines = [
+            "The feedback text is written by the study."
+            if config.flow.step_text.feedback is not None
+            else "The built-in feedback message is a pause between blocks and says nothing "
+            "about results."
+        ]
+    elif kind == "final":
+        lines = ["The closing questions are stored with the session and are not scored."]
+    elif kind == "complete":
+        lines = ["The debrief says what the study was about once the participant is done."]
+        if config.exclusions:
+            lines.append(
+                "Exclusions are fixed in advance: the rules for leaving a session out are written "
+                "in the config before any data are collected, not chosen after seeing results."
+            )
+    return [line for line in lines if line]
+
+
+def _aid_display(config: StudyConfig) -> str:
+    where = config.materials.aid_display
+    if where == "before_block":
+        return "the aid is shown on its own page before an aided block."
+    if where == "with_each_item":
+        return "the aid is shown with each puzzle in an aided block."
+    return "the aid is shown before an aided block and again with each puzzle."
+
+
+# Every kind of step, so the route can send the whole map and the panel can show the list for
+# the screen it is on (the practice-feedback screen uses the practice list).
+STEP_KINDS = tuple(_PURPOSES)
+
+
+def explain_decisions_by_kind(
+    config: StudyConfig, demo_chosen: bool = False
+) -> dict[str, list[str]]:
+    return {kind: explain_decisions(config, kind, demo_chosen) for kind in STEP_KINDS}

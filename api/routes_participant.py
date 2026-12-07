@@ -38,7 +38,7 @@ from engine.state import (
     make_state,
     public_state,
 )
-from engine.step_text import explain_purpose
+from engine.step_text import explain_decisions, explain_decisions_by_kind, explain_purpose
 
 router = APIRouter(prefix="/api", tags=["participant"])
 bearer = HTTPBearer(auto_error=False, description="The session token returned by the start route.")
@@ -145,6 +145,14 @@ class ExplainRecord(BaseModel):
 class ExplainResponse(BaseModel):
     step_kind: str = Field(description="The step the participant is on.")
     purpose: str = Field(description="What this step is for, in plain words.")
+    decisions: list[str] = Field(
+        description="The design decisions this step reflects, from the study's config, in plain "
+        "words. Never about answers, and the same for every item of a kind of step."
+    )
+    decisions_by_kind: dict[str, list[str]] = Field(
+        description="The same lists for every kind of step, so the panel can describe a screen "
+        "the server has already moved past (the practice-feedback screen)."
+    )
     recorded: list[ExplainRecord] = Field(description="What has been recorded so far.")
 
 
@@ -423,6 +431,8 @@ def get_explain(row: SessionRow, response: Response) -> ExplainResponse:
     return ExplainResponse(
         step_kind=state.current_step.kind,
         purpose=explain_purpose(state.current_step.kind),
+        decisions=explain_decisions(state.config, state.current_step.kind, state.demo_chosen),
+        decisions_by_kind=explain_decisions_by_kind(state.config, state.demo_chosen),
         recorded=[
             ExplainRecord(
                 step_kind=r.step_kind,

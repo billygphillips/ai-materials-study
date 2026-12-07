@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  decisionsFor,
   describeRecord,
   emptyText,
   explainAvailable,
@@ -93,4 +94,19 @@ test('the practice-feedback note does not claim an answer is "correct" next to t
   assert.match(note, /never scored/)
   assert.match(note, /browser events: paste/)
   assert.ok(!/is correct is worked out/.test(note))
+})
+
+test('the design decisions shown are those of the screen, as plain strings only', () => {
+  const data = {
+    decisions: ['now'],
+    decisions_by_kind: { item: ['an item line'], practice: ['a practice line'] },
+  }
+  assert.deepEqual(decisionsFor(data, 'item'), ['an item line'])
+  // the local practice-feedback screen uses the practice list, not the next step's
+  assert.deepEqual(decisionsFor(data, 'practice_feedback'), ['a practice line'])
+  // an unknown kind falls back to the list for the step the server is on
+  assert.deepEqual(decisionsFor(data, 'other'), ['now'])
+  assert.deepEqual(decisionsFor({ decisions: ['a', 1, '', { html: 'x' }] }, 'item'), ['a'])
+  assert.deepEqual(decisionsFor(null, 'item'), [])
+  assert.deepEqual(decisionsFor({ decisions: 'not a list' }, 'item'), [])
 })

@@ -27,6 +27,14 @@
   margin: 0 0 var(--space-2);
   overflow-wrap: anywhere;
 }
+.explain .decisions {
+  margin: 0 0 var(--space-2);
+  padding-left: 20px;
+}
+.explain .decisions li {
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
 .explain details {
   padding: 8px 10px;
   border: 1px solid var(--border);
