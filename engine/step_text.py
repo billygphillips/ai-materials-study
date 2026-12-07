@@ -164,8 +164,9 @@ def explain_purpose(kind: str) -> str:
 
 # The design decisions each step reflects, for explain mode (demo mode only). Built from the
 # study's config where studies differ, in plain words. Two rules: a line never says which
-# condition should do better or what an answer is, and the text depends only on the config and
-# the kind of step, never on the item on screen, so the attention item cannot be told apart.
+# condition should do better or what an answer is, and the text depends on the config, the
+# step kind and (between studies) whether a demo visitor chose the condition, which is fixed for
+# the session, never on the item on screen, so the attention item cannot be told apart.
 def _design_line(config: StudyConfig) -> str:
     design = config.design
     if design.type == "within":
@@ -235,8 +236,9 @@ def _aid_label_line(config: StudyConfig) -> str:
 def explain_decisions(config: StudyConfig, kind: str, demo_chosen: bool = False) -> list[str]:
     """The design decisions a step of this kind reflects, in plain words, for explain mode.
 
-    Generated from the config, so two studies can differ. Depends only on the config and the
-    step kind, never on which item is on screen.
+    Generated from the config, so two studies can differ. Depends on the config, the step kind
+    and (for a between study) whether a demo visitor chose the condition, which is fixed for the
+    session; never on which item is on screen.
     """
     lines: list[str | None] = []
     if kind == "consent":

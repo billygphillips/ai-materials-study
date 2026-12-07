@@ -459,7 +459,6 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
         await expect(pre).toHaveCount(1)
         const shown = JSON.parse(await pre.textContent())
         expect(shown.step_kind).toBe(step)
-        void shown.step
         expect(
           Object.keys(shown).every((k) =>
             ['step_kind', 'step', 'task_type', 'aided', 'aid_source', 'response_ms'].includes(k),
