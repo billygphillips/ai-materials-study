@@ -5,7 +5,7 @@ slug: /export
 draft_by_agent: true
 ---
 
-The Export section of the study dashboard downloads one zip file with everything needed to analyse and archive a study. On a live copy it needs the researcher token.
+The Export section of the study dashboard downloads one zip file with everything needed to analyse and archive a study. On a live copy it needs the researcher token and covers every session of the study. On a demo copy it is open to everyone, so it contains only the shared demo dataset (simulated people and labelled bots), never other visitors' sessions.
 
 | File | What it holds |
 |---|---|
@@ -20,6 +20,6 @@ The Export section of the study dashboard downloads one zip file with everything
 
 **Participant types are never pooled.** Filter on `participant_type` before analysing: people, demo visitors, scripted bots and language-model agents are different groups.
 
-**Left out on purpose:** session tokens and their hashes, completion codes (list them on the server with `python -m cli completion-codes`), the study-wide completion code and the participant allowlist of the config (replaced by a marker in the snapshot), and the puzzles' answer keys.
+**Left out on purpose:** session tokens and their hashes, completion codes (list them on the server with `python -m cli completion-codes`), the study-wide completion code, the participant allowlist and the comprehension-check answers of the config (replaced by a marker in the snapshot), and the puzzles' answer keys.
 
-**Handle the files as personal data.** Free text is exported as typed and may contain personal information; a cell that starts with `=`, `+`, `-` or `@` may be read as a formula by a spreadsheet.
+**Handle the files as personal data.** Free text is exported as typed and may contain personal information; a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe in the export so a spreadsheet does not read it as a formula. All files are UTF-8.

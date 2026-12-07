@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from api import export
-from api.models import StudySession
+from api.models import ResponseRow, StudySession
 from engine.config import config_hash, load_config
 from engine.state import Response
 from tests.session_builders import ROOT
@@ -26,11 +26,38 @@ def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Api:
     return build_api(tmp_path, monkeypatch, GIT_COMMIT="abc123")
 
 
-def fill(api: Api) -> None:
-    add_session(api, "visitor", OLD)
-    add_session(api, "bot-1", OLD, participant_type="bot")
-    add_session(api, "bot-2", OLD, participant_type="bot", finished=False)
-    add_session(api, "person", OLD, participant_type="human")
+def mark_shared(api: Api, *session_ids: str) -> None:
+    with api.db() as db, db.begin():
+        for sid in session_ids:
+            db.get(StudySession, sid).shared_dataset = True
+
+
+def fill(api: Api) -> list[str]:
+    """Four sessions of the shared demo dataset (a demo copy shows only these)."""
+    ids = [
+        add_session(api, "visitor", OLD),
+        add_session(api, "bot-1", OLD, participant_type="bot"),
+        add_session(api, "bot-2", OLD, participant_type="bot", finished=False),
+        add_session(api, "person", OLD, participant_type="human"),
+    ]
+    mark_shared(api, *ids)
+    return ids
+
+
+PRIVATE_ID = "jane.doe@example.com"
+PRIVATE_TEXT = "my phone is 555-0100 PRIVATE-FREE-TEXT"
+
+
+def add_private_visitor(api: Api) -> str:
+    """Another visitor's session: a typed id, free text, scratch text and an event."""
+    sid = add_session(api, PRIVATE_ID, OLD)
+    with api.db() as db, db.begin():
+        for r in db.scalars(select(ResponseRow).where(ResponseRow.session_id == sid)):
+            r.value = PRIVATE_TEXT
+            r.scratch_text = PRIVATE_TEXT
+            r.honeypot = PRIVATE_TEXT
+            r.events = [{"kind": "paste", "at": "2026-01-01T00:00:00+00:00"}]
+    return sid
 
 
 def read_zip(data: bytes) -> dict[str, str]:
@@ -218,6 +245,9 @@ def test_the_bundle_never_holds_a_secret(tmp_path: Path, monkeypatch: pytest.Mon
     data = live.client.get("/api/studies/strategy_demo/export", headers=HEADER).content
     files = read_zip(data)
     blob = "\n".join(files.values())
+    snapshot = json.loads(files["config_snapshot.json"])
+    questions = snapshot["flow"]["comprehension_check"]["questions"]
+    assert all(q["answer"] == export.WITHHELD for q in questions)
     for secret in (
         session_token,
         token_hash,
@@ -232,3 +262,116 @@ def test_the_bundle_never_holds_a_secret(tmp_path: Path, monkeypatch: pytest.Mon
 
     for item in load_items(ROOT / "materials/puzzles.yaml")[:5]:
         assert item.prompt not in blob
+
+
+# Privacy on a demo copy -------------------------------------------------------------------
+
+
+def test_demo_copy_never_exports_or_lists_another_visitors_session(api: Api) -> None:
+    fill(api)
+    private = add_private_visitor(api)
+    export_response = api.client.get("/api/studies/strategy_demo/export")  # no token
+    files = read_zip(export_response.content)
+    data_text = json.dumps(api.client.get("/api/studies/strategy_demo/data").json())
+    for text in ("\n".join(files.values()), data_text):
+        for secret in (PRIVATE_ID, "PRIVATE-FREE-TEXT", "555-0100", private):
+            assert secret not in text
+    sessions = rows(files["sessions.csv"])
+    assert len(sessions) == 4 and all(s["shared_dataset"] == "true" for s in sessions)
+    assert json.loads(files["provenance.json"])["scope"] == "shared_dataset_only"
+    assert "shared demo dataset only" in files["README.txt"]
+    # the data page counts only the shared sessions too
+    by_type = {r["participant_type"]: r for r in json.loads(data_text)["sessions"]}
+    assert sum(r["total"] for r in by_type.values()) == 4
+
+
+def test_live_copy_exports_every_session_with_the_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = live_api(tmp_path, monkeypatch, "researcher-secret-for-tests")
+    started = live.client.post(
+        "/api/studies/strategy_demo/sessions",
+        json={"participant_id": "live-person-17", "experiment_id": "e1"},
+    )
+    assert started.status_code == 201
+    files = read_zip(live.client.get("/api/studies/strategy_demo/export", headers=HEADER).content)
+    assert "live-person-17" in files["sessions.csv"]
+    assert json.loads(files["provenance.json"])["scope"] == "all_sessions"
+    data = live.client.get("/api/studies/strategy_demo/data", headers=HEADER).json()
+    assert sum(r["total"] for r in data["sessions"]) == 1
+
+
+# Secrets and formulas -----------------------------------------------------------------------
+
+
+def test_comprehension_answer_keys_are_withheld_for_current_and_older_configs() -> None:
+    config, _ = load_config(ROOT / "config/strategy_demo.yaml")
+    answers = {q.answer for q in config.flow.comprehension_check.questions}
+    assert answers
+    older = type(config).model_validate(config.model_dump(mode="json"))  # as stored per version
+    for candidate in (config, older):
+        snapshot = export.redacted_config(candidate)
+        questions = snapshot["flow"]["comprehension_check"]["questions"]
+        assert [q["answer"] for q in questions] == [export.WITHHELD] * len(questions)
+
+
+def test_formula_like_text_gets_a_leading_apostrophe(api: Api) -> None:
+    ids = fill(api)
+    with api.db() as db, db.begin():
+        row = db.scalars(select(ResponseRow).where(ResponseRow.session_id == ids[0])).first()
+        row.value = '=HYPERLINK("http://x","y")'
+        row.scratch_text = "-2+3"
+        row.honeypot = "@SUM(A1)"
+        db.get(StudySession, ids[0]).participant_id = "+cmd"
+        key = row.step_index
+    files = read_zip(api.client.get("/api/studies/strategy_demo/export").content)
+    got = next(
+        r
+        for r in rows(files["responses.csv"])
+        if r["session_id"] == ids[0] and r["step_index"] == str(key)
+    )
+    assert got["value"] == '\'=HYPERLINK("http://x","y")'
+    assert got["scratch_text"] == "'-2+3" and got["honeypot"] == "'@SUM(A1)"
+    assert any(s["participant_id"] == "'+cmd" for s in rows(files["sessions.csv"]))
+    assert "leading apostrophe" in " ".join(files["README.txt"].split())
+    assert export._cell(-3) == "-3" and export._cell("plain") == "plain"  # numbers untouched
+
+
+def test_dictionary_separator_matches_the_csv(api: Api) -> None:
+    dictionary = export.data_dictionary_markdown()
+    for name in ("exclusion_reasons", "quality_flags"):
+        line = next(x for x in dictionary.splitlines() if x.startswith(f"| `{name}`"))
+        assert f"separated by '{export.SEP.replace('|', chr(92) + '|')}'" in line
+    assert export.SEP == " | "
+    fill(api)
+    with api.db() as db:
+        judged = next(export.iter_judged(db, "strategy_demo", shared_only=True))
+        two = judged.verdict.model_copy(update={"reasons": ("one: a", "two: b")})
+        row = export._session_row(export.Judged(judged.row, judged.state, two))
+    assert row["exclusion_reasons"] == "one: a | two: b"
+
+
+# Load limits ----------------------------------------------------------------------------------
+
+
+def test_only_one_data_page_or_export_at_a_time(api: Api) -> None:
+    from api import routes_dashboard
+
+    assert routes_dashboard._read_lock.acquire(blocking=False)
+    try:
+        for route in ("data", "export"):
+            response = api.client.get(f"/api/studies/strategy_demo/{route}")
+            assert response.status_code == 503 and response.headers["retry-after"] == "5"
+    finally:
+        routes_dashboard._read_lock.release()
+    assert api.client.get("/api/studies/strategy_demo/data").status_code == 200  # lock freed
+
+
+def test_data_and_export_are_rate_limited_per_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limited = build_api(tmp_path, monkeypatch, reads_per_hour=2)
+    assert limited.client.get("/api/studies/strategy_demo/data").status_code == 200
+    assert limited.client.get("/api/studies/strategy_demo/export").status_code == 200
+    assert limited.client.get("/api/studies/strategy_demo/export").status_code == 429
+    assert limited.client.get("/api/studies/strategy_demo/data").status_code == 429

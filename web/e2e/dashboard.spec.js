@@ -284,6 +284,8 @@ test('Setup, Data and Export work from the keyboard and do not scroll sideways a
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/studies/strategy_demo')
+  // Measure after the Setup data has loaded (the long values are in the Configuration table).
+  await expect(page.locator('section[aria-labelledby="setup-config"] .hash-full')).toBeVisible()
   const over = () =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(await over()).toBe(0)

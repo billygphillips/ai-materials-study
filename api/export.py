@@ -1,6 +1,8 @@
 """The export bundle: one zip with everything a researcher needs to analyse and archive a study.
 
-`build_bundle` reads the stored sessions of one study and returns the zip as bytes. Files:
+`build_bundle` reads the stored sessions of one study and writes the zip to a temporary file
+(in memory up to a few megabytes, then on disk), one file at a time and row by row: sessions
+and responses are read in chunks, so memory does not grow with the number of sessions. Files:
 
 * `sessions.csv`, `responses.csv`, `events.csv`: one row per session, per recorded step and per
   recorded browser event. The three share `session_id`.
@@ -16,11 +18,17 @@
 * `provenance.json`: what produced the bundle, counts, and a SHA-256 for every other file.
 * `README.txt`: what each file is and what to be careful about.
 
+Scope: a live copy exports every session of the study (its route needs the researcher token).
+A demo copy's routes are open to everyone, so there only the shared demo dataset (simulated
+people and labelled bots, `shared_dataset`) is exported, never another visitor's session.
+
 What is left out on purpose: the session token (only its hash is stored, and the hash is never
 exported), completion codes (a researcher lists them with `cli completion-codes`), the study-wide
-completion code and the participant allowlist of the config (replaced by a marker in the config
-files; the config hash is the hash of the real config), answer keys of the puzzles, and the
-researcher and agent tokens. `tests/test_export.py` checks that none of these appears in any file.
+completion code, the participant allowlist and the comprehension-check answer keys of the config
+(replaced by a marker in the config files; the config hash is the hash of the real config),
+the puzzles and their answer keys, and the researcher and agent tokens. Free-text cells that a
+spreadsheet could read as a formula get a leading apostrophe. `tests/test_dashboard_sections.py`
+checks that none of the secrets appears in any file.
 """
 
 from __future__ import annotations
@@ -30,8 +38,9 @@ import hashlib
 import io
 import json
 import re
+import tempfile
 import zipfile
-from collections.abc import Callable, Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -48,6 +57,9 @@ from engine.quality import ExclusionResult, QualityReport, apply_exclusions
 from engine.state import RecordedEvent, Response, SessionState
 
 WITHHELD = "[withheld from the export]"
+SEP = " | "  # between the reasons of exclusion_reasons and the names of quality_flags
+CHUNK = 200  # sessions read from the database at a time
+SPOOL_BYTES = 8 * 1024 * 1024  # the zip stays in memory up to this size, then goes to disk
 
 # ------------------------------------------------------------------ the columns
 
@@ -106,14 +118,14 @@ SESSION_COLUMNS: tuple[Column, ...] = (
     _text(
         "exclusion_reasons",
         "text",
-        "One short reason per matching exclusion rule, separated by ' | '; empty if none.",
+        "One short reason per matching exclusion rule, separated by '" + SEP + "'; empty if none.",
     ),
     _model("bot_flag_score", "integer", QualityReport),
     _text(
         "quality_flags",
         "text",
-        "Names of the quality flags that fired, separated by ' | '; empty if none. The reason "
-        "and weight of each are in the exclusion reasons and the bot flag score.",
+        "Names of the quality flags that fired, separated by '" + SEP + "'; empty if none. "
+        "Their weights add up to the bot flag score.",
     ),
     _model("attention_failed", "true/false", QualityReport),
     _model("fraction_fast", "number", QualityReport),
@@ -200,13 +212,16 @@ def data_dictionary_markdown() -> str:
     for filename, columns, summary in FILES:
         lines += [f"## {filename}", "", summary, "", "| Column | Type | Meaning |", "|---|---|---|"]
         for column in columns:
-            meaning = describe(column).replace("|", "/").replace("\n", " ")
+            meaning = describe(column).replace("|", "\\|").replace("\n", " ")
             lines.append(f"| `{column.name}` | {column.kind} | {meaning} |")
         lines.append("")
     return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ the CSV files
+
+
+_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
 
 def _cell(value: Any) -> str:
@@ -218,16 +233,68 @@ def _cell(value: Any) -> str:
         return value.astimezone(UTC).isoformat()
     if isinstance(value, dict | list):
         return json.dumps(value, sort_keys=True, separators=(",", ":"))
-    return str(value)
+    text = str(value)
+    # A spreadsheet reads a cell that starts like this as a formula. Text typed by a
+    # participant (or an id from a link) could use that, so it gets a leading apostrophe.
+    return "'" + text if isinstance(value, str) and text.startswith(_FORMULA_STARTS) else text
 
 
-def _csv(columns: Sequence[Column], rows: Sequence[dict[str, Any]]) -> str:
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator="\n")
-    writer.writerow([c.name for c in columns])
-    for row in rows:
-        writer.writerow([_cell(row.get(c.name)) for c in columns])
-    return out.getvalue()
+class _Sink(io.RawIOBase):
+    """Passes bytes on to a zip member and hashes them, so the file is never held whole."""
+
+    def __init__(self, target: Any) -> None:
+        self.target = target
+        self.digest = hashlib.sha256()
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, data: Any) -> int:
+        chunk = bytes(data)
+        self.digest.update(chunk)
+        self.target.write(chunk)
+        return len(chunk)
+
+
+class _Bundle:
+    """A zip being written to a temporary file, with the SHA-256 of every member."""
+
+    def __init__(self, stamp: tuple[int, int, int, int, int, int]) -> None:
+        self.file = tempfile.SpooledTemporaryFile(max_size=SPOOL_BYTES)  # noqa: SIM115
+        self.zip = zipfile.ZipFile(self.file, "w", zipfile.ZIP_DEFLATED)
+        self.stamp = stamp
+        self.sha256: dict[str, str] = {}
+
+    def text(self, name: str, text: str) -> None:
+        sink = self._open(name)
+        sink.write(text.encode("utf-8"))
+        self._close(name, sink)
+
+    def csv(self, name: str, columns: Sequence[Column], rows: Iterator[dict[str, Any]]) -> None:
+        sink = self._open(name)
+        out = io.TextIOWrapper(io.BufferedWriter(sink), encoding="utf-8", newline="")
+        writer = csv.writer(out, lineterminator="\n")
+        writer.writerow([c.name for c in columns])
+        for row in rows:
+            writer.writerow([_cell(row.get(c.name)) for c in columns])
+        out.flush()
+        self._close(name, sink)
+
+    def _open(self, name: str) -> _Sink:
+        info = zipfile.ZipInfo(name, date_time=self.stamp)
+        info.compress_type = zipfile.ZIP_DEFLATED
+        self._member = self.zip.open(info, "w", force_zip64=True)
+        return _Sink(self._member)
+
+    def _close(self, name: str, sink: _Sink) -> None:
+        self._member.close()
+        self.sha256[name] = sink.digest.hexdigest()
+
+    def finish(self) -> tuple[tempfile.SpooledTemporaryFile, int]:
+        self.zip.close()
+        size = self.file.tell()
+        self.file.seek(0)
+        return self.file, size
 
 
 @dataclass(frozen=True)
@@ -237,23 +304,31 @@ class Judged:
     verdict: ExclusionResult | None
 
 
-def judge_sessions(rows: Sequence[StudySession]) -> list[Judged]:
-    """Rebuild each session's state and apply its config's exclusion rules."""
-    pairs: list[tuple[StudySession, SessionState]] = []
-    for row in rows:
+def sessions_in_scope(study_id: str, *, shared_only: bool) -> Any:
+    """The query for the sessions an export or the data page may show.
+
+    Everything on a live copy (the routes need the researcher token there). On a demo copy
+    the routes are open, so only the shared demo dataset: another visitor's session, with
+    the id and free text they typed, is never shown or exported."""
+    query = select(StudySession).where(StudySession.study_id == study_id)
+    if shared_only:
+        query = query.where(StudySession.shared_dataset.is_(True))
+    return query.order_by(StudySession.created_at, StudySession.id)
+
+
+def iter_judged(db: Session, study_id: str, *, shared_only: bool) -> Iterator[Judged]:
+    """Each session with its rebuilt state and exclusion verdict, read in chunks.
+
+    A caller must not keep the items: only the one being handled is alive."""
+    query = sessions_in_scope(study_id, shared_only=shared_only)
+    for row in db.scalars(query.execution_options(yield_per=CHUNK)):
         try:
-            pairs.append((row, repo.session_state(row)))
+            state = repo.session_state(row)
         except Exception:  # an older stored format: kept in the files, without a verdict
+            yield Judged(row, None, None)
             continue
-    by_hash: dict[str, list[tuple[StudySession, SessionState]]] = {}
-    for pair in pairs:
-        by_hash.setdefault(pair[1].config_hash, []).append(pair)
-    found: dict[str, tuple[SessionState, ExclusionResult]] = {}
-    for group in by_hash.values():
-        results = apply_exclusions([state for _, state in group])
-        for (row, state), verdict in zip(group, results, strict=True):
-            found[row.id] = (state, verdict)
-    return [Judged(r, *found[r.id]) if r.id in found else Judged(r, None, None) for r in rows]
+        # The rules are per session; the engine only insists that one call has one config.
+        yield Judged(row, state, apply_exclusions([state])[0])
 
 
 def _session_row(judged: Judged) -> dict[str, Any]:
@@ -282,9 +357,9 @@ def _session_row(judged: Judged) -> dict[str, Any]:
             "scored_items": quality.scored_items,
             "correct_items": sum(1 for r in scored if r.correct),
             "excluded": verdict.excluded,
-            "exclusion_reasons": " | ".join(verdict.reasons),
+            "exclusion_reasons": SEP.join(verdict.reasons),
             "bot_flag_score": quality.bot_flag_score,
-            "quality_flags": " | ".join(f.name for f in quality.flags),
+            "quality_flags": SEP.join(f.name for f in quality.flags),
             "attention_failed": quality.attention_failed,
             "fraction_fast": quality.fraction_fast,
         }
@@ -295,20 +370,27 @@ def _session_row(judged: Judged) -> dict[str, Any]:
 
 
 def redacted_config(config: StudyConfig) -> dict[str, Any]:
-    """The config as JSON, without the study-wide completion code and the allowlist.
+    """The config as JSON, without what must not leave the server through a download.
 
-    The first is a secret that lets anyone claim a completion; the second lists participant
-    ids. The config hash is the hash of the real config, and the README says so."""
+    Withheld: the study-wide completion code (lets anyone claim a completion), the allowlist
+    (participant ids) and the comprehension-check answers (the engine marks them "never sent
+    to the browser"; the config models have no other such field). The config hash is the hash
+    of the real config, and the README says so."""
     data = config.model_dump(mode="json")
     participants = data["participants"]
     if participants["completion"].get("study_code") is not None:
         participants["completion"]["study_code"] = WITHHELD
     if participants.get("allowlist") is not None:
         participants["allowlist"] = WITHHELD
+    check = data["flow"].get("comprehension_check")
+    if check:
+        for question in check["questions"]:
+            question["answer"] = WITHHELD
     return data
 
 
-def _rule_text(rule: Any) -> str:
+def rule_text(rule: Any) -> str:
+    """An exclusion rule as one line: a bare name, or the name and its threshold."""
     if isinstance(rule, str):
         return rule
     name, value = next(iter(rule.model_dump().items()))
@@ -337,7 +419,7 @@ def analysis_plan_markdown(config: StudyConfig) -> str:
         "## Exclusion rules",
         "",
     ]
-    lines += [f"- `{_rule_text(r)}`" for r in config.exclusions] or ["- none"]
+    lines += [f"- `{rule_text(r)}`" for r in config.exclusions] or ["- none"]
     lines += [
         "- `demo_chosen` (always): a session where a demo visitor chose the condition is "
         "excluded, because the condition was not randomised.",
@@ -352,16 +434,18 @@ README = """\
 Export bundle for study {study_id}, version {version}
 Config hash (SHA-256): {hash}
 Exported (UTC): {when}
+Scope: {scope}
 
 FILES
 sessions.csv          One row per session: who took it (participant_type), the status, the
-                      quality verdict and the exclusion reasons. Includes every session.
+                      quality verdict and the exclusion reasons.
 responses.csv         One row per recorded step; scored items have a correct value.
 events.csv            One row per browser event (paste, copy, blur, visibility).
 data_dictionary.md    Every column of the three files, with type and meaning.
-config_snapshot.json  The config the study runs with, as JSON. Two values are replaced by
-                      "{withheld}": the study-wide completion code and the
-                      participant allowlist, if the config has them.
+config_snapshot.json  The config the study runs with, as JSON. Three kinds of value are
+                      replaced by "{withheld}": the study-wide completion code, the
+                      participant allowlist and the answers of the comprehension check, if
+                      the config has them.
 config_hash.txt       The SHA-256 of the real, complete config. The hash cannot be checked
                       against the snapshot when a value was withheld.
 analysis_plan.md      The planned analyses and the exclusion rules.
@@ -373,18 +457,26 @@ READ BEFORE ANALYSING
   for people says nothing about bots or language models, and demo visitors are not a sample
   of a study population.
 - Rows are not removed for exclusions. Use the excluded column and the analysis plan.
-- Free text (value, scratch_text, honeypot) is exactly what participants typed. It can contain
-  personal information and can start with = + - or @, which a spreadsheet may read as a
-  formula. Open the CSV files with a tool that treats every cell as text before sharing them.
+- All files are UTF-8. Free text (value, scratch_text, honeypot) is what participants typed
+  and can contain personal information. A text cell (including participant_id and
+  experiment_id) that starts with = + - @ or a tab or carriage return has a leading
+  apostrophe added by the export, so a spreadsheet does not read it as a formula; remove the
+  apostrophe if you need the original text.
 - participant_id is the id from the study link (for a live study usually a platform id).
   Treat the files as personal data under your data governance plan.
 
 NOT INCLUDED, ON PURPOSE
 - Session tokens and their hashes.
 - Completion codes. List them on the server with: python -m cli completion-codes
-- The answer keys of the puzzles.
+- The puzzles and their answer keys.
 - Secrets and tokens of the server.
 """
+
+SCOPE_ALL = "every session of the study (a live copy; the export needs the researcher token)"
+SCOPE_SHARED = (
+    "the shared demo dataset only (simulated people and labelled bots); sessions of other "
+    "visitors are never exported from a demo copy"
+)
 
 
 # ------------------------------------------------------------------ the bundle
@@ -398,114 +490,117 @@ def bundle_filename(config: StudyConfig) -> str:
     return f"{_safe_name(config.study_id)}_{config_hash(config)[:8]}_export.zip"
 
 
+def _chunks(db: Session, query: Any) -> Iterator[Any]:
+    return iter(db.execute(query.execution_options(yield_per=1000)))
+
+
 def build_bundle(
     db: Session,
     *,
     config: StudyConfig,
     study_id: str,
     git_commit: str,
+    shared_only: bool,
     now: datetime | None = None,
-    on_files: Callable[[dict[str, str]], None] | None = None,
-) -> bytes:
-    """The export zip for one study, as bytes."""
+) -> tuple[tempfile.SpooledTemporaryFile, int]:
+    """The export zip for one study as a temporary file (positioned at the start) and its size.
+
+    The caller streams it and closes it."""
     now = now or datetime.now(UTC)
-    rows = list(
-        db.scalars(
-            select(StudySession)
-            .where(StudySession.study_id == study_id)
-            .order_by(StudySession.created_at, StudySession.id)
-        )
-    )
-    judged = judge_sessions(rows)
-    responses = list(
-        db.scalars(
+    digest = config_hash(config)
+    bundle = _Bundle((now.year, now.month, now.day, now.hour, now.minute, now.second))
+    counts: dict[str, dict[str, int]] = {}
+    hashes: set[str] = set()
+    unverdicted = 0
+
+    def session_rows() -> Iterator[dict[str, Any]]:
+        nonlocal unverdicted
+        for judged in iter_judged(db, study_id, shared_only=shared_only):
+            by_status = counts.setdefault(judged.row.participant_type, {})
+            by_status[judged.row.status] = by_status.get(judged.row.status, 0) + 1
+            if judged.state is None:
+                unverdicted += 1
+            else:
+                hashes.add(judged.state.config_hash)
+            yield _session_row(judged)
+
+    ids = select(StudySession.id).where(StudySession.study_id == study_id)
+    if shared_only:
+        ids = ids.where(StudySession.shared_dataset.is_(True))
+
+    def response_rows() -> Iterator[dict[str, Any]]:
+        query = (
             select(ResponseRow)
-            .join(StudySession, StudySession.id == ResponseRow.session_id)
-            .where(StudySession.study_id == study_id)
+            .where(ResponseRow.session_id.in_(ids))
             .order_by(ResponseRow.session_id, ResponseRow.step_index)
         )
-    )
-    response_rows: list[dict[str, Any]] = []
-    event_rows: list[dict[str, Any]] = []
-    for r in responses:
-        response_rows.append(
-            {
+        for (r,) in _chunks(db, query):
+            yield {
                 "session_id": r.session_id,
-                **{
-                    name: getattr(r, "kind" if name == "kind" else name, None)
-                    for name, *_ in _RESPONSE_FIELDS
-                },
+                **{name: getattr(r, name, None) for name, *_ in _RESPONSE_FIELDS},
                 "recorded_at": r.recorded_at,
             }
+
+    def event_rows() -> Iterator[dict[str, Any]]:
+        query = (
+            select(ResponseRow.session_id, ResponseRow.step_index, ResponseRow.events)
+            .where(ResponseRow.session_id.in_(ids))
+            .order_by(ResponseRow.session_id, ResponseRow.step_index)
         )
-        for event in r.events or []:
-            event_rows.append(
-                {
-                    "session_id": r.session_id,
-                    "step_index": r.step_index,
+        for session_id, step_index, events in _chunks(db, query):
+            for event in events or []:
+                yield {
+                    "session_id": session_id,
+                    "step_index": step_index,
                     "kind": event.get("kind"),
                     "at": event.get("at"),
                 }
-            )
-    digest = config_hash(config)
-    files: dict[str, str] = {
-        "sessions.csv": _csv(SESSION_COLUMNS, [_session_row(j) for j in judged]),
-        "responses.csv": _csv(RESPONSE_COLUMNS, response_rows),
-        "events.csv": _csv(EVENT_COLUMNS, event_rows),
-        "data_dictionary.md": data_dictionary_markdown(),
-        "config_snapshot.json": json.dumps(redacted_config(config), indent=2, sort_keys=True)
-        + "\n",
-        "config_hash.txt": digest + "\n",
-        "analysis_plan.md": analysis_plan_markdown(config),
-    }
+
+    bundle.csv("sessions.csv", SESSION_COLUMNS, session_rows())
+    bundle.csv("responses.csv", RESPONSE_COLUMNS, response_rows())
+    bundle.csv("events.csv", EVENT_COLUMNS, event_rows())
+    bundle.text("data_dictionary.md", data_dictionary_markdown())
+    bundle.text(
+        "config_snapshot.json",
+        json.dumps(redacted_config(config), indent=2, sort_keys=True) + "\n",
+    )
+    bundle.text("config_hash.txt", digest + "\n")
+    bundle.text("analysis_plan.md", analysis_plan_markdown(config))
     # The config of any other version that sessions were started under.
-    hashes = sorted({j.state.config_hash for j in judged if j.state is not None})
-    for other in hashes:
-        if other == digest:
-            continue
+    for other in sorted(hashes - {digest}):
         stored = db.scalar(
             select(Study).where(Study.study_id == study_id, Study.config_hash == other)
         )
         if stored is not None:
             old = StudyConfig.model_validate(stored.config)
-            files[f"config_{other[:12]}.json"] = (
-                json.dumps(redacted_config(old), indent=2, sort_keys=True) + "\n"
+            bundle.text(
+                f"config_{other[:12]}.json",
+                json.dumps(redacted_config(old), indent=2, sort_keys=True) + "\n",
             )
-    files["README.txt"] = README.format(
-        study_id=config.study_id,
-        version=config.version,
-        hash=digest,
-        when=now.isoformat(),
-        withheld=WITHHELD,
+    bundle.text(
+        "README.txt",
+        README.format(
+            study_id=config.study_id,
+            version=config.version,
+            hash=digest,
+            when=now.isoformat(),
+            withheld=WITHHELD,
+            scope=SCOPE_SHARED if shared_only else SCOPE_ALL,
+        ),
     )
-    counts: dict[str, dict[str, int]] = {}
-    for j in judged:
-        by_status = counts.setdefault(j.row.participant_type, {})
-        by_status[j.row.status] = by_status.get(j.row.status, 0) + 1
     provenance = {
         "study_id": config.study_id,
         "version": config.version,
         "mode": config.mode,
+        "scope": "shared_dataset_only" if shared_only else "all_sessions",
         "config_hash": digest,
-        "config_hashes_in_sessions": hashes,
+        "config_hashes_in_sessions": sorted(hashes),
         "exported_at": now.isoformat(),
         "git_commit": git_commit,
         "engine_version": engine.__version__,
         "sessions_by_participant_type_and_status": counts,
-        "sessions_without_a_quality_verdict": sum(1 for j in judged if j.state is None),
-        "file_sha256": {
-            name: hashlib.sha256(text.encode("utf-8")).hexdigest()
-            for name, text in sorted(files.items())
-        },
+        "sessions_without_a_quality_verdict": unverdicted,
+        "file_sha256": dict(sorted(bundle.sha256.items())),
     }
-    files["provenance.json"] = json.dumps(provenance, indent=2, sort_keys=True) + "\n"
-    if on_files is not None:
-        on_files(files)
-    out = io.BytesIO()
-    stamp = (now.year, now.month, now.day, now.hour, now.minute, now.second)
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as bundle:
-        for name, text in sorted(files.items()):
-            info = zipfile.ZipInfo(name, date_time=stamp)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            bundle.writestr(info, text.encode("utf-8"))
-    return out.getvalue()
+    bundle.text("provenance.json", json.dumps(provenance, indent=2, sort_keys=True) + "\n")
+    return bundle.finish()

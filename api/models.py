@@ -144,9 +144,10 @@ class StudySession(Base):
         String(20),
         info={
             "description": (
-                "Who took the session: human, human_demo (a demo visitor), bot (a "
-                "scripted bot), llm_agent or simulated. Analyse each type on its own; "
-                "never pool them."
+                "Who took the session: human, human_demo (a demo visitor; the shared "
+                "demo dataset also stores its undeclared bots as human_demo, see "
+                "shared_dataset), bot (a scripted bot), llm_agent or simulated. Analyse "
+                "each type on its own; never pool them."
             )
         },
     )

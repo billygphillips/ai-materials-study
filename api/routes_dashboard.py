@@ -34,19 +34,26 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+import pandas as pd
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import engine
-from analysis.analyze import SessionRecord, accuracy_by_condition, analyze, sessions_to_frame
+from analysis.analyze import (
+    SessionRecord,
+    accuracy_by_condition,
+    analyze,
+    record_rows,
+    sessions_to_frame,
+)
 from analysis.power import cached_yaml
 from analysis.simulate import SimParams, simulate
 from api import export as export_bundle
-from api.models import StudySession
 from api.routes_studies import (
     ConditionInfo,
+    any_live,
     require_researcher,
     study_aid_source,
     study_conditions,
@@ -479,12 +486,6 @@ def _task_counts(config: StudyConfig, root: str) -> tuple[list[TaskTypeCounts], 
     return rows, fake
 
 
-def _rule_name(rule: object) -> str:
-    return (
-        rule if isinstance(rule, str) else " ".join(map(str, next(iter(rule.model_dump().items()))))
-    )  # type: ignore[attr-defined]
-
-
 @router.get("/setup", response_model=SetupResponse, summary="The study's config summary")
 def get_setup(study_id: str, request: Request) -> SetupResponse:
     loaded = _loaded(request, study_id)
@@ -513,7 +514,7 @@ def get_setup(study_id: str, request: Request) -> SetupResponse:
         task_types=tasks,
         materials_fake=fake,
         flow=_flow_steps(config),
-        exclusions=[_rule_name(r) for r in config.exclusions],
+        exclusions=[export_bundle.rule_text(r) for r in config.exclusions],
         checks=on,
         caps=CapsInfo(
             max_sessions=config.caps.max_sessions,
@@ -564,49 +565,112 @@ class DataResponse(BaseModel):
 
 DATA_BOOTSTRAP = 500  # resamples for the accuracy intervals (fixed, seeded)
 
+# Drafted text, listed on tracking issue #69.
+READ_BUSY = "Another data page or export is being prepared on this server. Try again in a moment."
+READ_TOO_MANY = "Too many data pages or exports from this address. Try again later."
+
+# One data page or export at a time per process. Both read every session of the study, and a
+# 512 MB instance cannot do several at once.
+_read_lock = threading.Lock()
+
+
+def _shared_only(request: Request) -> bool:
+    """On a demo copy these routes are open to everyone, so they show only the shared demo
+    dataset. A live copy needs the researcher token and shows every session."""
+    return not any_live(request.app.state.studies)
+
+
+def _limit_reads(request: Request) -> None:
+    ip = request.client.host if request.client else "unknown"
+    if not request.app.state.read_limiter.allow(ip, request.app.state.settings.reads_per_hour):
+        raise HTTPException(status_code=429, detail=READ_TOO_MANY)
+
+
+def _acquire_read_slot() -> None:
+    if not _read_lock.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail=READ_BUSY, headers={"Retry-After": "5"})
+
 
 @router.get("/data", response_model=DataResponse, summary="Sessions, flags and accuracy")
 def get_data(study_id: str, request: Request) -> DataResponse:
     loaded = _loaded(request, study_id)
+    _limit_reads(request)
+    _acquire_read_slot()
+    try:
+        return _data(loaded, request)
+    finally:
+        _read_lock.release()
+
+
+def _data(loaded: LoadedStudy, request: Request) -> DataResponse:
     config, root = loaded.config, request.app.state.settings.study_root
-    with Session(request.app.state.engine) as db:
-        rows = list(db.scalars(select(StudySession).where(StudySession.study_id == study_id)))
-    judged = export_bundle.judge_sessions(rows)
-    types = sorted({r.participant_type for r in rows})
-    statuses = {t: Counter(r.status for r in rows if r.participant_type == t) for t in types}
-    excluded = Counter(j.row.participant_type for j in judged if j.verdict and j.verdict.excluded)
-    sessions = [
-        TypeCounts(
-            participant_type=t,
-            in_progress=statuses[t]["in_progress"],
-            complete=statuses[t]["complete"],
-            screened_out=statuses[t]["screened_out"],
-            total=sum(statuses[t].values()),
-            excluded=excluded[t],
-            kept=sum(statuses[t].values()) - excluded[t],
-        )
-        for t in types
-    ]
+    status: Counter[tuple[str, str]] = Counter()
+    excluded: Counter[str] = Counter()
     counts: Counter[tuple[str, str, str]] = Counter()
-    for j in judged:
-        if j.verdict is None:
-            continue
-        for reason in j.verdict.reasons:
-            counts[(j.row.participant_type, "exclusion", reason.split(":")[0])] += 1
-        for flag in j.verdict.quality.flags:
-            counts[(j.row.participant_type, "flag", flag.name)] += 1
+    hashes: set[str] = set()
+    unreadable = 0
+    # Only what the accuracy table needs, one small tuple per scored answer.
+    scored: list[tuple[str, str, str, bool, bool, bool]] = []
+    with Session(request.app.state.engine) as db:
+        for judged in export_bundle.iter_judged(
+            db, config.study_id, shared_only=_shared_only(request)
+        ):
+            kind = judged.row.participant_type
+            status[(kind, judged.row.status)] += 1
+            if judged.state is None or judged.verdict is None:
+                unreadable += 1
+                continue
+            hashes.add(judged.state.config_hash)
+            verdict = judged.verdict
+            excluded[kind] += verdict.excluded
+            for reason in verdict.reasons:
+                counts[(kind, "exclusion", reason.split(":")[0])] += 1
+            for flag in verdict.quality.flags:
+                counts[(kind, "flag", flag.name)] += 1
+            record = SessionRecord(judged.row.participant_id, kind, judged.state)
+            scored.extend(
+                (
+                    r["participant_id"],
+                    r["participant_type"],
+                    r["task_type"],
+                    r["aided"],
+                    r["correct"],
+                    r["excluded"],
+                )
+                for r in record_rows(record, verdict)
+            )
+    types = sorted({kind for kind, _ in status})
+    sessions = []
+    for kind in types:
+        total = sum(n for (k, _), n in status.items() if k == kind)
+        sessions.append(
+            TypeCounts(
+                participant_type=kind,
+                in_progress=status[(kind, "in_progress")],
+                complete=status[(kind, "complete")],
+                screened_out=status[(kind, "screened_out")],
+                total=total,
+                excluded=excluded[kind],
+                kept=total - excluded[kind],
+            )
+        )
     reasons = [
         ReasonRow(participant_type=t, kind=k, name=n, sessions=c)  # type: ignore[arg-type]
         for (t, k, n), c in sorted(counts.items())
     ]
-    records = [
-        SessionRecord(j.row.participant_id, j.row.participant_type, j.state)
-        for j in judged
-        if j.state is not None
-    ]
     accuracy: list[AccuracyRow] = []
-    if records:
-        frame = sessions_to_frame(records)
+    if scored:
+        frame = pd.DataFrame(
+            scored,
+            columns=[
+                "participant_id",
+                "participant_type",
+                "task_type",
+                "aided",
+                "correct",
+                "excluded",
+            ],
+        )
         label = {c.aided: c.label for c in study_conditions(config, root)}
         table = accuracy_by_condition(frame, n_boot=DATA_BOOTSTRAP, seed=0)
         order = {t: i for i, t in enumerate(config.design.task_types)}
@@ -620,36 +684,58 @@ def get_data(study_id: str, request: Request) -> DataResponse:
         mode=config.mode,
         config_hash=config_hash(config),
         data="demo" if config.mode == "demo" else "study",
-        config_hashes=sorted({j.state.config_hash for j in judged if j.state is not None}),
+        config_hashes=sorted(hashes),
         sessions=sessions,
         reasons=reasons,
         accuracy=accuracy,
-        unreadable=sum(1 for j in judged if j.state is None),
+        unreadable=unreadable,
     )
 
 
 # ---------------------------------------------------------------- Export
 
 
+def _stream(file: object, chunk: int = 64 * 1024) -> Iterator[bytes]:
+    try:
+        while data := file.read(chunk):  # type: ignore[attr-defined]
+            yield data
+    finally:
+        file.close()  # type: ignore[attr-defined]
+
+
 @router.get(
     "/export",
     summary="Download the export bundle (zip)",
-    response_class=Response,
-    responses={200: {"content": {"application/zip": {}}, "description": "The export bundle."}},
+    response_class=StreamingResponse,
+    responses={
+        200: {"content": {"application/zip": {}}, "description": "The export bundle."},
+        429: {"description": "Too many exports from this address."},
+        503: {"description": "Another data page or export is being prepared."},
+    },
 )
-def get_export(study_id: str, request: Request) -> Response:
+def get_export(study_id: str, request: Request) -> StreamingResponse:
     loaded = _loaded(request, study_id)
+    _limit_reads(request)
     settings = request.app.state.settings
-    with Session(request.app.state.engine) as db:
-        data = export_bundle.build_bundle(
-            db, config=loaded.config, study_id=study_id, git_commit=settings.git_commit
-        )
+    _acquire_read_slot()
+    try:
+        with Session(request.app.state.engine) as db:
+            file, size = export_bundle.build_bundle(
+                db,
+                config=loaded.config,
+                study_id=study_id,
+                git_commit=settings.git_commit,
+                shared_only=_shared_only(request),
+            )
+    finally:
+        _read_lock.release()  # the file is built; sending it needs no lock
     name = export_bundle.bundle_filename(loaded.config)
-    return Response(
-        content=data,
+    return StreamingResponse(
+        _stream(file),
         media_type="application/zip",
         headers={
             "Content-Disposition": f'attachment; filename="{name}"',
+            "Content-Length": str(size),
             "Cache-Control": "no-store",
         },
     )
