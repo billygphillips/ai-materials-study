@@ -1013,7 +1013,7 @@ items:
   is_attention: false
 - item_id: attn-01
   task_type: attention_check
-  prompt: To show you are reading carefully, choose option C.
+  prompt: To show you are reading carefully, choose the option that says Blue.
   options:
   - id: A
     text: Red

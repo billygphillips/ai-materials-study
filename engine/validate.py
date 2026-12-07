@@ -12,6 +12,7 @@ current directory; callers may pass another `root`.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -126,6 +127,14 @@ def _check_items(config: StudyConfig, items: tuple[Item, ...], name: str) -> lis
             f"{name}: checks.attention_item is true but the file has no is_attention item "
             "(add one, or set checks.attention_item to false)"
         )
+    for item in items:
+        # The attention item may be shown with fewer options (relabelled A, B, ...), so its
+        # prompt must name the option by its text, not by a letter.
+        if item.is_attention and re.search(r"\b(option|answer|choice)\s+[A-Z]\b", item.prompt):
+            errors.append(
+                f"{name}: attention item '{item.item_id}' names an option by its letter; "
+                "name it by its text (options are relabelled to match the block's items)"
+            )
     practice = sum(
         item.is_practice and item.task_type in config.design.task_types for item in items
     )
@@ -183,6 +192,13 @@ def _check_aids(
             if item.task_type in config.design.task_types and scored and missing:
                 errors.append(
                     f"{name}: aid_selection is per_item but no aid has item_id '{item.item_id}'"
+                )
+            # The attention item must look like the block's other items, so it needs its own.
+            if config.checks.attention_item and item.is_attention and missing:
+                errors.append(
+                    f"{name}: aid_selection is per_item, so the attention item "
+                    f"'{item.item_id}' needs an aid with that item_id (it must look like the "
+                    "other items of an aided block)"
                 )
     return errors
 

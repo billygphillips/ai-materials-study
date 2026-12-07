@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import string
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -53,7 +54,7 @@ from engine.config import ComprehensionCheck, ScratchPad, StudyConfig, config_ha
 from engine.design import Cell, build_cells
 from engine.examples import WorkedExample, parse_worked_examples
 from engine.instructions import build_instructions
-from engine.materials import Item, parse_items
+from engine.materials import Item, Option, parse_items
 from engine.scoring import PracticeFeedback, ScoringError, practice_feedback, score
 from engine.select import Selection, select
 from engine.validate import validate_loaded_study
@@ -123,7 +124,8 @@ class Step(FrozenModel):
         default=None,
         description="Aid shown: the block's aid (aid steps, and item steps when aid_display "
         "attaches it to each item) or the item's own aid (per_item selection). Never set for "
-        "practice, unaided or attention items.",
+        "practice or unaided items. The attention item gets the same as the scored items of "
+        "its block.",
     )
     example_id: str | None = Field(
         default=None, description="Worked example shown (example steps)."
@@ -172,8 +174,9 @@ class Response(FrozenModel):
     aided: bool | None = Field(default=None, description="Whether the item's block was aided.")
     aid_source: AidSource | None = Field(
         description="Source (ai, human, generic, none) of the aid shown with this step, frozen "
-        "from the aid library. none when no aid was shown (unaided, practice, attention and "
-        "non-item steps). Null means unknown: recorded before aid sources existed (only in "
+        "from the aid library. none when no aid was shown (unaided blocks, practice and "
+        "non-item steps). The attention item of an aided block has the block's aid source. "
+        "Null means unknown: recorded before aid sources existed (only in "
         "sessions started by an older version). Always set explicitly for new responses.",
     )
     chosen_option: str | None = Field(default=None, description="Option id chosen, if any.")
@@ -355,7 +358,14 @@ def build_steps(
         if attention is not None and attention.block_index == b:
             shown.insert(
                 attention.position,
-                Step(kind="item", item_id=attention.item_id, is_attention=True, **common),
+                Step(
+                    kind="item",
+                    item_id=attention.item_id,
+                    # Same aid, shown the same way, as the block's scored items.
+                    aid_id=attention.aid_id if aid_on_items else None,
+                    is_attention=True,
+                    **common,
+                ),
             )
         steps.extend(shown)
 
@@ -367,6 +377,17 @@ def build_steps(
         steps.append(Step(kind="final", name=name))
     steps.append(Step(kind="complete"))
     return tuple(steps)
+
+
+def _with_shown_options(item: Item, option_ids: tuple[str, ...]) -> Item:
+    """The attention item with only the options that are shown, relabelled A, B, C, ... as
+    for every item, and its answer moved to the new letter. Its prompt names the option by its
+    text, never by its letter (validation checks this), so the instruction stays true."""
+    kept = [o for o in item.options if o.id in option_ids]
+    letters = string.ascii_uppercase
+    options = tuple(Option(id=letters[i], text=o.text) for i, o in enumerate(kept))
+    answer = next(n.id for n, o in zip(options, kept, strict=True) if o.id == item.answer)
+    return item.model_copy(update={"options": options, "answer": answer})
 
 
 def make_state(
@@ -423,11 +444,21 @@ def make_state(
         aid_ids += block.aid_ids
     if selection.attention is not None:
         item_ids.append(selection.attention.item_id)
+        if selection.attention.aid_id is not None:
+            aid_ids.append(selection.attention.aid_id)
     try:
         frozen_items = tuple(items_by_id[i] for i in item_ids)
-        frozen_aids = tuple(aids_by_id[a] for a in aid_ids)
+        frozen_aids = tuple(aids_by_id[a] for a in dict.fromkeys(aid_ids))
     except KeyError as exc:
         raise StartError(f"selected id {exc} was not found in the materials") from exc
+
+    if selection.attention is not None:
+        frozen_items = tuple(
+            _with_shown_options(item, selection.attention.option_ids)
+            if item.item_id == selection.attention.item_id
+            else item
+            for item in frozen_items
+        )
 
     return SessionState(
         config=config,
@@ -664,14 +695,12 @@ def _aid_source(state: SessionState, step: Step) -> AidSource:
     before them, so an item in an aided block still counts as aided by that aid.
     """
     aid_id = step.aid_id
-    if (
-        aid_id is None
-        and step.kind == "item"
-        and step.aided
-        and not step.is_attention
-        and step.block_index is not None
-    ):
-        aid_id = state.selection.blocks[step.block_index].aid_ids[0]
+    if aid_id is None and step.kind == "item" and step.aided and step.block_index is not None:
+        if step.is_attention:
+            assert state.selection.attention is not None
+            aid_id = state.selection.attention.aid_id
+        else:
+            aid_id = state.selection.blocks[step.block_index].aid_ids[0]
     return state.aid(aid_id).source if aid_id else "none"
 
 
@@ -732,7 +761,7 @@ class PublicItem(FrozenModel):
     aid_text: str | None = Field(
         default=None,
         description="The aid shown with this item, when aid_display attaches aids to items. "
-        "Only scored items of aided blocks; never practice, unaided or attention items.",
+        "Items of aided blocks, the attention item included; never practice or unaided items.",
     )
     aid_label: str | None = Field(
         default=None, description="Participant-facing label for the aid; set with aid_text."

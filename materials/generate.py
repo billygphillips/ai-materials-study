@@ -404,7 +404,7 @@ def _attention_item(seed: int) -> Puzzle:
     item = Item(
         item_id="attn-01",
         task_type="attention_check",
-        prompt="To show you are reading carefully, choose option C.",
+        prompt="To show you are reading carefully, choose the option that says Blue.",
         options=tuple(
             Option(id=i, text=t)
             for i, t in zip("ABCD", ("Red", "Green", "Blue", "Gray"), strict=True)

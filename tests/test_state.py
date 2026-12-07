@@ -86,7 +86,8 @@ def check_aid_fields(config: StudyConfig, state: SessionState, seen: list) -> No
     """Leak scan for a finished session: `seen[i]` is the public state of `state.steps[i]`.
 
     Public states use only aid_text / aid_label (never the old per-demo names), aid text
-    appears only where the config says, and never on practice, unaided or attention items.
+    appears only where the config says, and never on practice or unaided items.
+    The attention item of an aided block carries the block's, like its scored items.
     """
     assert len(seen) == len(state.steps)
     texts = {a.aid_id: a.text for a in state.aids}
@@ -97,7 +98,7 @@ def check_aid_fields(config: StudyConfig, state: SessionState, seen: list) -> No
         if step.kind in ("practice", "item"):
             item = public.item
             assert (item.aid_text is None) == (item.aid_label is None)
-            plain = step.is_practice or step.is_attention or not step.aided
+            plain = step.is_practice or not step.aided
             if plain or step.aid_id is None:
                 assert item.aid_text is None and item.aid_label is None
             else:
@@ -110,7 +111,7 @@ def check_aid_fields(config: StudyConfig, state: SessionState, seen: list) -> No
             assert public.aid_text is None and public.aid_label is None and public.item is None
     # an aid text never appears in a public state that is not allowed to carry one
     for step, public in zip(state.steps, seen, strict=True):
-        if step.kind not in ("aid", "item") or step.is_attention or not step.aided:
+        if step.kind not in ("aid", "item") or not step.aided:
             assert not any(t in public.model_dump_json() for t in texts.values())
 
 
@@ -180,7 +181,13 @@ def test_pinned_selection_and_state_summary() -> None:
                 "aid_ids": ["strat-tc-02"],
             },
         ],
-        "attention": {"item_id": "attn-01", "block_index": 1, "position": 2},
+        "attention": {
+            "item_id": "attn-01",
+            "block_index": 1,
+            "position": 2,
+            "option_ids": ["A", "B", "C", "D"],
+            "aid_id": None,
+        },
     }
     summary = [(s.kind, s.item_id or s.aid_id or s.example_id or s.name) for s in state.steps]
     assert summary == [
@@ -286,9 +293,9 @@ def test_full_hints_demo_session(condition: str) -> None:
     assert len(scored) == 8
     hints_shown = [p.item.aid_text for p in seen if p.item and p.kind == "item"]
     if condition == "hint":
-        # every scored item has its hint; the attention item has none
-        assert sum(h is not None for h in hints_shown) == 8
-        assert sum(h is None for h in hints_shown) == 1
+        # every item has its hint, the attention item included
+        assert sum(h is not None for h in hints_shown) == 9
+        assert sum(h is None for h in hints_shown) == 0
     else:
         assert all(h is None for h in hints_shown)
     assert not any(p.kind == "aid" for p in seen)  # hints come with the item, no aid step
@@ -681,7 +688,7 @@ def test_timestamps_are_utc_and_response_time_uses_server_clock() -> None:
 # ---------------------------------------------------------------- strategy box, clock, end time
 
 
-def test_aided_items_show_the_blocks_strategy_and_unaided_and_attention_do_not() -> None:
+def test_aided_items_show_the_blocks_strategy_and_unaided_items_do_not() -> None:
     config, cells = load("strategy_demo")
     state = start(config, cells[0], 4)
     _, seen = walk(state)
@@ -696,9 +703,9 @@ def test_aided_items_show_the_blocks_strategy_and_unaided_and_attention_do_not()
     assert any(s.block_index in aided_blocks for s, _ in shown)
     strategies = {a.aid_id: a.text for a in state.aids}
     for step, item in shown:
-        if step.is_attention or not step.aided:
+        if not step.aided:
             assert item.aid_text is None
-        else:
+        else:  # the attention item of an aided block shows the block's strategy too
             assert item.aid_text == strategies[step.aid_id]
     # the aid step still shows it, and no public state anywhere carries an answer key
     assert any(p.kind == "aid" and p.aid_text for p in seen)
@@ -711,7 +718,7 @@ def test_hints_demo_items_carry_aid_text_and_label() -> None:
     cell = next(c for c in cells if c.condition == "hint")
     state, seen = walk(start(config, cell, 7))
     items = [p.item for p in seen if p.kind == "item"]
-    assert sum(i.aid_text is not None for i in items) == 8
+    assert sum(i.aid_text is not None for i in items) == 9
     assert all(i.aid_label == config.materials.aid_label for i in items if i.aid_text)
     check_aid_fields(config, state, seen)
 
@@ -908,3 +915,97 @@ def test_worked_examples_are_frozen_with_a_hash(tmp_path: Path) -> None:
     (tmp_path / config.materials.worked_examples).write_text("examples: []\n")  # changed later
     final, _ = walk(state)  # the frozen copies are still used
     assert final.status == "complete"
+
+
+# ---------------------------------------------------------------- attention item blends in
+
+
+def _items_of_block(state: SessionState, seen: list, block_index: int) -> list:
+    return [
+        (step, public.item)
+        for step, public in zip(state.steps, seen, strict=True)
+        if step.kind == "item" and step.block_index == block_index
+    ]
+
+
+@pytest.mark.parametrize("display", ["before_block", "with_each_item", "both"])
+@pytest.mark.parametrize("seed", [1, 2])
+def test_attention_item_looks_like_its_blocks_items_in_strategy_demo(
+    display: str, seed: int
+) -> None:
+    config, cells = load("strategy_demo")
+    config = with_materials(config, aid_display=display)
+    for cell in cells[:3]:
+        state, seen = walk(start(config, cell, seed))
+        block = state.selection.attention.block_index
+        rows = _items_of_block(state, seen, block)
+        attention = [(s, i) for s, i in rows if s.is_attention]
+        scored = [(s, i) for s, i in rows if not s.is_attention]
+        assert len(attention) == 1
+        _, att_item = attention[0]
+        if state.steps[state.steps.index(attention[0][0])].aided and display != "before_block":
+            texts = {i.aid_text for _, i in scored}
+            assert len(texts) == 1 and None not in texts
+            assert att_item.aid_text in texts
+            assert att_item.aid_label == config.materials.aid_label
+        else:  # unaided block, or before_block (no aid on items)
+            assert att_item.aid_text is None and att_item.aid_label is None
+        # same number of options as the block's items (the most common count)
+        counts = [len(i.options) for _, i in scored]
+        assert len(att_item.options) <= max(counts, key=counts.count)
+        assert [o.id for o in att_item.options] == list("ABCDE"[: len(att_item.options)])
+        assert '"answer"' not in seen[state.steps.index(attention[0][0])].model_dump_json()
+
+
+def test_attention_item_options_follow_the_block_and_answer_is_remapped() -> None:
+    config, cells = load("strategy_demo")
+    saw_trim = False
+    for seed in range(1, 9):
+        state, seen = walk(start(config, cells[0], seed))
+        att = state.selection.attention
+        item = state.item(att.item_id)
+        shown = [o.text for o in item.options]
+        original = ["Red", "Green", "Blue", "Gray"]
+        assert "Blue" in shown  # the correct option is always kept
+        assert shown == [t for t in original if t in shown]  # original order
+        assert item.options[ord(item.answer) - 65].text == "Blue"
+        saw_trim |= len(shown) < 4
+        # answering with the remapped answer passes the attention check
+        correct = [r for r in state.responses if r.is_attention][0]
+        assert correct.chosen_option is not None
+    assert saw_trim  # truth_chain blocks have 2 options, so some seeds trim
+
+
+def test_attention_response_aid_source_matches_what_was_shown() -> None:
+    config, cells = load("strategy_demo")
+    for display in ("before_block", "with_each_item", "both"):
+        config_d = with_materials(config, aid_display=display)
+        cell = next(c for c in cells if len(c.aided) == 1)
+        state, _ = walk(start(config_d, cell, 5))
+        sources = {a.aid_id: a.source for a in state.aids}
+        att_resp = next(r for r in state.responses if r.is_attention)
+        att_step = next(s for s in state.steps if s.is_attention)
+        if att_step.aided:
+            assert att_resp.aid_source == sources[state.selection.attention.aid_id]
+            assert att_resp.aid_source != "none"
+        else:
+            assert att_resp.aid_source == "none"
+        assert att_resp.correct is None and att_resp.task_type is None
+        assert att_resp.aided == att_step.aided
+
+
+def test_attention_item_has_a_hint_in_aided_hints_demo_and_none_when_unaided() -> None:
+    config, cells = load("hints_demo")
+    for condition in ("hint", "no_hint"):
+        cell = next(c for c in cells if c.condition == condition)
+        state, seen = walk(start(config, cell, 7))
+        step_i = next(i for i, s in enumerate(state.steps) if s.is_attention)
+        item = seen[step_i].item
+        if condition == "hint":
+            assert item.aid_text is not None and item.aid_label == config.materials.aid_label
+            assert state.aid(state.steps[step_i].aid_id).item_id == "attn-01"
+        else:
+            assert item.aid_text is None and item.aid_label is None
+        # it is still in "Puzzle N of M" and never scored
+        assert seen[step_i].progress.total == 9
+        assert next(r for r in state.responses if r.is_attention).correct is None

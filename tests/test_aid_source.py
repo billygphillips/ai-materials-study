@@ -56,10 +56,12 @@ def test_aided_responses_carry_the_aid_source_and_unaided_say_none(
     assert {r.aid_source for r in unaided} <= {"none"}
     if name == "strategy_demo":
         assert unaided  # every cell has unaided tasks as well
-    # Attention, practice and consent responses saw no aid.
-    others = [
-        r for r in final.responses if r.is_practice or r.is_attention or r.block_index is None
-    ]
+    # The attention item looks like its block's other items: same aid source if aided.
+    for r in final.responses:
+        if r.is_attention:
+            assert r.aid_source == (source if r.aided else "none")
+    # Practice and consent responses saw no aid.
+    others = [r for r in final.responses if r.is_practice or r.block_index is None]
     assert {r.aid_source for r in others} == {"none"}
 
 
@@ -146,12 +148,12 @@ def test_before_block_items_take_the_source_of_their_blocks_aid(tmp_path: Path) 
         final = play(config, cells[0], state=state)
         for r in final.responses:
             block = final.selection.blocks[r.block_index] if r.block_index is not None else None
-            if r.step_kind == "item" and r.aided and not r.is_attention:
+            if r.step_kind == "item" and r.aided:  # the attention item included
                 assert r.aid_source == aid_sources[block.aid_ids[0]]
                 seen.add(r.aid_source)
             elif r.step_kind == "aid":
                 assert r.aid_source == aid_sources[block.aid_ids[0]]
-            else:  # attention, example, practice, unaided items and the rest
+            else:  # example, practice, unaided items and the rest
                 assert r.aid_source == "none", (r.step_kind, r.is_attention)
     assert len(seen) > 1  # different sources really were exercised
 

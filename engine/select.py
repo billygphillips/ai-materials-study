@@ -21,6 +21,9 @@ Rules:
 * The attention item (if `checks.attention_item`) is one `is_attention` item. It is placed in
   a seeded block at a seeded position and is shown in addition to the block's scored items.
   It is never part of `item_ids`.
+* The attention item looks like the other items of its block: it gets the block's aid (general
+  aids) or its own aid (per_item: an aid whose `item_id` is the attention item's id), and no
+  more options than the block's items have (see `_attention_option_ids`).
 * General aids (`aid_selection: random_within_task`; the strategy demo): one aid per aided
   block, from aids without `item_id` whose `task_type` matches.
 * Item-specific aids (`aid_selection: per_item`; the hints demo): in an aided block every
@@ -66,6 +69,19 @@ class AttentionPlacement(FrozenModel):
         description="Where it appears among the block's displayed items (0-based): it is "
         "inserted before the scored item now at this position, or last if equal to the number "
         "of scored items.",
+    )
+    option_ids: tuple[str, ...] = Field(
+        description="Ids of the attention item's options that are shown, in the item's own "
+        "order. The block's items set the layout: when the item has more options than the "
+        "block's items, distractors are dropped (seeded), the correct option is always kept; "
+        "it never gets more options than it has."
+    )
+    aid_id: str | None = Field(
+        default=None,
+        description="Aid shown with the attention item: the block's aid (general aids) or the "
+        "aid whose item_id is the attention item's id (per_item aids). Null in an unaided block. "
+        "Only the block's aid_display decides whether it is shown (as the aid step, on the "
+        "item, or both).",
     )
 
 
@@ -145,10 +161,34 @@ def select_items(config: StudyConfig, cell: Cell, items: Sequence[Item], seed: i
         block_index = attention_rng.randrange(len(blocks))
         position = attention_rng.randint(0, len(blocks[block_index]))
         attention = AttentionPlacement(
-            item_id=chosen.item_id, block_index=block_index, position=position
+            item_id=chosen.item_id,
+            block_index=block_index,
+            position=position,
+            option_ids=_attention_option_ids(chosen, blocks[block_index], by_id, seed),
         )
 
     return ItemPick(practice_item_ids=practice, block_item_ids=tuple(blocks), attention=attention)
+
+
+def _attention_option_ids(
+    attention: Item, block_item_ids: Sequence[str], items: Sequence[Item], seed: int
+) -> tuple[str, ...]:
+    """Options of the attention item to show, so that it has as many as the block's items.
+
+    The target is the most common option count among the block's scored items (a tie goes to
+    the first item's count). The item is never given options it does not have, and its correct
+    option is always kept. Own RNG label, so no other choice changes.
+    """
+    by_id = {i.item_id: i for i in items}
+    counts = [len(by_id[i].options) for i in block_item_ids]
+    target = max(counts, key=lambda c: (counts.count(c), -counts.index(c)))
+    options = [o.id for o in attention.options]
+    if len(options) <= target:
+        return tuple(options)
+    distractors = [o for o in options if o != attention.answer]
+    keep = set(random.Random(f"{seed}:attention_options").sample(distractors, target - 1))
+    keep.add(attention.answer)
+    return tuple(o for o in options if o in keep)
 
 
 def select_aids(
@@ -197,6 +237,27 @@ def select_aids(
     return tuple(result)
 
 
+def _attention_aid_id(
+    config: StudyConfig,
+    block: BlockSelection,
+    attention: AttentionPlacement,
+    aids: Sequence[Aid],
+    seed: int,
+) -> str | None:
+    """The aid that goes with the attention item, so it looks like the block's other items."""
+    if not block.aided:
+        return None
+    if config.materials.aid_selection != "per_item":
+        return block.aid_ids[0]
+    candidates = sorted(a.aid_id for a in aids if a.item_id == attention.item_id)
+    if not candidates:
+        raise SelectionError(
+            f"no aid for the attention item '{attention.item_id}' in the aid library "
+            "(aid_selection is per_item, so it needs an aid with that item_id)"
+        )
+    return random.Random(f"{seed}:attention_aid").choice(candidates)
+
+
 def select(
     config: StudyConfig,
     cell: Cell,
@@ -216,10 +277,19 @@ def select(
         )
         for i, task_type in enumerate(cell.task_order)
     )
+    attention = pick.attention
+    if attention is not None:
+        attention = attention.model_copy(
+            update={
+                "aid_id": _attention_aid_id(
+                    config, blocks[attention.block_index], attention, aids, seed
+                )
+            }
+        )
     return Selection(
         cell_id=cell.id,
         seed=seed,
         practice_item_ids=pick.practice_item_ids,
         blocks=blocks,
-        attention=pick.attention,
+        attention=attention,
     )

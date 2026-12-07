@@ -172,7 +172,7 @@ def test_committed_file_contents() -> None:
         assert sum(1 for i in mine if i.is_practice) >= 1
     assert sum(1 for i in items if i.is_attention) == 1
     attention = next(i for i in items if i.is_attention)
-    assert attention.answer == "C" and "choose option C" in attention.prompt
+    assert attention.answer == "C" and "Blue" in attention.prompt
 
 
 def test_sizes_stay_small() -> None:
