@@ -434,29 +434,39 @@ def _completion_codes(args: argparse.Namespace) -> int:
         print(f"ERROR  {exc}")
         return 1
     secret = settings.completion_secret.get_secret_value() if settings.completion_secret else ""
-    if not secret:
-        print(
-            "WARNING  COMPLETION_SECRET is not set here: codes are only right for a copy that "
-            "also had no secret",
-            file=sys.stderr,
-        )
     engine = make_engine(settings.database_url)
-    writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(["participant_id", "experiment_id", "participant_type", "status", "code"])
-    count = 0
     with Session(engine) as db:
-        rows = db.scalars(
-            select(StudySession)
-            .where(StudySession.study_id == args.study)
-            .order_by(StudySession.created_at)
+        rows = list(
+            db.scalars(
+                select(StudySession)
+                .where(StudySession.study_id == args.study)
+                .order_by(StudySession.created_at)
+            )
         )
+        states = {row.id: repo.session_state(row) for row in rows}
+        if not secret:
+            if any(state.config.mode == "live" for state in states.values()):
+                # A live copy cannot start without the secret, so a missing one here is a
+                # mistake: codes worked out without it would be wrong. Refuse.
+                print(
+                    "ERROR  this study is live and COMPLETION_SECRET is not set here: set the "
+                    "same secret the API uses, or the codes would be wrong"
+                )
+                return 1
+            print(
+                "WARNING  COMPLETION_SECRET is not set here: codes are only right for a copy "
+                "that also had no secret",
+                file=sys.stderr,
+            )
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        writer.writerow(["participant_id", "experiment_id", "participant_type", "status", "code"])
+        count = 0
         for row in rows:
             if args.complete_only and row.status != "complete":
                 continue
             code = ""
             if row.status == "complete":
-                config = repo.session_state(row).config.participants.completion
-                code = session_code(row, config, secret)
+                code = session_code(row, states[row.id].config.participants.completion, secret)
             writer.writerow(
                 [row.participant_id, row.experiment_id, row.participant_type, row.status, code]
             )

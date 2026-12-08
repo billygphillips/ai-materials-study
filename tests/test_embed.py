@@ -561,3 +561,21 @@ def test_the_study_key_is_stored_trimmed_and_exported(api: Api) -> None:
 @pytest.mark.parametrize("bad", ["", "   ", "x" * 201, "a\nb"])
 def test_a_bad_study_key_is_refused_as_before(api: Api, bad: str) -> None:
     assert api.start(participant_id="a", study_key=bad).status_code == 422
+
+
+def test_completion_codes_command_refuses_a_live_study_without_the_secret(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api = api_with(tmp_path, monkeypatch, {"completion": {"code_prefix": "RS"}})
+    finish(api, "live-1")
+    with api.db() as db:  # the stored state says live, as it would on a live copy
+        row = db.scalars(select(StudySession)).one()
+        row.state = {**row.state, "config": {**row.state["config"], "mode": "live"}}
+        db.commit()
+    monkeypatch.delenv("COMPLETION_SECRET", raising=False)
+    args = ["completion-codes", "--study", "strategy_demo", "--database-url", api.url]
+    assert cli_main(args) == 1
+    out = capsys.readouterr()
+    assert "COMPLETION_SECRET" in out.out and "live-1" not in out.out
+    monkeypatch.setenv("COMPLETION_SECRET", "a-long-enough-secret")
+    assert cli_main(args) == 0

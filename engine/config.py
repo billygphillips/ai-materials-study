@@ -475,9 +475,11 @@ def check_redirect_url(url: str) -> str:
         )
     parts = urlsplit(url)
     try:
-        parts.port  # noqa: B018  (reading .port raises ValueError for a port outside 0 to 65535)
+        port = parts.port  # reading .port raises ValueError for a port outside 0 to 65535
     except ValueError:
         raise ValueError("redirect_url has an invalid port") from None
+    if port == 0:  # no server listens on port 0, so a link to it can never work
+        raise ValueError("redirect_url has an invalid port")
     host = parts.hostname
     if not host:
         raise ValueError("redirect_url must be a full URL with a host name")
