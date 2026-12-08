@@ -25,16 +25,21 @@ from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
 
 from engine.config import StudyConfig, _not_blank, config_json_schema
+from engine.quality import LENIENT, STRICT
 
 PAGE_PATH = "docs-site/docs/config-reference.md"
 
-# What `mode: live` does to a field, by field path. Read from the validators in engine/config.py
-# and the launch guard in engine/validate.py (`_launch_guard`).
+# What `mode: live` does, by note id: a field path (the note is shown on that field's row) or
+# `env:NAME` (an environment variable of the API, shown in "Live mode at a glance"). Read from
+# the validators in engine/config.py, the launch guard in engine/validate.py, engine/assign.py,
+# engine/quality.py and api/. tests/test_config_reference_rules.py has one test per id that
+# triggers the rule, and fails if an id has no test.
 LIVE_NOTES: dict[str, str] = {
     "mode": (
-        "`live` turns the launch guard on: `cli validate` refuses the study while it uses the "
-        "built-in consent or debrief text, or materials marked `is_fake: true`. Studies in "
-        "`live` mode also keep a participant from choosing their own condition."
+        "`live` turns the launch guard on: `cli validate` refuses the study, and the API refuses "
+        "to start, while it uses the built-in consent or debrief text or materials marked "
+        "`is_fake: true`. A participant cannot choose their own condition. Sessions are flagged "
+        "with the strict quality profile (see `exclusions[].bot_flag_score_at_least`)."
     ),
     "explain_mode": "Forced to `false` in `live` mode (a warning is printed; it is not an error).",
     "materials.problems": "Refused in `live` mode if any item is marked `is_fake: true`.",
@@ -45,7 +50,7 @@ LIVE_NOTES: dict[str, str] = {
     "arms.aid_arms[].aid_library": "Refused in `live` mode if any aid is marked `is_fake: true`.",
     "flow.consent": (
         "When `true` in `live` mode, `flow.step_text.consent` is required (the built-in consent "
-        "is refused)."
+        "is refused). When `false` there is no consent step and no consent text is needed."
     ),
     "flow.scratch_pad.record": (
         "In `live` mode with your own consent text, a warning is printed if the consent text "
@@ -59,30 +64,115 @@ LIVE_NOTES: dict[str, str] = {
         "Required in `live` mode (the built-in debrief is refused); must not contain the "
         "demonstration note."
     ),
+    "checks.log_events": (
+        "The paste and tab-switch flags are built from these events. In `live` mode the strict "
+        f"profile flags paste at {STRICT.paste_events_at_least} or more events (demo: "
+        f"{LENIENT.paste_events_at_least}) and tab switches at "
+        f"{STRICT.tab_switch_events_at_least} or more (demo: {LENIENT.tab_switch_events_at_least})."
+    ),
+    "caps.max_sessions": (
+        "In `live` mode every allocated session counts, so deleted or abandoned sessions still "
+        "use up places. A demo copy counts only the sessions that still exist."
+    ),
+    "exclusions[].bot_flag_score_at_least": (
+        "`live` sessions are flagged with the strict quality profile, so the same score excludes "
+        "more sessions than in a demo or bot run. Strict versus demo: too-fast share above "
+        f"{STRICT.fast_fraction_above:g} ({LENIENT.fast_fraction_above:g}), paste events "
+        f"{STRICT.paste_events_at_least} ({LENIENT.paste_events_at_least}), tab switches "
+        f"{STRICT.tab_switch_events_at_least} ({LENIENT.tab_switch_events_at_least}), uniform "
+        f"timing below {STRICT.uniform_cv_below:.0%} from {STRICT.uniform_min_items} items "
+        f"({LENIENT.uniform_cv_below:.0%} from {LENIENT.uniform_min_items}). Calibrate the "
+        "threshold with that in mind."
+    ),
+    "env:COMPLETION_SECRET": (
+        "The API will not start a live study without it; at least 16 characters (it is mixed "
+        "into every completion code, so set it once before the study starts)."
+    ),
+    "env:RESEARCHER_TOKEN": (
+        "At least 16 characters when set. Without it the app starts, logs an error, and the "
+        "studies list and dashboard refuse everyone."
+    ),
 }
 
 # Rules between fields that a single field's type cannot show (see the validators in
-# engine/config.py).
-CROSS_FIELD_RULES: tuple[str, ...] = (
-    "`materials.aid_selection: per_item` needs `materials.aid_display: with_each_item`.",
-    "A `between` design needs `design.conditions` (at least 2 unique names) and "
-    "`design.aided_condition` (one of them), unless the study has `arms`. A `within` design "
-    "must set neither.",
-    "Without `arms`, `materials.aid_library` is required. With `arms`, leave "
-    "`materials.aid_library` out (each arm names its own library), and a `between` design takes "
-    "its conditions from the arms.",
-    "A `within` design with `arms` needs at least as many task types as arms, counting `no_aid`.",
-    "`arms`: names and libraries are unique, `no_aid` is reserved, a contrast names two "
-    "different aid arms, each pair is declared once, and at least 2 arms (or one arm plus a "
-    "contrast) are needed.",
-    "`flow.step_text.final` may only name questions listed in `flow.final_questions`.",
-    "`participants.completion.mode: redirect` needs `redirect_url` (https, or http for "
-    "localhost; no credentials, spaces or fragment).",
-    "Set `participants.allowlist` or `participants.allowlist_file`, not both. `id_param`, "
-    "`experiment_param` and the fixed `study_key` must be three different names.",
-    "Every comprehension question has unique option ids and an `answer` that is one of them; "
-    "question ids are unique.",
-)
+# engine/config.py), by id. tests/test_config_reference_rules.py has a failing config for each.
+CROSS_FIELD_RULES: dict[str, str] = {
+    "per_item_display": (
+        "`materials.aid_selection: per_item` needs `materials.aid_display: with_each_item`."
+    ),
+    "between_conditions": (
+        "A `between` design without `arms` needs `design.conditions` (at least 2 unique names) "
+        "and `design.aided_condition` (one of them)."
+    ),
+    "within_no_conditions": (
+        "A `within` design must set neither `design.conditions` nor `design.aided_condition`."
+    ),
+    "aid_library_required": (
+        "Without `arms`, `materials.aid_library` is required. With `arms`, leave it out: each arm "
+        "names its own library."
+    ),
+    "arms_between_conditions": (
+        "A `between` design with `arms` takes its conditions from the arms: setting "
+        "`design.conditions` or `design.aided_condition` is an error, so leave both out."
+    ),
+    "arms_within_task_types": (
+        "A `within` design with `arms` needs at least as many task types as arms, counting "
+        "`no_aid` when `arms.include_no_aid` is true."
+    ),
+    "arms_unique": "Arm names are unique, and each arm has its own aid library file.",
+    "arms_reserved": "`no_aid` is reserved: no aid arm may use that name.",
+    "arms_contrasts": (
+        "A contrast names two different aid arms (never `no_aid`: each arm against `no_aid` is "
+        "computed automatically), and each pair is declared once."
+    ),
+    "arms_minimum": (
+        "A study with `arms` needs at least 2 arms counting `no_aid`: one aid arm needs "
+        "`arms.include_no_aid: true`."
+    ),
+    "arms_contrast_needed": (
+        "With `arms.include_no_aid: false` there is no `no_aid` comparison, so at least one "
+        "contrast must be declared (which needs at least 2 aid arms)."
+    ),
+    "step_text_final_names": (
+        "`flow.step_text.final` may only name questions listed in `flow.final_questions`."
+    ),
+    "redirect_needs_url": (
+        "`participants.completion.mode: redirect` needs `participants.completion.redirect_url`."
+    ),
+    "redirect_url_checks": (
+        "Whenever `redirect_url` is set (in either mode) it must be a full URL with a host and "
+        "ASCII characters only (write an international host name in punycode), `https` (or "
+        "`http` for `localhost`, `127.0.0.1` or `::1`), with a valid port, and with no spaces, "
+        "no user name or password and no `#` fragment."
+    ),
+    "allowlist_exclusive": (
+        "Set `participants.allowlist` or `participants.allowlist_file`, not both."
+    ),
+    "link_params_differ": (
+        "`participants.id_param`, `participants.experiment_param` and the fixed `study_key` must "
+        "be three different names."
+    ),
+    "comprehension_options": (
+        "In a comprehension question the option ids are unique and `answer` is one of them."
+    ),
+    "comprehension_ids": "Comprehension question ids are unique within the check.",
+}
+
+# Warnings that do not depend on the mode (printed by `cli validate`; the study still loads).
+WARNING_RULES: dict[str, str] = {
+    "consent_ignored": (
+        "Warning: `flow.step_text.consent` is set but `flow.consent` is false, so it is ignored."
+    ),
+    "elimination": (
+        "Warning: `flow.comprehension_check.show_wrong_questions` is true and `max_attempts` is "
+        "at least the smallest number of options of any question: a guesser could pass by "
+        "elimination."
+    ),
+    "arm_labels": (
+        "Warning: aid arms show participants different labels (`arms.aid_arms[].label`); a "
+        "label that differs can reveal where an aid came from."
+    ),
+}
 
 INTRO = """\
 A study is described by one YAML file. This page lists every field it accepts. It is generated
@@ -305,12 +395,13 @@ def _row(path: str, field: FieldInfo, spec: dict[str, Any], links: dict[str, str
     live = LIVE_NOTES.get(path)
     if live:
         description += " **Live mode:** " + _escape(live)
-    constraints = "; ".join(_escape(c) for c in _constraints(spec, field))
+    # One "details" cell (type, required or default, limits on separate lines) keeps the table
+    # narrow enough that the description is readable on a desktop screen.
+    details = [_escape(_type_label(spec, links)), _default_label(field)]
+    details += [_escape(c) for c in _constraints(spec, field)]
     cells = [
         f'<a id="field-{_anchor(path)}"></a>`{path.rsplit(".", 1)[-1]}`',
-        _escape(_type_label(spec, links)),
-        _default_label(field),
-        constraints or "any",
+        "<br />".join(details),
         description,
     ]
     return "| " + " | ".join(cells) + " |"
@@ -365,17 +456,23 @@ def render_reference() -> str:
         "tables below):",
         "",
     ]
-    lines += [f"- `{path}`: {_escape(note)}" for path, note in LIVE_NOTES.items()]
+    lines += [
+        f"- `{path}`: {_escape(note)}" for path, note in LIVE_NOTES.items() if ":" not in path
+    ]
     lines += [
         "",
-        "Outside the config file, a live copy of the app also needs `RESEARCHER_TOKEN` (the "
-        "dashboard refuses everyone without it) and `COMPLETION_SECRET` (the API will not start "
-        "without it). See the deployment notes in the repository, `docs/deploy.md`.",
-        "",
-        "## Rules across fields",
+        "Outside the config file, a live copy of the app reads these environment variables "
+        "(see `docs/deploy.md` in the repository):",
         "",
     ]
-    lines += [f"- {_escape(rule)}" for rule in CROSS_FIELD_RULES]
+    lines += [
+        f"- `{path.split(':', 1)[1]}`: {_escape(note)}"
+        for path, note in LIVE_NOTES.items()
+        if path.startswith("env:")
+    ]
+    lines += ["", "## Rules across fields", ""]
+    lines += [f"- {_escape(rule)}" for rule in CROSS_FIELD_RULES.values()]
+    lines += [f"- {_escape(rule)}" for rule in WARNING_RULES.values()]
     lines.append("")
     for s in sections:
         title = s.path or "top level"
@@ -387,8 +484,8 @@ def render_reference() -> str:
             if doc and model is not StudyConfig and not doc.startswith("Unknown"):
                 lines += [_escape(" ".join(doc.split())), ""]
         lines += [
-            "| Field | Type | Required or default | Allowed values and limits | Description |",
-            "| --- | --- | --- | --- | --- |",
+            "| Field | Type, default and limits | Description |",
+            "| --- | --- | --- |",
         ]
         for model in s.models:
             spec_all = schema if model is StudyConfig else defs[model.__name__]

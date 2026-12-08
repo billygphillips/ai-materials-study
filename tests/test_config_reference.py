@@ -4,17 +4,17 @@ import re
 import shutil
 from pathlib import Path
 
-from engine.config import StudyConfig, config_json_schema, load_config
+from engine.config import config_json_schema
 from engine.config_reference import (
     CROSS_FIELD_RULES,
     LIVE_NOTES,
     PAGE_PATH,
+    WARNING_RULES,
     _escape,
     field_paths,
     render_reference,
 )
-from engine.validate import validate_study
-from tests.test_validate import DEMOS, REPO, run_cli, variant
+from tests.test_validate import REPO, run_cli
 
 
 def test_committed_page_is_current() -> None:
@@ -74,9 +74,9 @@ def test_page_lists_each_field_with_its_description_and_default() -> None:
     assert "**required**" in page
     assert "one of `demo`, `live`" in page
     assert "pattern `^[a-z][a-z0-9_]{0,29}$`" in page  # arm names
-    assert "at least 20 character(s); at most 3000 character(s)" in page  # step text
+    assert "at least 20 character(s)<br />at most 3000 character(s)" in page  # step text
     assert "each item: one of `paste`, `copy`, `blur`, `visibility`" in page
-    assert '`public_description` | text | `""`' in page
+    assert '`public_description` | text<br />`""`' in page
     assert "failed_attention_item" in page and "fraction_fast_above" in page
 
 
@@ -107,27 +107,19 @@ def test_mdx_special_characters_are_escaped_outside_code() -> None:
     stripped = re.sub(r'<a id="[a-z0-9-]+"></a>', "", stripped)
     stripped = re.sub(r"\\\{#[a-z0-9-]+\}", "", stripped)
     stripped = re.sub(r"\{/\*.*?\*/\}", "", stripped)
+    stripped = stripped.replace("<br />", "")  # the one tag the generator writes itself
     assert not re.search(r"(?<!\\)[{}<]", stripped)
 
 
 def test_live_notes_name_real_fields() -> None:
-    assert set(LIVE_NOTES) <= field_paths()
+    field_notes = {k for k in LIVE_NOTES if not k.startswith("env:")}
+    assert field_notes <= field_paths()
     page = render_reference()
-    for path in LIVE_NOTES:
+    for path in field_notes:
         assert f"`{path}`" in page
-    assert page.count("**Live mode:**") == len(LIVE_NOTES)
-    assert CROSS_FIELD_RULES
-
-
-def test_live_notes_match_behaviour(tmp_path: Path) -> None:
-    demo = DEMOS[0]
-    # explain_mode is forced off in live mode, with a warning.
-    config, warnings = load_config(variant(tmp_path, demo, "mode: demo ", "mode: live "))
-    assert config.explain_mode is False
-    # The launch guard refuses the built-in consent and debrief and fake materials.
-    errors = validate_study(variant(tmp_path, demo, "mode: demo ", "mode: live "), root=REPO).errors
-    text = "\n".join(errors)
-    assert "flow.step_text.consent" in text
-    assert "flow.step_text.complete" in text
-    assert "is_fake" in text
-    assert StudyConfig.model_fields["explain_mode"].default is False
+    assert page.count("**Live mode:**") == len(field_notes)
+    for key in LIVE_NOTES:
+        if key.startswith("env:"):
+            assert f"`{key.split(':', 1)[1]}`" in page
+    for rule in (*CROSS_FIELD_RULES.values(), *WARNING_RULES.values()):
+        assert rule.split(".")[0][:25] in page.replace("\\", "")

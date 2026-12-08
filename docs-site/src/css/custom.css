@@ -170,11 +170,19 @@
   display: none;
 }
 
-/* Wide reference tables (the config reference) scroll sideways inside the page; the last column
-   is the long description, so it keeps a readable width instead of being squeezed. */
-.markdown table td:last-child {
+/* The config reference (generated): three columns. The details column wraps at a fixed width
+   so the description gets the rest; on a phone the table scrolls sideways inside the page. */
+.docs-doc-id-config-reference .markdown table td:first-child {
+  white-space: nowrap;
+}
+.docs-doc-id-config-reference .markdown table td:nth-child(2) {
+  min-width: 14rem;
+  max-width: 20rem;
+  overflow-wrap: anywhere;
+}
+.docs-doc-id-config-reference .markdown table td:last-child {
   min-width: 20rem;
 }
-.markdown table th {
+.docs-doc-id-config-reference .markdown table th {
   white-space: nowrap;
 }
