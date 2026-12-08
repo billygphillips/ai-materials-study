@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#66)
+- Done (branch `docs/agent-guide`): the agent guide. Skill file `.agents/skills/study-setup/SKILL.md`; `AGENTS.md` points to it; docs page `coding-agent.md`; the skill is published as the generated page `study-setup-skill` (`docs-site/scripts/sync-skill.mjs`, hooked as `prebuild` and `prestart`, output git-ignored) with a check in the `docs` CI job. Tested by following the skill on `arms_demo` to make a between study with three fake aid arms (in a temp folder, not committed): validate, power and simulate/analyze all ran; one wrong step in the skill found and fixed (between needs `condition_assignment: balanced`). Claims listed in the PR.
+- Not done: the skill does not mention `cli llm-run` (PR #133 had not merged); the generated page shows the file as a code block, not rendered; one test only; the docs page and skill keep `draft_by_agent` for Billy to edit; no learning note (docs only).
+- Next: the remaining docs pages (#62, #63, #64, #71), then #72.
+
+### Earlier session (#61)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#61)
 - Done (branch `docs/setup-designs`): the researcher guide pages `study-config.md` and `designs.md` (claims listed in the PR), `cli design-tables [--check]` (`engine/design_tables.py`) generating the balance tables of the three demo configs into the designs page between marker comments, `--check` in the `python` CI job, `tests/test_design_tables.py` (page current, CLI check, figure data against `build_cells`, anchors, what changes the config hash), the counterbalancing SVG (`docs-site/src/components/CounterbalanceDiagram.js`, colours in `custom.css`), a phone minimum column width for tables. Checked at 1440px and 390px in a local build, no sideways page scroll; the diagram looked at in light and dark.
 - Not done: the docs site has no dark palette (switch disabled), so the diagram's dark colours were checked only by setting `data-theme`; the study-config page has no screenshot of the dashboard Design section; the hash claims are tested on `strategy_demo` only. Pages keep `draft_by_agent: true`.
