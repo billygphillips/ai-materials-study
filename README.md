@@ -83,7 +83,7 @@ These files are for the people and coding agents that develop the template. Rese
 - `CHANGELOG.md`: what changed in each release. Read it before updating a copy; delete it only if you never merge new releases.
 - `docs/releasing.md`: how a release is made.
 
-Do not delete `.agents/`, `docs-site/`, `docs/deploy.md`, `docs/data_governance.md` or `docs/config.schema.json`: the study setup skill, the docs build and the tests use them. The CI workflows in `.github/workflows/` do not read `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `docs/agents/` or `docs/architecture.md`; they check the docs site, which links to `CHANGELOG.md` on GitHub. If you delete files in a copy that updates from this repository, a later merge may ask you to resolve them again.
+Do not delete `agents/` at the top level (the code for language-model participants and bots; it is not the same as `docs/agents/`), `LICENSE`, `render.yaml` (if you deploy on Render), `.agents/`, `docs-site/`, `docs/deploy.md`, `docs/data_governance.md` or `docs/config.schema.json`: the study setup skill, the docs build and the tests use them. The CI workflows in `.github/workflows/` do not read `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `docs/agents/` or `docs/architecture.md`; they check the docs site, which links to `CHANGELOG.md` on GitHub. If you delete files in a copy that updates from this repository, a later merge may ask you to resolve them again.
 
 ## Licence and citation
 

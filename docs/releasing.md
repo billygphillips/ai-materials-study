@@ -26,10 +26,10 @@ Work on a branch from `origin/main` and open a pull request, as for any change (
    git push origin vX.Y.Z
    ```
 
-6. **Create the GitHub release** with the notes copied from the CHANGELOG section (save them to a file first; GitHub shows the file's text as written):
+6. **Create the GitHub release** as a draft first, with the notes copied from the CHANGELOG section into a file outside the repository (so it is never committed). Read the draft on GitHub, then publish it there:
 
    ```
-   gh release create vX.Y.Z --title "StudyRig X.Y.Z" --notes-file notes.md
+   gh release create vX.Y.Z --draft --title "StudyRig X.Y.Z" --notes-file ~/notes-X.Y.Z.md
    ```
 
    Mark a first or unstable version `--prerelease` only if you mean it: "latest release" ignores prereleases, and the docs link to `releases/latest`.
