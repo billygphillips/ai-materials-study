@@ -10,7 +10,7 @@ Merged in phase C:
 - Analysis: simulation and planned analysis (#91), power curve and secondary model (#92), demo sample sizes from the power analysis (#104).
 - Web: app shell (#86), participant screens (#88, also closing #26), studies list page (#58), explain mode (#89) with design decisions (#107), study dashboard Design and Results with a guided tour (#94).
 
-Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Docker), #70 (language models as participants), the docs pages (#60, #61, #65, #66, #62, #63, #64, #71), follow-ups on #96, then #75 (release as a template).
+Next, in order (as in "Next steps" below): #70 (language models as participants, in progress), #72 (production Docker), the remaining docs pages (#66, #62, #63, #64, #71), follow-ups on #96, then #75 (release as a template).
 
 **Docs track:** a Docusaurus docs site in `docs-site/` on GitHub Pages replaces the planned landing page, and the app opens on the list of studies (see `docs/architecture.md`, "A documentation site instead of a landing page"). The site is live with draft pages; the app track has priority.
 
@@ -25,6 +25,12 @@ Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Doc
 - Done (branch `feat/llm-participants`): language models as participants, everything except the real recorded run. Runner `agents/llm_participant.py` and `cli llm-run` (`--provider anthropic|openai_compatible`, `--model`, `--base-url`, `--api-key-env`, `--context session|item`, caps, `--dry-run`, `--record`), provider clients over httpx in `agents/llm_providers/` (no SDK, lockfile unchanged), prompts built from the public state (`agents/llm_prompts.py`, with a test against the web step components), agent starts may be `llm_agent` with `agent_info` provenance (migration 0010; `sessions.csv` `agent_info`, `provenance.json` `language_model_settings`), record files and `cli llm-import`, `cli llm-compare` (`analysis/compare.py`), a FAKE-model fixture `tests/fixtures/llm_run_fake.json`, tests with fake transports only, docs page `docs-site/docs/llm-participants.md`, decision in `docs/architecture.md`, learning note D5.
 - Not done: the real recorded run (needs Billy's OK, a key and a small spend; procedure in the docs page, "Recording a real run"); no dashboard page for the comparison (CLI only); no browser-operating agent mode. No real model call was ever made.
 - Next: Billy's OK for the real run, then add it to the demo; #72, the other docs pages, follow-ups on #96.
+
+### Earlier session (#61)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#61)
+- Done (branch `docs/setup-designs`): the researcher guide pages `study-config.md` and `designs.md` (claims listed in the PR), `cli design-tables [--check]` (`engine/design_tables.py`) generating the balance tables of the three demo configs into the designs page between marker comments, `--check` in the `python` CI job, `tests/test_design_tables.py` (page current, CLI check, figure data against `build_cells`, anchors, what changes the config hash), the counterbalancing SVG (`docs-site/src/components/CounterbalanceDiagram.js`, colours in `custom.css`), a phone minimum column width for tables. Checked at 1440px and 390px in a local build, no sideways page scroll; the diagram looked at in light and dark.
+- Not done: the docs site has no dark palette (switch disabled), so the diagram's dark colours were checked only by setting `data-theme`; the study-config page has no screenshot of the dashboard Design section; the hash claims are tested on `strategy_demo` only. Pages keep `draft_by_agent: true`.
+- Next: the remaining docs pages (#66, ...), then #72.
 
 ### Earlier session (#55)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#55)

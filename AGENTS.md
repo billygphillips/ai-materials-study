@@ -50,10 +50,11 @@ uv run python -m cli config-reference            # regenerate docs-site/docs/con
 uv run python -m cli llm-run --study strategy_demo --dry-run --show-prompts  # language-model participants: prompts and counts, no call, no key (a real run needs a key, an API and Billy's OK to spend)
 uv run python -m cli llm-import --record tests/fixtures/llm_run_fake.json --config config/strategy_demo.yaml --database-url sqlite:///recorded.db  # replay a recorded run (the fixture is a FAKE model)
 uv run python -m cli llm-compare --study strategy_demo --database-url sqlite:///study.db  # people next to each model group, labelled, never pooled
+uv run python -m cli design-tables         # regenerate the balance tables in docs-site/docs/designs.md after changing engine/design.py or a demo config (CI runs it with --check)
 # Planned (not built yet):
 uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 ```
-(`validate`, `schema`, `simulate`, `analyze`, `power`, `bots`, `demo-dataset`, `cleanup-demo`, `config-reference`, `llm-run`, `llm-import` and `llm-compare` exist; the commands under "Planned" are the target interface. Update this list if they change.)
+(`validate`, `schema`, `simulate`, `analyze`, `power`, `bots`, `demo-dataset`, `cleanup-demo`, `config-reference`, `design-tables`, `llm-run`, `llm-import` and `llm-compare` exist; the commands under "Planned" are the target interface. Update this list if they change.)
 
 ## How to create a new study (for researchers and agents)
 1. Copy a config from `config/` and edit it (design, task types, flow, checks, exclusions, analysis).
