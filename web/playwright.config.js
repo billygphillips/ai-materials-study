@@ -50,7 +50,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     // The iframe test frames the local app from a made-up public-looking origin; Chromium 141 and
     // later block that as a public page reaching a local address. A real embedder and server
-    // are both public, so the check is switched off for this test run only.
+    // are both public, so the check is switched off for this test run only (see
+    // docs-site/docs/embedding.md, "Chrome and local addresses").
     launchOptions: { args: ['--disable-features=LocalNetworkAccessChecks'] },
   },
   webServer: [
