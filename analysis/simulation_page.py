@@ -207,7 +207,7 @@ These rows are read from that file:
 | --- | --- | --- | --- |
 {rows}
 
-At the planned n of {planned}, {p["power"]:.1%} of {int(p["reps"])} simulated studies found the effect. The simulation's own standard error there is {p["mc_se"]:.3f}, so the true power under these assumptions lies within about {2 * p["mc_se"] * 100:.1f} pp of that value, about 95% of the time."""
+At the planned n of {planned}, {p["power"]:.1%} of {int(p["reps"])} simulated studies found the effect. The simulation's own standard error there is {p["mc_se"]:.3f}, so a 95% interval for the power under these assumptions is about {max(0, p["power"] - 1.96 * p["mc_se"]):.1%} to {min(1, p["power"] + 1.96 * p["mc_se"]):.1%}."""
 
     diagram = {
         "effect_pp": true,

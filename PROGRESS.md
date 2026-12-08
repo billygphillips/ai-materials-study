@@ -27,6 +27,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - Review round 1: pooled arms rows left out (#139), the arms decision flip explained, interval sentences computed (generator fails if false), oTree links on otree.org, coverage wording, power interval, caption counts.
 - Next: the remaining docs pages (#64, #71), then #72.
 
+### Earlier session (#72)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#72)
+- Done (branch `feat/production-docker`): `docker-compose.prod.yml` (Caddy web, API, Postgres 16, one-shot `preflight`), `web/Dockerfile`, `web/Caddyfile`, `.env.production.example`, `api/production_check.py` with tests, `scripts/smoke_prod_compose.sh` and the `compose-prod` CI job, the "Self-hosting with Docker" section of `docs/deploy.md` (backups, updating, trusted-proxy settings for Caddy, nginx, Traefik, Render), the self-hosting docs page, a decision in `docs/architecture.md`. Tested end to end on local Docker (see the PR).
+- Not done: TLS (Caddy certificates) not tested, it needs a real domain; the nginx and Traefik settings come from their documentation, not a test with those proxies; no off-machine backup automation.
+- Next: the remaining docs pages (#66, ...), then #75.
+
 ### Earlier session (#70)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#70)
 - Done (branch `feat/llm-participants`): language models as participants, everything except the real recorded run. Runner `agents/llm_participant.py` and `cli llm-run` (`--provider anthropic|openai_compatible`, `--model`, `--base-url`, `--api-key-env`, `--context session|item`, caps, `--dry-run`, `--record`), provider clients over httpx in `agents/llm_providers/` (no SDK, lockfile unchanged), prompts built from the public state (`agents/llm_prompts.py`, with a test against the web step components), agent starts may be `llm_agent` with `agent_info` provenance (migration 0010; `sessions.csv` `agent_info`, `provenance.json` `language_model_settings`), record files and `cli llm-import`, `cli llm-compare` (`analysis/compare.py`), a FAKE-model fixture `tests/fixtures/llm_run_fake.json`, tests with fake transports only, docs page `docs-site/docs/llm-participants.md`, decision in `docs/architecture.md`, learning note D5.

@@ -105,7 +105,7 @@ These rows are read from that file:
 | 200 | 0.868 | 0.015 | 434 of 500 |
 | 260 | 0.952 | 0.010 | 476 of 500 |
 
-At the planned n of 160, 81.2% of 500 simulated studies found the effect. The simulation's own standard error there is 0.017, so the true power under these assumptions lies within about 3.5 pp of that value, about 95% of the time.
+At the planned n of 160, 81.2% of 500 simulated studies found the effect. The simulation's own standard error there is 0.017, so a 95% interval for the power under these assumptions is about 77.8% to 84.6%.
 
 {/* END generated: worked example */}
 

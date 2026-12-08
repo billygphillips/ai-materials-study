@@ -25,6 +25,15 @@ with its access log turned off (`--no-access-log`), so it writes no per-request 
 error logs are kept. The hosting provider (Render) may keep its own request logs, which include
 client IP addresses and paths, under its own retention; the app cannot see or delete them. A real
 study should check its provider's log retention and set it to match the study's retention.
+
+On your own server (`docker-compose.prod.yml`, `docs/deploy.md` "Self-hosting with Docker"):
+the API's access log is off; the bundled Caddy writes no access log and its error log is
+filtered so no client address, URI or query string, cookie or other header is written (a failed
+proxy call logs only the error text, status and duration); Caddy's admin endpoint, which would
+log requests, is off. Docker keeps each service's log in a rotated file (10 MB times 3). What the
+stack cannot control: the operating system, firewall, SSH, any proxy or load balancer you put in
+front of it, and your institute's network, which may log addresses. Database backups hold the
+study's data and are covered by its retention rules.
 The address is found by `api/clientip.py` (see `docs/deploy.md`, "Client IP and the start rate limit"); an IPv6 address is reduced to its /64 network before it is used as a key, and it is never written anywhere.
 The participant allowlist (`participants.allowlist` or `allowlist_file`) holds the ids you recruited, which may be platform ids that identify people to you. Never commit real ids to the repository (the inline form is in the committed config YAML); keep a real list in a file outside the repository, on Render a secret file (`docs/deploy.md`, "The participant allowlist"). The ids are read into the API's memory when it starts. The database does not hold them: the config copy in `studies.config` and the frozen config in each session row have the allowlist replaced by a marker, and the study row keeps only a SHA-256 of the normalised list (`allowlist_sha256`), which is also in the export's `provenance.json`; one hash of the whole list does not reveal any id. The ids are not exported or sent to the browser. A participant who is on the list and starts a session is stored under their own participant id like any other participant (that is the study's data, not the list). Client addresses are not logged either: the only log line about them is one warning per process when the expected address header is missing, which names the header and contains no address.
 Participants are told not to type personal details.
