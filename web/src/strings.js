@@ -106,6 +106,8 @@ export const S = {
   statusDemo: 'Demo',
   statusLive: 'Live',
   conditionsJoin: ' vs ',
+  armsLabel: 'Aid arms:',
+  armSourceWords: { ai: 'AI', human: 'human', generic: 'generic' },
   noSessions: 'No sessions yet',
   sessionKinds: {
     human: ['person', 'people'],

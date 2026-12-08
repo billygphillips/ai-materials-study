@@ -20,6 +20,8 @@ The Export section of the study dashboard downloads one zip file with everything
 
 **Participant types are never pooled.** Filter on `participant_type` before analysing: people, demo visitors, scripted bots and language-model agents are different groups.
 
+**Studies with aid arms.** `responses.csv` has `arm` (the block's arm, `no_aid` when unaided) beside `aid_source`. `sessions.csv` has `arm` (between-subjects designs: the participant's arm) or `arm_by_task` (within-subjects designs: `task_type=arm` pairs in block order). `analysis_plan.md` lists the arms with their declared sources, the planned comparisons (each aid arm against no aid, plus the contrasts declared in the config) and the correction: Holm's method over all planned comparisons together, per participant type. The 95% confidence interval is not adjusted for the number of comparisons; a comparison is significant when its Holm-adjusted p-value is below 0.05.
+
 **Left out on purpose:** session tokens and their hashes, completion codes (list them on the server with `python -m cli completion-codes`), the study-wide completion code, the participant allowlist (inline or the path of its file) and the comprehension-check answers of the config (replaced by a marker in the snapshot), and the puzzles' answer keys.
 
 **Handle the files as personal data.** Free text is exported as typed and may contain personal information; a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe in the export so a spreadsheet does not read it as a formula. All files are UTF-8.

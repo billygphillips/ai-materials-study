@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useOutletContext } from 'react-router'
 import { api } from '../api.js'
 import Tag from '../components/Tag.jsx'
+import { ArmsTable, ComparisonsList } from './ArmsTables.jsx'
 import { TourBox, useTargetClass } from './TourContext.jsx'
 import { D } from './strings.js'
 import useStudyFetch from './useStudyFetch.js'
@@ -122,52 +123,105 @@ export default function DataPage() {
             )}
           </section>
 
-          <section className="box" aria-labelledby="data-accuracy">
-            <h2 id="data-accuracy">{D.dataAccuracyHeading}</h2>
-            <p className="muted small">{D.dataAccuracyLead}</p>
-            {data.accuracy.length === 0 ? (
-              <p>{D.dataAccuracyEmpty}</p>
-            ) : (
-              <div className="table-scroll">
-                <table className="plain results">
-                  <thead>
-                    <tr>
-                      <th scope="col">{D.colParticipants}</th>
-                      <th scope="col">{D.colTask}</th>
-                      <th scope="col">{D.colCondition}</th>
-                      <th scope="col" className="num">
-                        {D.colAccuracy}
-                      </th>
-                      <th scope="col" className="num">
-                        {D.colCi}
-                      </th>
-                      <th scope="col" className="num">
-                        {D.colRowsN}
-                      </th>
-                      <th scope="col" className="num">
-                        {D.colResponses}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.accuracy.map((r) => (
-                      <tr key={`${r.participant_type}-${r.task_type}-${r.aided}`}>
-                        <th scope="row">{typeName(r.participant_type)}</th>
-                        <td>
-                          <code>{r.task_type}</code>
-                        </td>
-                        <td>{r.condition}</td>
-                        <td className="num">{plainNumber(r.accuracy_pp)}</td>
-                        <td className="num">{ciText(r.ci_low_pp, r.ci_high_pp)}</td>
-                        <td className="num">{r.n}</td>
-                        <td className="num">{r.n_responses}</td>
+          {data.arms.length > 0 ? (
+            <>
+              <section className="box" aria-labelledby="data-arms">
+                <ArmsTable arms={data.arms} headingId="data-arms" />
+                <ComparisonsList comparisons={data.comparisons} />
+              </section>
+              <section className="box" aria-labelledby="data-arm-accuracy">
+                <h2 id="data-arm-accuracy">{D.dataArmsHeading}</h2>
+                <p className="muted small">{D.dataArmsLead}</p>
+                {data.arm_accuracy.length === 0 ? (
+                  <p>{D.dataArmsEmpty}</p>
+                ) : (
+                  <div className="table-scroll">
+                    <table className="plain results">
+                      <thead>
+                        <tr>
+                          <th scope="col">{D.colParticipants}</th>
+                          <th scope="col">{D.armsColArm}</th>
+                          <th scope="col" className="num">
+                            {D.colAccuracy}
+                          </th>
+                          <th scope="col" className="num">
+                            {D.colCi}
+                          </th>
+                          <th scope="col" className="num">
+                            {D.colRowsN}
+                          </th>
+                          <th scope="col" className="num">
+                            {D.colResponses}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.arm_accuracy.map((r) => (
+                          <tr key={`${r.participant_type}-${r.arm}`}>
+                            <th scope="row">{typeName(r.participant_type)}</th>
+                            <td>
+                              <code>{r.arm}</code>
+                            </td>
+                            <td className="num">{plainNumber(r.accuracy_pp)}</td>
+                            <td className="num">{ciText(r.ci_low_pp, r.ci_high_pp)}</td>
+                            <td className="num">{r.n}</td>
+                            <td className="num">{r.n_responses}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </>
+          ) : (
+            <section className="box" aria-labelledby="data-accuracy">
+              <h2 id="data-accuracy">{D.dataAccuracyHeading}</h2>
+              <p className="muted small">{D.dataAccuracyLead}</p>
+              {data.accuracy.length === 0 ? (
+                <p>{D.dataAccuracyEmpty}</p>
+              ) : (
+                <div className="table-scroll">
+                  <table className="plain results">
+                    <thead>
+                      <tr>
+                        <th scope="col">{D.colParticipants}</th>
+                        <th scope="col">{D.colTask}</th>
+                        <th scope="col">{D.colCondition}</th>
+                        <th scope="col" className="num">
+                          {D.colAccuracy}
+                        </th>
+                        <th scope="col" className="num">
+                          {D.colCi}
+                        </th>
+                        <th scope="col" className="num">
+                          {D.colRowsN}
+                        </th>
+                        <th scope="col" className="num">
+                          {D.colResponses}
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+                    </thead>
+                    <tbody>
+                      {data.accuracy.map((r) => (
+                        <tr key={`${r.participant_type}-${r.task_type}-${r.aided}`}>
+                          <th scope="row">{typeName(r.participant_type)}</th>
+                          <td>
+                            <code>{r.task_type}</code>
+                          </td>
+                          <td>{r.condition}</td>
+                          <td className="num">{plainNumber(r.accuracy_pp)}</td>
+                          <td className="num">{ciText(r.ci_low_pp, r.ci_high_pp)}</td>
+                          <td className="num">{r.n}</td>
+                          <td className="num">{r.n_responses}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
         </>
       )}
     </>

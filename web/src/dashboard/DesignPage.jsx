@@ -1,7 +1,8 @@
 import { useOutletContext } from 'react-router'
+import { ArmsTable, ComparisonsList } from './ArmsTables.jsx'
 import { TourBox, useTargetClass } from './TourContext.jsx'
 import { D } from './strings.js'
-import { balanceSentence } from './view.js'
+import { armBalanceSentence, armByTaskText, balanceSentence } from './view.js'
 
 // Design: how participants are assigned. Everything comes from the engine through
 // GET /api/studies/:id/design and is shown as plain text.
@@ -10,6 +11,7 @@ export default function DesignPage() {
   const cellsClass = useTargetClass('tour-cells')
   const balanceClass = useTargetClass('tour-balance')
   const between = design.design === 'between'
+  const arms = design.arms?.length > 0
   const tasks = design.task_types
   const rules = design.rules
   return (
@@ -27,7 +29,11 @@ export default function DesignPage() {
             </tr>
             <tr>
               <th scope="row">{D.rowConditions}</th>
-              <td>{design.conditions.map((c) => c.label).join(D.conditionsJoin)}</td>
+              <td>
+                {arms
+                  ? D.armsSummary(design.arms.length)
+                  : design.conditions.map((c) => c.label).join(D.conditionsJoin)}
+              </td>
             </tr>
             <tr>
               <th scope="row">{D.rowTaskTypes}</th>
@@ -67,6 +73,14 @@ export default function DesignPage() {
         </table>
       </section>
 
+      {arms && (
+        <section className="box" aria-labelledby="design-arms">
+          <ArmsTable arms={design.arms} headingId="design-arms" />
+          <p className="muted small">{D.designArmsLead}</p>
+          <ComparisonsList comparisons={design.comparisons} />
+        </section>
+      )}
+
       <TourBox target="tour-cells" />
       <section className={`box ${cellsClass}`} aria-labelledby="design-cells">
         <h2 id="design-cells">{D.cellsHeading}</h2>
@@ -76,10 +90,16 @@ export default function DesignPage() {
             <thead>
               <tr>
                 <th scope="col">{D.colCell}</th>
-                {between && <th scope="col">{D.colCondition}</th>}
+                {between && <th scope="col">{arms ? D.colArmCondition : D.colCondition}</th>}
                 <th scope="col">{D.colTaskOrder}</th>
-                <th scope="col">{D.colAided}</th>
-                <th scope="col">{D.colUnaided}</th>
+                {arms ? (
+                  !between && <th scope="col">{D.colArmEachBlock}</th>
+                ) : (
+                  <>
+                    <th scope="col">{D.colAided}</th>
+                    <th scope="col">{D.colUnaided}</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -96,10 +116,22 @@ export default function DesignPage() {
                   <td>
                     <code>{cell.task_order.join(' → ')}</code>
                   </td>
-                  <td>{cell.aided.length ? <code>{cell.aided.join(', ')}</code> : D.noneCell}</td>
-                  <td>
-                    {cell.unaided.length ? <code>{cell.unaided.join(', ')}</code> : D.noneCell}
-                  </td>
+                  {arms ? (
+                    !between && (
+                      <td>
+                        <code>{armByTaskText(cell)}</code>
+                      </td>
+                    )
+                  ) : (
+                    <>
+                      <td>
+                        {cell.aided.length ? <code>{cell.aided.join(', ')}</code> : D.noneCell}
+                      </td>
+                      <td>
+                        {cell.unaided.length ? <code>{cell.unaided.join(', ')}</code> : D.noneCell}
+                      </td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -111,12 +143,63 @@ export default function DesignPage() {
       <section className={`box ${balanceClass}`} aria-labelledby="design-balance">
         <h2 id="design-balance">{D.balanceHeading}</h2>
         <p className="muted small">{D.balanceLead}</p>
-        <BalanceTable balance={design.balance} between={between} />
+        {arms ? (
+          <ArmBalance balance={design.balance} between={between} arms={design.arms} />
+        ) : (
+          <BalanceTable balance={design.balance} between={between} />
+        )}
         {design.balance.first_block_aided_share !== null && (
           <p className="small">{D.firstBlockAided(design.balance.first_block_aided_share)}</p>
         )}
-        <p className="caption">{balanceSentence(design.balance)}</p>
+        <p className="caption">
+          {arms ? armBalanceSentence(design.balance) : balanceSentence(design.balance)}
+        </p>
       </section>
+    </>
+  )
+}
+
+// The arm balance: how often each task type gets each arm and each arm takes each block
+// position (within), or how many cells each arm has (between: the ordinary condition table).
+function ArmBalance({ balance, between, arms }) {
+  if (between) return <BalanceTable balance={balance} between />
+  const names = arms.map((a) => a.name)
+  const grid = (title, rows, label) => (
+    <div className="table-scroll">
+      <table className="plain">
+        <caption className="visually-hidden">{title}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{label}</th>
+            {names.map((name) => (
+              <th scope="col" className="num" key={name}>
+                {D.colTaskArmCells(name)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(rows).map(([key, counts]) => (
+            <tr key={key}>
+              <th scope="row">
+                <code>{key}</code>
+              </th>
+              {names.map((name) => (
+                <td className="num" key={name}>
+                  {counts[name] ?? 0}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+  return (
+    <>
+      <p className="muted small">{D.armRotationLead}</p>
+      {grid(D.armRotationHeading, balance.per_task_arm, D.colTask)}
+      {grid(D.armRotationHeading, balance.per_position_arm, D.colPositionLabel)}
     </>
   )
 }

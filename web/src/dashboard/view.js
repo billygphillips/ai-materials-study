@@ -81,6 +81,61 @@ export function accuracyCaption(response) {
   return text
 }
 
+// ---- Aid arms
+
+// The arm's name as words (the server's short_label): distinct, because arm names are unique.
+export const shortArm = (name) => String(name).replace(/_/g, ' ')
+
+// "ai strategy vs no aid"
+export const comparisonName = (row) => `${shortArm(row.arm_a)} vs ${shortArm(row.arm_b)}`
+
+export const armDecision = (row) => (row.significant ? D.decisionSignificant : D.decisionNot)
+
+// The planned comparisons of one participant type, with or without exclusions, in the order
+// the server sent them (each arm against no aid, then the declared contrasts).
+export function armComparisons(response, type = 'simulated', exclusions = 'with') {
+  return (response?.arms?.comparisons ?? []).filter(
+    (r) => r.participant_type === type && r.exclusions === exclusions,
+  )
+}
+
+export function armAccuracy(response, type = 'simulated') {
+  return (response?.arms?.accuracy ?? []).filter((r) => r.participant_type === type)
+}
+
+export function armsEffectCaption(response) {
+  const rows = armComparisons(response)
+  return D.armsEffectCaption(rows.length, rows.filter((r) => r.significant).length)
+}
+
+export function armsAccuracyCaption(response) {
+  const rows = armAccuracy(response)
+  if (rows.length === 0) return ''
+  const best = rows.reduce((a, b) => (b.accuracy_pp > a.accuracy_pp ? b : a))
+  return D.armsAccuracyCaption(plainNumber(best.accuracy_pp), best.short_label)
+}
+
+// One plain sentence on whether the arm counts in the balance report are even. `balance` is
+// the engine's report; a within design has per_task_arm and per_position_arm, a between design
+// has per_condition (one cell per arm).
+export function armBalanceSentence(balance) {
+  const tables = [balance?.per_task_arm, balance?.per_position_arm].filter(
+    (t) => t && Object.keys(t).length > 0,
+  )
+  if (tables.length > 0) {
+    const counts = tables.flatMap((t) => Object.values(t).flatMap((row) => Object.values(row)))
+    return new Set(counts).size === 1 ? D.armBalanced : D.armNotBalanced
+  }
+  const per = Object.values(balance?.per_condition ?? {})
+  return per.length > 0 && new Set(per).size === 1 ? D.armBalancedBetween : D.armNotBalancedBetween
+}
+
+// "truth_chain: ai_strategy; swap_tracking: no_aid": the arm of each block, in block order.
+export const armByTaskText = (cell) =>
+  Object.entries(cell.arm_by_task ?? {})
+    .map(([task, arm]) => `${task}: ${arm}`)
+    .join('; ')
+
 // The provenance line as parts, so the page can put the identifiers in monospace.
 export function provenanceParts(p) {
   return {

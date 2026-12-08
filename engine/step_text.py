@@ -208,6 +208,46 @@ def _counterbalancing_line(config: StudyConfig, demo_chosen: bool = False) -> st
     return "Counterbalancing: " + "; ".join(parts) + "."
 
 
+def _arms_line(config: StudyConfig) -> str | None:
+    """What aid arms are and how they are assigned, without saying which arm a participant is
+    in or what any arm's source is (explain mode must not reveal either)."""
+    arms = config.arms
+    if arms is None:
+        return None
+    n_aids = len(arms.aid_arms)
+    unaided = " and one arm without an aid" if arms.include_no_aid else ""
+    head = f"Aid arms: this study compares {n_aids} different aids{unaided}. "
+    if config.design.type == "within":
+        how = (
+            "Each block uses one arm, and the server rotates which task type gets which arm "
+            "across participants, so every arm meets every task type equally often."
+        )
+    else:
+        how = (
+            "The server puts each participant into one arm, using a counter, so the arms have "
+            "equal numbers of participants."
+        )
+    return (
+        head
+        + how
+        + " The arm and the source of each aid are recorded with every answer but are never "
+        "shown to a participant, and this panel leaves them out as well."
+    )
+
+
+def _contrasts_line(config: StudyConfig) -> str | None:
+    arms = config.arms
+    if arms is None:
+        return None
+    n = len(arms.planned_contrasts())
+    return (
+        f"Comparisons fixed in advance: {n} comparisons are planned before any data are "
+        "collected (each aid against no aid, where there is one, and the pairs of aids the "
+        "config declares). Their p-values are adjusted together with Holm's method, so the "
+        "number of comparisons cannot be chosen after seeing results."
+    )
+
+
 def _scoring_line(config: StudyConfig) -> str:
     return (
         "Scoring on the server: the correct answer to a scored puzzle never reaches the browser, "
@@ -226,6 +266,14 @@ def _scratch_line(config: StudyConfig) -> str | None:
 
 
 def _aid_label_line(config: StudyConfig) -> str:
+    if config.arms is not None:
+        labels = {a.label or config.materials.aid_label for a in config.arms.aid_arms}
+        if len(labels) > 1:
+            return (
+                "Aid and its origin: the arms show participants different labels, which can "
+                "tell them where an aid came from (the validator warns about this). The source "
+                "is recorded with each answer but is not shown to them."
+            )
     label = config.materials.aid_label
     return (
         f"Aid and its origin: participants see only the label '{label}'. Where the aid came "
@@ -253,6 +301,7 @@ def explain_decisions(config: StudyConfig, kind: str, demo_chosen: bool = False)
                 else "The built-in instructions are built from the study's config, so every "
                 "participant in a condition reads the same words."
             ),
+            _arms_line(config),
         ]
     elif kind == "practice":
         lines = [
@@ -279,6 +328,7 @@ def explain_decisions(config: StudyConfig, kind: str, demo_chosen: bool = False)
         lines = [
             _aid_label_line(config),
             _counterbalancing_line(config, demo_chosen),
+            _arms_line(config),
             f"Aid display: {_aid_display(config)}",
         ]
     elif kind == "example":
@@ -322,6 +372,7 @@ def explain_decisions(config: StudyConfig, kind: str, demo_chosen: bool = False)
         lines = ["The closing questions are stored with the session and are not scored."]
     elif kind == "complete":
         lines = ["The debrief says what the study was about once the participant is done."]
+        lines.append(_contrasts_line(config))
         if config.exclusions:
             lines.append(
                 "Exclusions are fixed in advance: the rules for leaving a session out are written "

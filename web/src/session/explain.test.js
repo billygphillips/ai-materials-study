@@ -110,3 +110,17 @@ test('the design decisions shown are those of the screen, as plain strings only'
   assert.deepEqual(decisionsFor(null, 'item'), [])
   assert.deepEqual(decisionsFor({ decisions: 'not a list' }, 'item'), [])
 })
+
+test('in a study with aid arms the source is never shown, even if a record carries it', () => {
+  const record = {
+    step_kind: 'item',
+    task_type: 'a',
+    aided: true,
+    aid_source: 'ai',
+    response_ms: 900,
+  }
+  assert.match(describeRecord(record), /aid_source/)
+  const hidden = describeRecord(record, { armsHidden: true })
+  assert.doesNotMatch(hidden, /aid_source|"ai"/)
+  assert.match(hidden, /task_type/)
+})

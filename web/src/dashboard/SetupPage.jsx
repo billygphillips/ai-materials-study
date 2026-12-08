@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useOutletContext } from 'react-router'
 import { api } from '../api.js'
+import { ArmsTable, ComparisonsList } from './ArmsTables.jsx'
 import { TourBox, useTargetClass } from './TourContext.jsx'
 import { D } from './strings.js'
 import useStudyFetch from './useStudyFetch.js'
@@ -65,9 +66,11 @@ export default function SetupPage() {
                 <Row label={D.rowMode}>{D.modeWords[data.mode]}</Row>
                 <Row label={D.rowDesign}>{D.designWords[data.design]}</Row>
                 <Row label={D.rowConditions}>
-                  {data.conditions
-                    .map((c) => `${c.label} (${c.aid_source})`)
-                    .join(D.conditionsJoin)}
+                  {data.arms.length > 0
+                    ? D.armsSummary(data.arms.length)
+                    : data.conditions
+                        .map((c) => `${c.label} (${c.aid_source})`)
+                        .join(D.conditionsJoin)}
                 </Row>
                 <Row label={D.rowAid}>
                   {D.aidLine(data.aid_label, data.aid_display, data.aid_selection)}
@@ -90,6 +93,13 @@ export default function SetupPage() {
               </tbody>
             </table>
           </section>
+
+          {data.arms.length > 0 && (
+            <section className="box" aria-labelledby="setup-arms">
+              <ArmsTable arms={data.arms} headingId="setup-arms" />
+              <ComparisonsList comparisons={data.comparisons} />
+            </section>
+          )}
 
           <section className="box" aria-labelledby="setup-items">
             <h2 id="setup-items">{D.itemsHeading}</h2>
