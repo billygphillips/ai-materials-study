@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#71, #137)
+- Done (branch `docs/walkthroughs`): (A) #137: `DataPage.jsx` renders the tour box whatever the read's state; `useStudyFetch` also returns the HTTP status of a failed read; a 429 has its own message (`dataRateLimited`); e2e with the Data route answering 429 and 500. (B) #71: the pages `study-dashboard.md` and `participant-view.md` (a screenshot per section and per screen, `?tour=N` links, stored fields per step, explain mode, phone shots, what is simulated); screenshots by `web/scripts/docs-shots.mjs` (JPEG into `docs-site/static/img/walkthroughs/`). Claims listed in the PR; learning note E6.
+- Not done: the arms demo is not on the public demo, so it has only Design and Data screenshots and no tour link; tall pages are cut at 1500 px; the pages link to others that are still stubs; the new 429 message goes on #69.
+- Next: the remaining docs pages (#62, #63, #64), then #72 and #75.
+
+### Earlier session (#130)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#130)
 - Done (branch `fix/tour-deep-links`): `?tour=N` opens at step N from any section, fresh browser and reload (root cause: the first-visit rule in `DashboardLayout.jsx` fired when the tour moved to Results; a `?tour` link now marks the tour as seen). the fix no longer depends on storage (`tour.step === null` guard) and every storage access is safe (`web/src/storage.js`; a blocked `window.sessionStorage` used to blank the app). Results lead corrected (simulated participants only; collected sessions are in Data). e2e loops over all 11 steps in fresh contexts from all six sections, also with throwing storage; learning note E5.
 - Not done: nothing known.
