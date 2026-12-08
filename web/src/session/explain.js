@@ -41,10 +41,13 @@ export function panelRecords(recorded, screenKind) {
 // The record as text, with the stored field names, and only the fields above. An answered
 // attention record carries step: "attention" (the API labels it; the participant never sees
 // that outside explain mode).
-export function describeRecord(record) {
+// In a study with aid arms (`armsHidden`) the source is left out even if a record carried it:
+// it would tell the participant which arm they are in.
+export function describeRecord(record, { armsHidden = false } = {}) {
   const shown = {}
   for (const field of SHOWN_FIELDS) {
     if (field === 'step' && !record?.step) continue
+    if (field === 'aid_source' && armsHidden) continue
     if (field in (record ?? {})) shown[field] = record[field]
   }
   return JSON.stringify(shown, null, 2)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { conditionsText, designText, safeHttpUrl, sessionLines } from './studiesView.js'
+import { armsText, conditionsText, designText, safeHttpUrl, sessionLines } from './studiesView.js'
 
 test('conditions are joined by their labels', () => {
   assert.equal(
@@ -34,4 +34,14 @@ test('only http and https addresses become links', () => {
 
 test('simulated sessions are counted too', () => {
   assert.deepEqual(sessionLines({ simulated: 200 }), ['200 simulated people'])
+})
+
+test('the studies list names the arms with their declared sources', () => {
+  const arms = [
+    { name: 'ai_strategy', short_label: 'ai strategy', source: 'ai' },
+    { name: 'generic_tip', short_label: 'generic tip', source: 'generic' },
+    { name: 'no_aid', short_label: 'no aid', source: 'none' },
+  ]
+  assert.equal(armsText(arms), 'ai strategy (AI), generic tip (generic), no aid')
+  assert.equal(armsText(undefined), '')
 })

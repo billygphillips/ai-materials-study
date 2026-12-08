@@ -48,18 +48,144 @@ test('Design of a study with aid arms lists its nine cells without crashing', as
   await expect(page.locator('section[aria-labelledby="design-cells"] tbody tr')).toHaveCount(9)
 })
 
-test('Results of a study with aid arms say that the arms are pooled', async ({ page }) => {
+test('Design of a study with aid arms shows the arms, the rotation and the planned comparisons', async ({
+  page,
+}) => {
+  await page.goto('/studies/arms_demo/design')
+  await closeTour(page)
+  const arms = page.getByTestId('arms-table')
+  await expect(arms.locator('tbody tr')).toHaveCount(3)
+  await expect(arms).toContainText('ai_strategy')
+  await expect(arms).toContainText('AI-written aid')
+  await expect(arms).toContainText('Tip') // what participants see it called
+  await expect(page.getByTestId('comparisons').locator('li')).toHaveCount(3)
+  await expect(page.getByTestId('comparisons')).toContainText('ai_strategy vs generic_tip')
+  // Each cell says which arm each block uses (not an aided / unaided pair).
+  const cells = page.locator('section[aria-labelledby="design-cells"]')
+  await expect(cells.locator('tbody tr')).toHaveCount(9)
+  await expect(cells.getByRole('columnheader', { name: 'Arm of each block' })).toBeVisible()
+  await expect(cells.locator('tbody tr').first()).toContainText('no_aid')
+  // The balance report counts arms by task type and by block position.
+  const balance = page.locator('section[aria-labelledby="design-balance"]')
+  await expect(balance.locator('table')).toHaveCount(2)
+  await expect(balance).toContainText('Balanced: every arm appears equally often')
+})
+
+test('Setup of a study with aid arms lists each arm with its source and label', async ({
+  page,
+}) => {
+  await page.goto('/studies/arms_demo/setup')
+  const arms = page.getByTestId('arms-table')
+  await expect(arms.locator('tbody tr')).toHaveCount(3)
+  await expect(arms.locator('tbody tr').nth(1)).toContainText('generic')
+  await expect(arms.locator('tbody tr').nth(2)).toContainText('no aid shown')
+  await expect(page.getByTestId('comparisons')).toContainText('generic_tip vs no_aid')
+})
+
+test('the studies list names the arms and their declared sources', async ({ page }) => {
+  await page.goto('/')
+  await expect(
+    page.locator('table.studies tbody tr').filter({ hasText: 'arms_demo' }),
+  ).toContainText('ai strategy (AI), generic tip (generic), no aid')
+})
+
+test('Results of a study with aid arms: a true effect per arm, each comparison with its Holm decision', async ({
+  page,
+}) => {
   await page.goto('/studies/arms_demo/results')
   await closeTour(page)
+  // One slider per aid arm (no aid is 0 by definition); they work from the keyboard.
+  const ai = page.getByLabel('True effect of ai strategy (points)')
+  const generic = page.getByLabel('True effect of generic tip (points)')
+  await expect(page.getByLabel('True effect of no aid (points)')).toHaveCount(0)
+  await ai.focus()
+  await expect(ai).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('output[for="sim-effect-ai_strategy"]')).toHaveText('+13')
+  await generic.fill('0')
   await page.getByLabel('Seed').fill('42')
   await page.getByRole('button', { name: 'Generate' }).click()
-  await expect(page.getByTestId('arms-pooled-note')).toContainText('all aid arms together')
-  await expect(page.locator('section[aria-labelledby="accuracy-heading"]')).toContainText(
-    'All aid arms (pooled)',
-  )
-  await expect(page.locator('section[aria-labelledby="accuracy-heading"]')).not.toContainText(
-    'Generic aid',
-  )
+  const results = page.locator('section[aria-labelledby="effect-heading"]')
+  await expect(results).toContainText('not adjusted for the number of comparisons')
+  const rows = page.getByTestId('arms-comparisons').locator('tbody tr')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0)).toContainText('ai strategy vs no aid')
+  await expect(rows.nth(2)).toContainText('ai strategy vs generic tip')
+  for (const column of ['95% CI (unadjusted)', 'Holm-adjusted p', 'Decision']) {
+    await expect(results.getByRole('columnheader', { name: column })).toBeVisible()
+  }
+  // A difference of 13 points among 200 people is found; the zero one is not.
+  await expect(rows.nth(0)).toContainText('Significant (Holm)')
+  await expect(rows.nth(1)).toContainText('Not significant (Holm)')
+  // The comparison table fits at 1440px: its scroll box does not scroll.
+  expect(
+    await page
+      .getByTestId('arms-comparisons')
+      .evaluate((t) => t.parentElement.scrollWidth - t.parentElement.clientWidth),
+  ).toBe(0)
+  // Both charts are drawn; nothing is pooled as "aided".
+  await expect(page.locator('.js-plotly-plot')).toHaveCount(2)
+  await expect(page.locator('main')).not.toContainText('All aid arms')
+  const types = page.locator('section[aria-labelledby="types-heading"]')
+  await expect(types).toContainText('Simulated people')
+  await expect(types.locator('tbody tr')).toHaveCount(3)
+  const accuracy = page.locator('section[aria-labelledby="accuracy-heading"]')
+  await accuracy.getByText('Show the numbers as a table').click()
+  await expect(accuracy.locator('table tbody tr')).toHaveCount(3)
+  await expect(accuracy.locator('table tbody tr').nth(2)).toContainText('no_aid')
+  // The same seed and effects give the same numbers.
+  const first = await rows.nth(0).locator('td').allTextContents()
+  await page.getByRole('button', { name: 'Generate' }).click()
+  await expect(rows.nth(0).locator('td').nth(1)).toHaveText(first[1])
+})
+
+test('Data of a study with aid arms lists the arms and never pools them', async ({ page }) => {
+  await page.goto('/studies/arms_demo/data')
+  await expect(page.getByTestId('arms-table').locator('tbody tr')).toHaveCount(3)
+  await expect(
+    page.getByRole('heading', { name: 'Accuracy by arm, from recorded sessions' }),
+  ).toBeVisible()
+  await expect(page.locator('main')).not.toContainText('Accuracy by condition')
+})
+
+test('Export of a study with aid arms says what the arm fields are', async ({ page }) => {
+  await page.goto('/studies/arms_demo/export')
+  await expect(page.locator('main')).toContainText('arm_by_task')
+  await expect(page.locator('main')).toContainText('Holm')
+})
+
+test('phone: the arm pages do not scroll sideways, and the arm charts have short distinct labels', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const over = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  for (const section of ['setup', 'design', 'data']) {
+    await page.goto(`/studies/arms_demo/${section}`)
+    await expect(page.getByTestId('arms-table')).toBeVisible()
+    expect(await over()).toBe(0)
+  }
+  await page.goto('/studies/arms_demo/results')
+  await expect(page.getByRole('button', { name: 'Generate' })).toBeVisible()
+  await page.getByRole('button', { name: 'Generate' }).click()
+  await expect(page.locator('.js-plotly-plot')).toHaveCount(2)
+  expect(await over()).toBe(0)
+  // The chart labels are the arms' short names, two lines for a comparison, all different.
+  const labels = await page
+    .locator('.js-plotly-plot')
+    .nth(1)
+    .locator('.yaxislayer-above .ytick text')
+    .allTextContents()
+  expect(new Set(labels).size).toBe(labels.length)
+  expect(labels.join('|')).toContain('ai strategy')
+  // Each plot fits inside the screen (no sideways scroll box needed).
+  for (const index of [0, 1]) {
+    const box = await page
+      .locator('.chart')
+      .nth(index)
+      .evaluate((n) => n.scrollWidth - n.clientWidth)
+    expect(box).toBe(0)
+  }
 })
 
 test('Results: Generate shows a recovered effect whose CI contains the true effect', async ({

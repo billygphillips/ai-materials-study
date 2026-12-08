@@ -173,6 +173,10 @@ table.kv.wide th {
   min-width: 460px;
   width: 100%;
 }
+/* Charts with short labels (aid arms) fit a phone without scrolling sideways. */
+.chart-plot.compact {
+  min-width: 0;
+}
 .numbers {
   margin-top: var(--space-3);
   font-size: 14px;
@@ -344,4 +348,10 @@ pre.command {
 }
 .box h3 {
   margin: var(--space-4) 0 var(--space-2);
+}
+
+/* The arm comparison table sits in the narrower results column: let it wrap. */
+table.results.wrap td,
+table.results.wrap th {
+  white-space: normal;
 }

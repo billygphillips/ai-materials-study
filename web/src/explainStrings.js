@@ -36,6 +36,8 @@ export const E = {
   notShownFeedback:
     'The feedback comes from the server. Practice answers are checked to give you feedback but are never scored, and this panel shows no answers.',
   notShown: 'Whether an answer is correct is worked out on the server and is not shown here.',
+  armsHidden:
+    'This study compares several aids. Which one you were given, and where it came from, is recorded with every answer but is left out of this view, so that this panel cannot tell you.',
   eventsNote: (kinds) => ` The session also stores these browser events: ${kinds.join(', ')}.`,
   demoOnly: 'Explain mode exists only in demo mode. It is switched off for real studies.',
   loading: 'Loading…',

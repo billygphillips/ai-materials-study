@@ -512,6 +512,52 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
   await expect(panel).toHaveCount(0)
 })
 
+test('explain mode with aid arms: arms are described, the arm and source are never shown', async ({
+  page,
+}) => {
+  const explained = []
+  page.on('response', async (response) => {
+    if (!response.url().includes('/api/session/explain') || !response.ok()) return
+    explained.push(await response.json())
+  })
+  await begin(page, 'arms_demo')
+  await page.getByRole('switch', { name: 'Explain mode' }).check()
+  const panel = page.getByRole('complementary', { name: 'Explain mode' })
+  await expect(panel).toBeVisible()
+  let sawItem = false
+  for (let guard = 0; guard < 80; guard += 1) {
+    const step = await stepOf(page)
+    if (step === 'complete' || step === 'screened_out') break
+    await expect(panel.getByRole('heading', { name: 'What this step is for' })).toBeVisible()
+    const text = await panel.innerText()
+    expect(text).not.toMatch(/ai_strategy|generic_tip|AI-written|aid_source/)
+    if (step === 'instructions' || step === 'aid') {
+      await expect(panel).toContainText('Aid arms: this study compares 2 different aids')
+      await expect(panel).toContainText('never shown to a participant')
+    }
+    if (step === 'item') {
+      const box = panel.locator('details').first()
+      await box.locator('summary').click()
+      await expect(panel.getByTestId('arms-hidden-note')).toBeVisible()
+      const pre = panel.locator('pre')
+      if (await pre.count()) {
+        sawItem = true
+        expect(Object.keys(JSON.parse(await pre.textContent()))).not.toContain('aid_source')
+      }
+    }
+    const before = await position(page)
+    await answerStep(page, 'arms_demo')
+    await waitForChange(page, before)
+    if (sawItem) break
+  }
+  expect(sawItem).toBe(true)
+  await expect.poll(() => explained.length).toBeGreaterThan(0)
+  for (const data of explained) {
+    expect(data.arms_hidden).toBe(true)
+    for (const record of data.recorded) expect(record.aid_source).toBeNull()
+  }
+})
+
 test('explain mode: the panel describes the practice-feedback screen, and is after the puzzle', async ({
   page,
 }) => {

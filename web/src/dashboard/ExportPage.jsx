@@ -7,7 +7,7 @@ import { D } from './strings.js'
 // Export: one button that downloads the bundle. The request carries the researcher token in a
 // header, so the file is fetched and then saved from the page (a plain link could not send it).
 export default function ExportPage() {
-  const { id, onUnauthorized } = useOutletContext()
+  const { id, design, onUnauthorized } = useOutletContext()
   const [state, setState] = useState({ status: 'idle', message: '' })
   const busy = useRef(false)
   const exportClass = useTargetClass('tour-export')
@@ -49,6 +49,7 @@ export default function ExportPage() {
             </li>
           ))}
         </ul>
+        {design?.arms?.length > 0 && <p className="small">{D.exportArms}</p>}
         <p className="muted small">{D.exportNot}</p>
         <p>
           <button

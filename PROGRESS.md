@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Doc
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#118)
+- Done (branch `feat/arms-dashboard`): aid arms in the dashboard, export and explain mode. Studies list, Setup, Design and Data show arms with sources, labels and the planned comparisons; Design shows arm per block and arm balance; Results simulates a true effect per aid arm and shows each comparison with the unadjusted CI, the Holm-adjusted p and the decision (`analysis.arms.accuracy_by_arm` is new; the pooled "aided" view is removed); Data shows accuracy per arm and type; `sessions.csv` has `arm` and `arm_by_task`, `analysis_plan.md` has the arms section; explain mode describes arms and no longer returns `aid_source` for arm studies (the leak). Tests: `tests/test_arms_dashboard.py`, engine and web unit, e2e (`dashboard.spec.js`, `session.spec.js`). Decision in `docs/architecture.md`; learning note E4.
+- Not done: the planned comparisons are not computed on stored sessions in Data (only listed); `render.yaml` still does not list `arms_demo`; the docs-site has no dashboard walkthrough page; the secondary logistic model still pools arms (CLI only).
+- Next: #55, #72, the docs pages, follow-ups on #96.
+
+### Earlier session (#65)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#65)
 - Done (branch `docs/home-overview`): docs home page (`docs-site/src/pages/index.js`: description, note that language-model participants are planned, five cards with the demo card opening `strategy_demo`'s dashboard at `?tour=1`) and `docs-site/docs/overview.md` (the thirteen questions, each checked against the code; claims listed in the PR); CHANGELOG. Checked at 1440px and 390px in a local build, no sideways scroll. Docs only: no learning note.
 - Not done: pages linked from the Overview that are still stubs say nothing more than their titles; `arms_demo` is not on the public demo (`render.yaml`), and the Overview says so; no prices are quoted, the Overview points to `docs/deploy.md`.

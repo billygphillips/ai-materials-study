@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { accuracyChart, effectChart, plain, powerChart } from './chartSpecs.js'
+import {
+  accuracyChart,
+  armsAccuracyChart,
+  armsEffectAlt,
+  armsEffectChart,
+  effectChart,
+  plain,
+  powerChart,
+} from './chartSpecs.js'
 import { D } from './strings.js'
 import {
   CLOSED,
@@ -14,7 +22,15 @@ import {
 import {
   accuracyByTask,
   accuracyCaption,
+  armAccuracy,
+  armBalanceSentence,
+  armByTaskText,
+  armComparisons,
+  armDecision,
+  armsAccuracyCaption,
+  armsEffectCaption,
   balanceSentence,
+  comparisonName,
   ciText,
   assumptionRows,
   effectCaption,
@@ -424,4 +440,150 @@ test('the seed row shows every seed that was added up', () => {
   assert.equal(rows[D.rowSeed], '1 to 4 (600 simulated studies each)')
   assert.equal(rows[D.rowReps], '2400')
   assert.equal(Object.fromEntries(assumptionRows(single().assumptions, single()))[D.rowSeed], '1')
+})
+
+// ---- aid arms
+
+const comparison = (name, a, b, exclusions, est, low, high, pHolm, significant) => ({
+  participant_type: 'simulated',
+  exclusions,
+  kind: 'arm_vs_no_aid',
+  name,
+  arm_a: a,
+  arm_b: b,
+  true_difference_pp: 12,
+  estimate_pp: est,
+  ci_low_pp: low,
+  ci_high_pp: high,
+  p_holm: pHolm,
+  significant,
+  n: 60,
+  n_excluded: 0,
+  note: '',
+})
+const armsResponse = () => ({
+  arms: {
+    comparisons: [
+      comparison(
+        'ai_strategy vs no_aid',
+        'ai_strategy',
+        'no_aid',
+        'with',
+        11.2,
+        3.1,
+        19.0,
+        0.01,
+        true,
+      ),
+      comparison(
+        'generic_tip vs no_aid',
+        'generic_tip',
+        'no_aid',
+        'with',
+        4.0,
+        -3.5,
+        11.0,
+        0.9,
+        false,
+      ),
+      comparison(
+        'ai_strategy vs no_aid',
+        'ai_strategy',
+        'no_aid',
+        'without',
+        9.0,
+        1.0,
+        17.0,
+        0.04,
+        true,
+      ),
+    ],
+    accuracy: [
+      {
+        participant_type: 'simulated',
+        arm: 'ai_strategy',
+        short_label: 'ai strategy',
+        accuracy_pp: 72,
+        ci_low_pp: 65,
+        ci_high_pp: 79,
+        n: 50,
+        n_responses: 100,
+      },
+      {
+        participant_type: 'simulated',
+        arm: 'no_aid',
+        short_label: 'no aid',
+        accuracy_pp: 60,
+        ci_low_pp: 52,
+        ci_high_pp: 68,
+        n: 50,
+        n_responses: 100,
+      },
+    ],
+  },
+})
+
+test('arm comparisons are picked per type and exclusion setting, and decided by Holm', () => {
+  const data = armsResponse()
+  assert.equal(armComparisons(data).length, 2)
+  assert.equal(armComparisons(data, 'simulated', 'without').length, 1)
+  assert.equal(armComparisons(data, 'human').length, 0)
+  const [first, second] = armComparisons(data)
+  assert.equal(armDecision(first), D.decisionSignificant)
+  assert.equal(armDecision(second), D.decisionNot)
+  // The CI of the second row crosses 0 and so is the unadjusted interval: the decision is the
+  // adjusted p-value's, not the interval's.
+  assert.equal(comparisonName(first), 'ai strategy vs no aid')
+  assert.match(armsEffectCaption(data), /1 of 2 planned comparisons are significant after Holm/)
+  assert.match(D.armsHolmNote, /not adjusted/)
+  assert.match(D.armsHolmNote, /Holm-adjusted p-value/)
+})
+
+test('the arm accuracy caption names the best arm and says it is not the comparison', () => {
+  const text = armsAccuracyCaption(armsResponse())
+  assert.match(text, /“ai strategy” \(72\.0%\)/)
+  assert.match(text, /not the comparisons/)
+})
+
+test('arm charts use short distinct labels split over two lines and open points for not significant', () => {
+  const rows = armComparisons(armsResponse())
+  const spec = armsEffectChart(rows)
+  assert.deepEqual(spec.layout.yaxis.ticktext, [
+    'ai strategy<br>vs no aid',
+    'generic tip<br>vs no aid',
+  ])
+  assert.equal(new Set(spec.layout.yaxis.ticktext).size, 2)
+  assert.equal(spec.data[0].marker.color, '#1565c0') // significant: filled
+  assert.equal(spec.data[1].marker.color, '#ffffff') // not significant: open
+  assert.ok(spec.layout.margin.l <= 110) // fits a phone
+  const acc = armsAccuracyChart(armAccuracy(armsResponse()))
+  assert.deepEqual(acc.layout.yaxis.ticktext, ['ai strategy', 'no aid'])
+  assert.match(
+    armsEffectAlt(rows),
+    /ai strategy vs no aid \+11\.2 \(95% CI 3\.1 to 19\.0\), significant \(holm\), simulated difference \+12\.0/,
+  )
+})
+
+test('the arms lead depends on the labels the arms show', () => {
+  assert.match(D.armsLeadOneLabel, /one label/)
+  assert.match(D.armsLeadManyLabels, /different labels/)
+  assert.match(armsEffectCaption(armsResponse()), /open diamonds/)
+})
+
+test('the arm balance sentence reads the arm tables and the per-arm cell counts', () => {
+  const even = {
+    per_task_arm: { a: { x: 3, y: 3 }, b: { x: 3, y: 3 } },
+    per_position_arm: { 1: { x: 3, y: 3 } },
+    per_condition: {},
+  }
+  assert.equal(armBalanceSentence(even), D.armBalanced)
+  assert.equal(
+    armBalanceSentence({ ...even, per_position_arm: { 1: { x: 4, y: 2 } } }),
+    D.armNotBalanced,
+  )
+  assert.equal(
+    armBalanceSentence({ per_task_arm: {}, per_position_arm: {}, per_condition: { x: 1, y: 1 } }),
+    D.armBalancedBetween,
+  )
+  assert.equal(armByTaskText({ arm_by_task: { a: 'x', b: 'no_aid' } }), 'a: x; b: no_aid')
 })
