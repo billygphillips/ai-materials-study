@@ -22,9 +22,15 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 
 ## Last session
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#64)
-- Done (branch `docs/quickstart-limitations`): README rewritten for what is on main with a Quickstart tested from fresh clones (Docker app, uv CLI path); docs pages Quick start (by role) and Limitations. Self-hosting for #64 is delivered by #135.
+- Done (branch `docs/quickstart-limitations`): README rewritten for what is on main with a Quickstart tested from fresh clones (Docker app, uv CLI path); docs pages Quick start (by role) and Limitations. Self-hosting for #64 was delivered by #135 (merged). Review fixes: docs links under `/docs/`, quick start notes, small bugs (web docs links, `cli simulate` output folder, ignored output files).
 - Not done: nothing known; the pages stay drafts until Billy revises them.
 - Next: #64 closes on merge; the remaining docs pages, then #75.
+
+### Earlier session (#72)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#72)
+- Done (branch `feat/production-docker`): `docker-compose.prod.yml` (Caddy web, API, Postgres 16, one-shot `preflight`), `web/Dockerfile`, `web/Caddyfile`, `.env.production.example`, `api/production_check.py` with tests, `scripts/smoke_prod_compose.sh` and the `compose-prod` CI job, the "Self-hosting with Docker" section of `docs/deploy.md` (backups, updating, trusted-proxy settings for Caddy, nginx, Traefik, Render), the self-hosting docs page, a decision in `docs/architecture.md`. Tested end to end on local Docker (see the PR).
+- Not done: TLS (Caddy certificates) not tested, it needs a real domain; the nginx and Traefik settings come from their documentation, not a test with those proxies; no off-machine backup automation.
+- Next: the remaining docs pages (#66, ...), then #75.
 
 ### Earlier session (#70)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#70)

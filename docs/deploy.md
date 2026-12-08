@@ -1,6 +1,7 @@
 # Deploying to Render
 
 The whole app (API, Postgres, frontend) is described in `render.yaml` at the repo root. Region: Frankfurt.
+Self-hosting on your own server with Docker instead: see "Self-hosting with Docker" below and the docs page "Self-hosting your own copy" (`docs-site/docs/self-hosting.md`).
 Expected cost: API about $7/month, Postgres about $6.30/month ($6 plan plus 1 GB storage), static site free, so about $13.30/month. Paid services do not spin down.
 
 ## One-time setup (Billy)
@@ -210,5 +211,63 @@ Service page, **Deploys**, Rollback on an earlier successful deploy, confirm. Ca
 ## Check spend
 Dashboard, Account Settings (or Workspace), **Billing**: shows the current month and the plan list. Compare against about $13.30. Delete services you do not need from their Settings page.
 
+## Self-hosting with Docker
+For a researcher's own server (an institute machine or a rented Linux server). Nothing here needs Render and nothing in `render.yaml` changes. `docker-compose.yml` stays the local development file (throwaway credentials); `docker-compose.prod.yml` is the production one.
+
+**What runs** (one machine, one copy of each):
+
+| Service | What it is | Reachable from outside |
+|---|---|---|
+| `web` | Caddy 2.11: serves the built app (`web/Dockerfile`, with history fallback to `index.html`) and proxies `/api/*` and `/health*` to the API, so the browser talks to one address and needs no CORS | ports 80 and 443 (`HTTP_PORT`, `HTTPS_PORT`) |
+| `api` | the API image (`api/Dockerfile`): `python -m api.prestart` (wait, migrate), then uvicorn without reload | no |
+| `db` | Postgres 16, named volume `db-data`, password from `.env` | no |
+| `preflight` | runs once at the start and exits; stops the stack if `.env` has placeholders | no |
+
+**Why Caddy rather than nginx.** Caddy gets and renews a TLS certificate by itself when `SITE_ADDRESS` is a domain name; with nginx the researcher would also have to set up certbot and its renewal, which is the step most likely to be skipped or to break. The config is about 60 lines, most of it comments. Caddy sets `X-Forwarded-For` to the address it saw and drops a visitor's own copy, which is exactly what the API's `forwarded_rightmost` mode needs. It writes no access log, and its logging is configured so that even its error log holds no address, query string or headers (see "What is logged" below). The cost: a researcher whose institute already runs nginx or Traefik will prefer to put the stack behind it (see the proxy table below).
+
+**Before the first start: DNS.** Create the DNS record (A, and AAAA if you have IPv6) that points your domain at the machine, and wait until it resolves, before you start the stack. Caddy asks Let's Encrypt for a certificate at the first start; with no record, or a wrong one, the request fails, and Let's Encrypt limits repeated failures (a few per hour per domain), so retrying in a loop can lock you out for a while. Ports 80 and 443 must be open to the internet for the same reason.
+
+**Set up.** `cp .env.production.example .env`, edit every line marked EDIT, `echo "GIT_COMMIT=$(git rev-parse --short HEAD)"` into `.env` (replace the `GIT_COMMIT=unknown` line), then `docker compose -f docker-compose.prod.yml up -d --build`. The first build takes a few minutes. Open `https://<your domain>`: it should say "API: ok (commit ...)".
+
+**Refuses to start with placeholders.** Two layers. Compose itself (`${VAR:?}`) stops when `POSTGRES_PASSWORD`, `RESEARCHER_TOKEN`, `COMPLETION_SECRET`, `SITE_ADDRESS` or `PUBLIC_URL` is missing or empty. Then the `preflight` service runs `python -m api.production_check`: it refuses a value that still contains `change-me` (what `.env.production.example` uses), a secret under 16 characters, or a database password with characters other than letters, digits, `-` and `_` (it goes into a connection URL). The database waits for `preflight` because Postgres fixes its password when the volume is first created; a placeholder must be caught before that moment. The messages name the variable, never the value. If you start the stack and the database volume already exists, changing `POSTGRES_PASSWORD` in `.env` does not change the database: either change it inside Postgres (`ALTER USER study PASSWORD ...`) or, on a copy with no data worth keeping, `docker compose -f docker-compose.prod.yml down -v` and start again.
+
+**Who may frame the site (iframe).** The web server sends `Content-Security-Policy: frame-ancestors 'self' $FRAME_ANCESTORS`, so by default only the site itself may show the study in a frame, which blocks clickjacking (another site putting an invisible copy of the study over its own buttons). To allow an embedding platform (see "Embedding a study" above), put its origin in `.env`, for example `FRAME_ANCESTORS=https://survey.example.org` (several: separated by spaces; no trailing slash; no `*`), and run `docker compose -f docker-compose.prod.yml up -d` again. The same rule as `render.yaml`'s header on Render. Do not add `X-Frame-Options`; it cannot name several origins.
+
+**What is logged.** The API runs with its access log off. Caddy has no access log, and `web/Caddyfile` sets its one global log so that the request is deleted from every entry: Caddy's default error log would otherwise record the visitor's address, the full URI with its query string (which holds participant ids in a study link) and all headers (cookies included) when a proxy call fails, for example a 502 while the API restarts. What remains is the error text, status and duration. `docker logs` for `web` therefore holds no visitor address, query string or header; `scripts/smoke_prod_compose.sh` stops the API, sends a request with a query string, forged `X-Forwarded-For` and cookie, and searches the log for them. The Caddy admin endpoint (which logs requests) is switched off. Docker keeps each service's log in a rotated file (`json-file`, 10 MB times 3 per service). Your machine's own logs (firewall, SSH, an upstream proxy or load balancer, your institute's network) are outside this and may hold addresses; check them. `docs/data_governance.md` has the summary.
+
+**Live studies.** `RESEARCHER_TOKEN` (see "The researcher token") and `COMPLETION_SECRET` are required here; set `mode: live` in your study config, put the config file in `config/` of your clone, add its path to `STUDY_CONFIGS` in `.env` and rebuild (`up -d --build`): the study files are copied into the API image. The launch guard still refuses live mode with fake materials or the built-in consent and debrief text. Before real participants: the checklist in `docs/data_governance.md`. For a participant allowlist file, keep the file outside the repository and mount it read-only with a second Compose file, for example `docker-compose.override.yml`: `services: { api: { volumes: ["/etc/ams/allowlist.txt:/etc/ams/allowlist.txt:ro"] } }`, with `participants.allowlist_file: /etc/ams/allowlist.txt` in the config (the file must be readable by the container's user, uid 1000).
+
+**Backups.** Everything that matters is in the database. From the machine running the stack:
+```
+docker compose -f docker-compose.prod.yml exec -T db pg_dump -U study -d study -Fc > backup-$(date +%F).dump
+```
+Restore into an empty database (here a new one, to check a backup; to replace the live one, stop `api` and `web` first and use `--clean --if-exists` on `study`):
+```
+docker compose -f docker-compose.prod.yml exec -T db createdb -U study restore_check
+docker compose -f docker-compose.prod.yml exec -T db pg_restore -U study -d restore_check --no-owner < backup-2026-12-08.dump
+```
+Keep copies on another machine; the dump holds participant data, so protect and delete it under the same rules as the database (`docs/data_governance.md`). Run it from cron daily during a study. The Caddy volume `caddy-data` holds the certificates only; losing it just means Caddy asks for new ones.
+
+**Updating.** `git pull`, set `GIT_COMMIT` in `.env` again, `docker compose -f docker-compose.prod.yml up -d --build`. Migrations run when the API starts. Take a backup first. Roll back by checking out the earlier commit and rebuilding; migrations are not undone.
+
+**Limits.** One machine, one API process: the per-address rate limits are in memory per process, so a second API instance would double them and a restart resets them (the same as on Render). No high availability and no automatic off-machine backups. `docker compose down` keeps the volumes; `down -v` deletes them (and the data).
+
+### Client address behind a reverse proxy
+The API only believes what the proxy right in front of it says. The default of the API itself is `CLIENT_IP_MODE=direct`: trust nobody. In `docker-compose.prod.yml` the bundled Caddy is the only thing that can reach the API (no published port), so the file sets `forwarded_rightmost` with `TRUSTED_PROXIES=1`; override both in `.env` if you change the arrangement. Never publish the API's port 8000 while those settings are on, and never trust a header the visitor can send.
+
+| What is in front of the API | Settings | What the proxy must do |
+|---|---|---|
+| Nothing (API reached directly, no proxy) | `direct` (the default) | nothing; every header is ignored |
+| Caddy (the bundled one, or your own) | `forwarded_rightmost`, `TRUSTED_PROXIES=1` | nothing: with no `trusted_proxies` configured, Caddy replaces `X-Forwarded-For` with the address it saw |
+| nginx | `forwarded_rightmost`, `TRUSTED_PROXIES=1` | `proxy_set_header X-Forwarded-For $remote_addr;` (replaces) or `$proxy_add_x_forwarded_for` (appends; the visitor's own entries stay to the left and are never read) |
+| Traefik | `forwarded_rightmost`, `TRUSTED_PROXIES=1` | nothing by default: Traefik ignores a visitor's `X-Forwarded-For` unless the entry point lists `forwardedHeaders.trustedIPs` |
+| Two proxies in a row (for example Cloudflare, then Caddy, nginx or Traefik) | `forwarded_rightmost`, `TRUSTED_PROXIES=2` | the inner proxy must trust the outer one's addresses (Caddy `trusted_proxies`, nginx `real_ip`/`set_real_ip_from`, Traefik `trustedIPs`) so that it appends instead of replacing; if it replaces, keep 1 and every visitor shares the outer proxy's address |
+| Render (`render.yaml`) | `header`, `CLIENT_IP_HEADER=CF-Connecting-IP` | Render's edge writes it (see "Client IP and the start rate limit") |
+
+Check any of these the same way, on a demo study, from one machine: send twelve session starts to `hints_demo` with a different forged `X-Forwarded-For` and a different participant id each. Ten must give 201 and then 429 (a shared limit of ten starts per address per hour). If all twelve succeed, forged values are trusted: set `CLIENT_IP_MODE=direct` until you have fixed the proxy. If a single visitor can lock out everyone (every visitor shows the proxy's address), you trust too few proxies. `scripts/smoke_prod_compose.sh` makes this check for the bundled stack. The proxy behaviours above are from the documentation of each project (Caddy `reverse_proxy` headers, nginx `proxy_set_header`, Traefik forwarded headers); check your version's documentation when you rely on them, and use the test.
+
+**Tested.** `scripts/smoke_prod_compose.sh` (also the `compose-prod` CI job) runs: refusal with the example file, build, start, the app and history fallback through Caddy, a session started through the web server, forged `X-Forwarded-For` giving 201 then 429, restart of all services, `down` then `up`, and `pg_dump` then `pg_restore` of the session. Plain HTTP only: Caddy's certificate issue needs a real domain and was not tested.
+
 ## Sources
 https://render.com/docs/blueprint-spec, https://render.com/docs/deploys, https://render.com/docs/rollbacks, https://render.com/pricing, https://render.com/articles/host-pocketbase-on-render, https://render.com/articles/fastapi-production-best-practices, https://render.com/docs/configure-environment-variables, https://render.com/docs/docker-secrets
+Self-hosting: https://caddyserver.com/docs/caddyfile/directives/reverse_proxy, https://nginx.org/en/docs/http/ngx_http_proxy_module.html, https://doc.traefik.io/traefik/routing/entrypoints/
