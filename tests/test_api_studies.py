@@ -49,6 +49,20 @@ def by_id(body: dict) -> dict:
 # Demo mode ----------------------------------------------------------------------------
 
 
+def test_the_list_reads_no_aid_file_per_request(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The aid libraries were read and parsed at startup (#128); the list reuses them.
+    import api.routes_studies as routes
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("an aid file was read while serving /api/studies")
+
+    monkeypatch.setattr(routes, "load_aids", refuse)
+    studies = by_id(api.client.get("/api/studies").json())
+    assert studies["hints_demo"]["conditions"][0]["aid_source"] != "none"
+
+
 def test_demo_list_is_public_and_describes_each_study(api: Api) -> None:
     response = api.client.get("/api/studies")
     assert response.status_code == 200

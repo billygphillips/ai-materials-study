@@ -30,6 +30,7 @@ from api.studies import LoadedStudy
 from engine.aids import aid_libraries, load_aids
 from engine.config import NO_AID, StudyConfig
 from engine.materials import MaterialsError
+from engine.study_materials import StudyMaterials
 
 router = APIRouter(prefix="/api", tags=["researcher"])
 researcher_header = APIKeyHeader(
@@ -155,13 +156,18 @@ def require_researcher(
 
 
 def study_aid_source(
-    config: StudyConfig, root: str
+    config: StudyConfig, root: str, materials: StudyMaterials | None = None
 ) -> Literal["ai", "human", "generic", "mixed", "none"]:
-    """The source of the study's aids, from its aid library ('mixed' when more than one)."""
-    try:
-        aids = [a for _, path in aid_libraries(config) for a in load_aids(f"{root}/{path}")]
-    except (MaterialsError, OSError):
-        return "none"
+    """The source of the study's aids, from its aid library ('mixed' when more than one).
+
+    With `materials` (read once at startup) no file is read; without, the files are read."""
+    if materials is not None:
+        aids = [a for _digest, library in materials.libraries.values() for a in library]
+    else:
+        try:
+            aids = [a for _, path in aid_libraries(config) for a in load_aids(f"{root}/{path}")]
+        except (MaterialsError, OSError):
+            return "none"
     sources = {a.source for a in aids if a.source != "none"}
     if not sources:
         return "none"
@@ -170,7 +176,9 @@ def study_aid_source(
     return next(iter(sources))  # type: ignore[return-value]
 
 
-def study_conditions(config: StudyConfig, root: str) -> list[ConditionInfo]:
+def study_conditions(
+    config: StudyConfig, root: str, materials: StudyMaterials | None = None
+) -> list[ConditionInfo]:
     if config.arms is not None:
         # With aid arms every arm is a condition, named as in the config. The arm's declared
         # source labels it for the researcher; participants never see it.
@@ -189,7 +197,7 @@ def study_conditions(config: StudyConfig, root: str) -> list[ConditionInfo]:
                 ConditionInfo(name=NO_AID, aided=False, aid_source="none", label="No aid")
             )
         return conditions
-    source = study_aid_source(config, root)
+    source = study_aid_source(config, root, materials)
     noun = _AID_NOUN[config.materials.aid_kind]
     aided_label = f"{_SOURCE_WORDING[source]} {noun}" if source != "none" else f"Aid ({noun})"
     aided = ConditionInfo(name="aided", aided=True, aid_source=source, label=aided_label)
@@ -287,7 +295,7 @@ def list_studies(request: Request) -> StudiesResponse:
                 title=loaded.config.title,
                 research_question=loaded.config.public_description,
                 design=loaded.config.design.type,
-                conditions=study_conditions(loaded.config, root),
+                conditions=study_conditions(loaded.config, root, loaded.materials),
                 arms=study_arms(loaded.config),
                 mode=loaded.config.mode,
                 sessions={t: counts.get(study_id, {}).get(t, 0) for t in PARTICIPANT_TYPES},
