@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#96, web and docs items)
+- Done (branch `fix/web-docs-followups`): Playwright 1.55.1; bare live root page; focus ring room on the app name; style-guide submit hint and failure line; stacked aid-arm comparison table on phones; Power intro tidied; e2e seed base per CI run (`GITHUB_RUN_NUMBER`) printed, attention record asserted absent before the first puzzle is answered; docs items (architecture, WORKFLOW Branches, agent skill, overview, participant view, quick start, limitations). Already done on main: the arms CI/Holm column note.
+- Not done: the `cli power` help still says "up to about 8 pp" (Python, other Engineer); a by-type table at 390px still scrolls sideways; the API-level practice-row test (tests/).
+- Next: #96 stays open for the remaining items.
+
+### Earlier session (#64)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#64)
 - Done (branch `docs/quickstart-limitations`): README rewritten for what is on main with a Quickstart tested from fresh clones (Docker app, uv CLI path); docs pages Quick start (by role) and Limitations. Self-hosting for #64 was delivered by #135 (merged). Review fixes: docs links under `/docs/`, quick start notes, small bugs (web docs links, `cli simulate` output folder, ignored output files).
 - Not done: nothing known; the pages stay drafts until Billy revises them.
