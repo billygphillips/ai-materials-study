@@ -47,10 +47,29 @@ FIELDS_USED = frozenset(
         "worked_example.correct_option",
         "comprehension_questions",
         "comprehension_failed",
+        "comprehension_attempts_left",
+        "comprehension_wrong_question_ids",
         "practice_feedback",
         "progress",
     }
 )
+
+# Public-state fields the participant screens do not turn into step content, each with the
+# reason the prompt leaves it out. A test checks that every field the screens read is either in
+# FIELDS_USED or here, so nothing a person sees can be missing from the prompt unnoticed.
+LEFT_OUT = {
+    "revision": "protocol detail: the runner sends it back; nothing a person reads",
+    "status": "the runner reads it to know when the study has ended",
+    "mode": "page chrome (demo or live banner)",
+    "is_demo": "page chrome (demo banner)",
+    "explain_mode": "a demo-only side panel for visitors, not part of a step",
+    "title": "page header; the model is told the study text itself",
+    "scratch_pad": "a text box; the model's reply is stored as the scratch text instead",
+    "log_events": "browser events (paste, blur): a model has no browser",
+    "honeypot_field": "a hidden field for detecting scripts; not shown to anyone",
+    "id": "internal ids appear as the option or question ids already shown in brackets",
+    "correct_option": "shown only in a worked example, where it is used",
+}
 
 Expect = Literal["none", "option", "answers", "text"]
 
@@ -125,11 +144,20 @@ def build_step(state: dict[str, Any]) -> StepPrompt:
         )
     if kind == "comprehension":
         questions = state["comprehension_questions"]
-        retry = (
-            "Not all of your answers were correct. Read the instructions again and try again."
-            if state.get("comprehension_failed")
-            else ""
-        )
+        notes = []
+        if state.get("comprehension_failed"):
+            notes.append(
+                "Not every answer was correct. Read the questions again and try once more."
+            )
+        left = state.get("comprehension_attempts_left")
+        if left is not None:
+            notes.append(
+                "You have 1 attempt left." if left == 1 else f"You have {left} attempts left."
+            )
+        wrong = state.get("comprehension_wrong_question_ids") or ()
+        if wrong:
+            notes.append("Marked as wrong last time: " + ", ".join(wrong) + ".")
+        retry = "\n".join(notes)
         blocks = [
             f"Question {q['id']}: {q['prompt']}\n{_options_text(q['options'])}" for q in questions
         ]

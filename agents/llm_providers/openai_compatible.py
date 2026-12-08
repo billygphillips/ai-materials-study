@@ -6,6 +6,9 @@ OpenAI, OpenRouter (which routes to Gemini, Llama, Mistral and others) and local
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
+
 import httpx
 
 from agents.llm_providers import (
@@ -14,6 +17,7 @@ from agents.llm_providers import (
     ProviderError,
     estimate_tokens,
     post_json,
+    scrub,
 )
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -30,18 +34,25 @@ class OpenAICompatibleProvider:
         base_url: str = DEFAULT_BASE_URL,
         endpoint_host: str | None = None,
         transport: httpx.BaseTransport | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.model = model
         self.endpoint_host = endpoint_host
         self._key = key  # private; None for a local server
         self._base = base_url
         self._client = httpx.Client(transport=transport)
+        self._sleep = sleep
 
     def __repr__(self) -> str:
         return f"OpenAICompatibleProvider(model={self.model!r}, host={self.endpoint_host!r})"
 
     def send(
-        self, system: str, messages: list[Message], *, max_tokens: int, temperature: float
+        self,
+        system: str,
+        messages: list[Message],
+        *,
+        max_tokens: int,
+        temperature: float | None = None,
     ) -> ModelReply:
         # OpenAI's newer models refuse `max_tokens`; every other server still expects it.
         cap_name = (
@@ -50,21 +61,29 @@ class OpenAICompatibleProvider:
         body = {
             "model": self.model,
             cap_name: max_tokens,
-            "temperature": temperature,
             "messages": [
                 {"role": "system", "content": system},
                 *({"role": m.role, "content": m.content} for m in messages),
             ],
         }
+        if temperature is not None:  # some models refuse sampling settings: only on request
+            body["temperature"] = temperature
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
         data, seconds = post_json(
-            self._client, f"{self._base}/chat/completions", headers, body, secret=self._key
+            self._client,
+            f"{self._base}/chat/completions",
+            headers,
+            body,
+            secret=self._key,
+            sleep=self._sleep,
         )
         try:
             text = data["choices"][0]["message"]["content"] or ""
+            stop = data["choices"][0].get("finish_reason")
             usage = data.get("usage") or {}
         except (KeyError, IndexError, TypeError):
             raise ProviderError("the provider's answer had an unexpected shape") from None
+        text = scrub(text, self._key)
         used_in, used_out = usage.get("prompt_tokens"), usage.get("completion_tokens")
         estimated = used_in is None or used_out is None
         return ModelReply(
@@ -75,4 +94,5 @@ class OpenAICompatibleProvider:
             output_tokens=used_out if used_out is not None else estimate_tokens(text),
             seconds=seconds,
             estimated=estimated,
+            stop_reason=stop,
         )

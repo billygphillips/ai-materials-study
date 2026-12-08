@@ -37,7 +37,15 @@ from agents.llm_prompts import (
     parse_answers,
     parse_option,
 )
-from agents.llm_providers import Message, ModelReply, Provider, estimate_tokens
+from agents.llm_providers import (
+    Message,
+    ModelReply,
+    Provider,
+    ProviderError,
+    estimate_tokens,
+    pessimistic_tokens,
+    scrub,
+)
 from agents.scripted_bots import (
     AGENT_HEADER,
     MAX_STEPS,
@@ -57,6 +65,8 @@ RECORD_FORMAT = "llm-run-record"
 RECORD_VERSION = 1
 PREFIX = "/api/agent"
 
+CUT_OFF_REASONS = frozenset({"max_tokens", "length"})
+
 RETRY_NOTE = (
     "Your reply did not contain a clear answer in the requested format. Reply again, ending "
     "with the answer in exactly that format."
@@ -70,7 +80,7 @@ class LlmRunError(RuntimeError):
 @dataclass(frozen=True)
 class RunSettings:
     context: str = "session"
-    temperature: float = 1.0
+    temperature: float | None = None  # None: the provider's default, not sent
     max_tokens_per_call: int = DEFAULT_MAX_TOKENS_PER_CALL
     max_total_tokens: int = DEFAULT_MAX_TOTAL_TOKENS
     max_sessions: int = 1
@@ -82,7 +92,7 @@ class RunSettings:
             raise LlmRunError(f"--sessions must be between 1 and {HARD_MAX_SESSIONS}")
         if self.max_tokens_per_call < 1 or self.max_total_tokens < 1:
             raise LlmRunError("token caps must be at least 1")
-        if not 0 <= self.temperature <= 2:
+        if self.temperature is not None and not 0 <= self.temperature <= 2:
             raise LlmRunError("--temperature must be between 0 and 2")
 
 
@@ -110,29 +120,44 @@ def agent_info(
 # Budget ------------------------------------------------------------------------------------
 
 
+MIN_CALL_OUTPUT = 20  # a call that cannot be allowed at least this many tokens is not made
+
+
 @dataclass
 class Budget:
-    """Tokens used so far in a run, against the cap."""
+    """Tokens used so far in a run, against the cap.
+
+    The cap is hard. Before a call the runner estimates the prompt pessimistically (two
+    characters a token), scaled up by the worst ratio the provider has reported so far, and
+    allows the model only as many output tokens as fit in what is left. After the call the
+    provider's own counts are added. If the remaining budget cannot fit a minimal call the run
+    stops. The one thing it cannot know is a prompt that a tokenizer counts at more than the
+    scaled estimate for the first time: the scaling makes that a one-off and small."""
 
     max_total: int
     input_tokens: int = 0
     output_tokens: int = 0
     calls: int = 0
     estimated_calls: int = 0  # calls whose token counts we estimated
+    ratio: float = 1.0  # worst reported-to-estimated prompt tokens seen so far (at least 1)
 
     @property
     def total(self) -> int:
         return self.input_tokens + self.output_tokens
 
-    def allows(self, prompt_tokens: int, max_output: int) -> bool:
-        """True if one more call, at its worst, stays within the cap."""
-        return self.total + prompt_tokens + max_output <= self.max_total
+    def output_allowance(self, prompt_estimate: int, per_call_cap: int) -> int | None:
+        """Output tokens the next call may use, or None if it cannot be made."""
+        scaled = int(prompt_estimate * self.ratio) + 1
+        allowed = min(per_call_cap, self.max_total - self.total - scaled)
+        return allowed if allowed >= min(MIN_CALL_OUTPUT, per_call_cap) else None
 
-    def add(self, reply: ModelReply) -> None:
+    def add(self, reply: ModelReply, prompt_estimate: int = 0) -> None:
         self.input_tokens += reply.input_tokens
         self.output_tokens += reply.output_tokens
         self.calls += 1
         self.estimated_calls += reply.estimated
+        if prompt_estimate > 0 and not reply.estimated:
+            self.ratio = max(self.ratio, reply.input_tokens / prompt_estimate)
 
 
 # Playing a session ----------------------------------------------------------------------
@@ -154,6 +179,7 @@ class SessionResult:
     steps: list[dict[str, Any]] = field(default_factory=list)
     stopped: str | None = None  # why the session ended early, if it did
     seed: int | None = None  # the server's selection seed (not shown to the model)
+    started: bool = False  # False if the start itself failed
 
 
 def step_key(prompt: StepPrompt) -> str:
@@ -175,8 +201,12 @@ def play_session(
     on_info: Callable[[StepPrompt], None],
     answer: Callable[[StepPrompt, dict[str, Any]], Decision],
     info_seconds: float = 5.0,
+    result: SessionResult | None = None,
 ) -> SessionResult:
-    """Start a session and answer steps until the study ends or `answer` returns None."""
+    """Start a session and answer steps until the study ends or an answer is unusable.
+
+    `result` may be passed in: it is filled as the session goes, so the caller still has the
+    steps so far if an exception (a cap, a provider error) ends the session early."""
     started = _check(
         client.post(
             f"{PREFIX}/studies/{study_id}/sessions",
@@ -186,15 +216,21 @@ def play_session(
         "start",
     )
     token, revision, state = started["token"], started["revision"], started["state"]
-    result = SessionResult(participant_id=start_body["participant_id"], seed=started.get("seed"))
+    result = result or SessionResult(participant_id=start_body["participant_id"])
+    result.seed, result.started = started.get("seed"), True
     steps = 0
     while state["status"] == "in_progress" and steps < MAX_STEPS:
         prompt = build_step(state)
         if prompt.expects in ("option", "answers", "text"):
             decision = answer(prompt, state)
-            result.steps.append({"kind": prompt.kind, "key": step_key(prompt)} | decision.record)
+            if decision.record:
+                result.steps.append(
+                    {"kind": prompt.kind, "key": step_key(prompt)} | decision.record
+                )
             if decision.payload is None:
-                result.stopped = f"no usable answer at a {prompt.kind} step"
+                result.stopped = decision.record.get("reason") or (
+                    f"no usable answer at a {prompt.kind} step"
+                )
                 break
             payload = decision.payload
             if isinstance(clock, VirtualClock):
@@ -258,9 +294,9 @@ class ModelPlayer:
             self.pending.append(prompt.message)
 
     def _call(self, messages: list[Message], prompt: StepPrompt) -> ModelReply:
-        size = estimate_tokens(SYSTEM_PROMPT + "".join(m.content for m in messages))
         cap = self.settings.max_tokens_per_call
         if self.dry_run:
+            size = estimate_tokens(SYSTEM_PROMPT + "".join(m.content for m in messages))
             self.planned_input_tokens += size
             self.budget.calls += 1
             if self.echo:
@@ -268,16 +304,18 @@ class ModelPlayer:
                 for m in messages:
                     self.echo(f"[{m.role}]\n{m.content}")
             return ModelReply(prompt.first_answer_reply(self.dry_answers), size, 0)
-        if not self.budget.allows(size, cap):
+        estimate = pessimistic_tokens(SYSTEM_PROMPT + "".join(m.content for m in messages))
+        allowed = self.budget.output_allowance(estimate, cap)
+        if allowed is None:
             raise CapReached(
-                f"stopping: the next call could pass the cap of {self.budget.max_total} tokens "
-                f"({self.budget.total} used)"
+                f"stopping: the {self.budget.max_total}-token cap leaves no room for another "
+                f"call ({self.budget.total} used)"
             )
         assert self.provider is not None
         reply = self.provider.send(
-            SYSTEM_PROMPT, messages, max_tokens=cap, temperature=self.settings.temperature
+            SYSTEM_PROMPT, messages, max_tokens=allowed, temperature=self.settings.temperature
         )
-        self.budget.add(reply)
+        self.budget.add(reply, estimate)
         return reply
 
     def answer(self, prompt: StepPrompt, state: dict[str, Any]) -> Decision:  # noqa: ARG002
@@ -288,32 +326,45 @@ class ModelPlayer:
             if in_session
             else [Message("user", prompt.message)]
         )
-        seconds, calls = 0.0, 0
+        seconds, calls, tokens_in, tokens_out = 0.0, 0, 0, 0
         parsed: Any = None
         reply = self._call(messages, prompt)
         for attempt in range(2):
             calls += 1
             seconds += reply.seconds
+            tokens_in += reply.input_tokens
+            tokens_out += reply.output_tokens
             parsed = self._parse(prompt, reply.text)
             if parsed is not None or prompt.expects == "text" or attempt == 1:
                 break
             messages = [*messages, Message("assistant", reply.text), Message("user", RETRY_NOTE)]
             reply = self._call(messages, prompt)
+        text = scrub(reply.text)  # never store a key a model echoed
+        cut_off = reply.stop_reason in CUT_OFF_REASONS
         record = {
-            "reply": reply.text,
+            "reply": text,
             "calls": calls,
             "seconds": round(seconds, 3),
-            "input_tokens": reply.input_tokens,
-            "output_tokens": reply.output_tokens,
+            "input_tokens": tokens_in,
+            "output_tokens": tokens_out,
+            "stop_reason": reply.stop_reason,
             "parsed": parsed is not None,
+            "outcome": "answered"
+            if parsed is not None
+            else ("cut_off_before_answer" if cut_off else "unreadable"),
         }
         if parsed is None:
             self.unparseable.append(prompt.kind)
+            record["reason"] = (
+                f"reply cut off at the token cap before an answer ({prompt.kind} step)"
+                if cut_off
+                else f"unreadable answer ({prompt.kind} step)"
+            )
             return Decision(None, record, seconds)
         if in_session:
-            self.history = [*messages, Message("assistant", reply.text)]
+            self.history = [*messages, Message("assistant", text)]
             self.pending = []
-        return Decision(self._payload(prompt, parsed, reply.text), record, seconds)
+        return Decision(self._payload(prompt, parsed, text), record, seconds)
 
     @staticmethod
     def _parse(prompt: StepPrompt, text: str) -> Any:
@@ -341,6 +392,7 @@ class RunReport:
     budget: Budget
     stopped: str | None = None  # why the whole run stopped early
     unparseable: list[str] = field(default_factory=list)
+    stopped_sessions: list[tuple[str, str]] = field(default_factory=list)  # (id, reason)
     planned_input_tokens: int = 0  # dry run only
 
 
@@ -359,7 +411,12 @@ def run_sessions(
     echo: Callable[[str], None] | None = None,
     dry_answers: dict[str, str] | None = None,
 ) -> RunReport:
-    """Run `settings.max_sessions` sessions, stopping at the first cap or provider error."""
+    """Run `settings.max_sessions` sessions.
+
+    An unreadable answer ends that session only (it is recorded and the next session starts).
+    The token cap, a provider error that survives its retries, or an API error ends the run:
+    the report and the record then still hold every session so far, the cut-off one marked
+    with the reason."""
     settings.check()
     budget = Budget(settings.max_total_tokens)
     run_id = run_id or datetime.now(UTC).strftime("%Y%m%d%H%M%S")
@@ -384,8 +441,10 @@ def run_sessions(
                 "context": settings.context,
             },
         }
+        result = SessionResult(participant_id=start_body["participant_id"])
+        results.append(result)
         try:
-            result = play_session(
+            play_session(
                 client,
                 study_id,
                 start_body,
@@ -393,14 +452,19 @@ def run_sessions(
                 clock=clock,
                 on_info=player.see,
                 answer=player.answer,
+                result=result,
             )
-        except CapReached as exc:
-            report.stopped = str(exc)
+        except (CapReached, ProviderError, BotError) as exc:
+            # Finish cleanly: the sessions so far (this one included, marked) stay in the
+            # report and the record; the run stops.
+            reason = scrub(str(exc))
+            result.stopped = reason
+            if not result.started:
+                result.status = "not_started"
+            report.stopped = f"session {index + 1}: {reason}"
             break
-        results.append(result)
-        if result.stopped:
-            report.stopped = f"session {index + 1}: {result.stopped}"
-            break
+        if result.stopped:  # an unusable answer ends this session only
+            report.stopped_sessions.append((result.participant_id, result.stopped))
     report.unparseable = player.unparseable
     report.planned_input_tokens = player.planned_input_tokens
     return report
@@ -478,6 +542,8 @@ def replay_session(
 
     def answer(prompt: StepPrompt, state: dict[str, Any]) -> Decision:  # noqa: ARG001
         queue = by_key.get(step_key(prompt))
+        if not queue and recorded.get("stopped"):  # the recorded session was cut off here
+            return Decision(None, {}, 0.0)
         if not queue:
             raise RecordError(
                 f"{recorded['participant_id']}: the study shows a {prompt.kind} step that this "
@@ -534,7 +600,7 @@ def import_run(
         raise RecordError(f"the record is for study {record['study_id']}, not {loaded.study_id}")
     # The recorded seeds make the replayed sessions show the same items and aids; the
     # counterbalancing cell follows the order of starts, so record from a fresh database.
-    seeds = iter(s["seed"] for s in record["sessions"])
+    seeds = iter(s["seed"] for s in record["sessions"] if s.get("status") != "not_started")
     api = make_app(
         database_url,
         configs=[config],
@@ -546,6 +612,8 @@ def import_run(
     counts: dict[str, int] = {}
     try:
         for recorded in record["sessions"]:
+            if recorded.get("status") == "not_started":
+                continue
             result = replay_session(
                 api.client,
                 loaded.study_id,

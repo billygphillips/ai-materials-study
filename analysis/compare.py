@@ -44,11 +44,16 @@ COMPARISON_COLUMNS = [
 
 
 def llm_group_name(info: dict | None) -> str:
-    """The label of a model's group: provider, model, context and temperature."""
+    """The label of a model's group: provider, model, endpoint host, prompt version, context
+    and temperature (`default` when none was sent). Runs that differ in any of them are
+    different groups."""
     info = info or {}
+    temperature = info.get("temperature")
     return (
         f"llm_agent: {info.get('provider', '?')}/{info.get('model', '?')} "
-        f"(context={info.get('context') or '?'}, temperature={info.get('temperature', '?')})"
+        f"@ {info.get('endpoint_host') or '?'} "
+        f"(prompt v{info.get('prompt_version', '?')}, context={info.get('context') or '?'}, "
+        f"temperature={'default' if temperature is None else temperature})"
     )
 
 
@@ -137,4 +142,31 @@ def comparison_frame(db, study_id: str, *, shared_only: bool = False) -> pd.Data
         pd.DataFrame(rows, columns=["participant_id", "aided", "arm", "correct", "group", "used"])
         if not rows
         else pd.DataFrame(rows)[["participant_id", "aided", "arm", "correct", "group", "used"]]
+    )
+
+
+def model_session_counts(db, study_id: str) -> pd.DataFrame:  # noqa: ANN001
+    """Per model group: sessions started, counted in the comparison (complete), screened out
+    by the study's own checks, and stopped before the end (in progress: an unreadable answer,
+    the token cap or an error; the reason is in the run report and record)."""
+    from sqlalchemy import select
+
+    from api.models import StudySession
+
+    counts: dict[str, dict[str, int]] = {}
+    for row in db.scalars(
+        select(StudySession).where(
+            StudySession.study_id == study_id, StudySession.participant_type == LLM_TYPE
+        )
+    ):
+        group = counts.setdefault(
+            llm_group_name(row.agent_info),
+            {"started": 0, "counted": 0, "screened_out": 0, "stopped": 0},
+        )
+        group["started"] += 1
+        key = {"complete": "counted", "screened_out": "screened_out"}.get(row.status, "stopped")
+        group[key] += 1
+    return pd.DataFrame(
+        [{"model_group": g, **c} for g, c in sorted(counts.items())],
+        columns=["model_group", "started", "counted", "screened_out", "stopped"],
     )

@@ -23,13 +23,19 @@ from agents.llm_participant import (
     RunReport,
     RunSettings,
     import_run,
+    load_record,
     run_sessions,
     write_record,
 )
 from agents.llm_providers import ProviderError, clean_base_url, is_local, make_provider, read_key
 from agents.llm_providers.factory import DEFAULT_MODELS, PROVIDERS
 from agents.scripted_bots import BotError, RealClock
-from analysis.compare import BANNER, compare_people_and_models, comparison_frame
+from analysis.compare import (
+    BANNER,
+    compare_people_and_models,
+    comparison_frame,
+    model_session_counts,
+)
 from engine.config import ConfigError, load_config
 from engine.state import StateError
 
@@ -65,6 +71,8 @@ def _print_report(report: RunReport, dry_run: bool) -> None:
             f"tokens used: {b.input_tokens} in, {b.output_tokens} out, "
             f"{b.total} of {b.max_total} allowed" + (note if b.estimated_calls else "")
         )
+    for participant_id, reason in report.stopped_sessions:
+        print(f"stopped session {participant_id}: {reason}")
     if report.unparseable:
         print(f"unparseable answers (recorded as such, never guessed): {report.unparseable}")
     if report.stopped:
@@ -178,6 +186,21 @@ def _llm_import(args: argparse.Namespace) -> int:
     return 0
 
 
+def _stopped_reasons(paths: list[str]) -> dict[str, str]:
+    """Reason for each stopped session, from run record files (participant id to reason)."""
+    reasons: dict[str, str] = {}
+    for path in paths:
+        try:
+            record = load_record(path)
+        except RecordError as exc:
+            print(f"WARNING  {path}: {exc}")
+            continue
+        for session in record["sessions"]:
+            if session.get("stopped"):
+                reasons[session["participant_id"]] = session["stopped"]
+    return reasons
+
+
 def _llm_compare(args: argparse.Namespace) -> int:
     from sqlalchemy.orm import Session
 
@@ -192,7 +215,19 @@ def _llm_compare(args: argparse.Namespace) -> int:
     engine = make_engine(settings.database_url)
     with Session(engine) as db:
         frame = comparison_frame(db, args.study)
+        counts = model_session_counts(db, args.study)
     print(BANNER)
+    if not counts.empty:
+        print("\nLanguage-model sessions by group (only 'counted' enter the comparison):")
+        print(counts.to_string(index=False))
+        reasons = _stopped_reasons(args.record or [])
+        for name, why in reasons.items():
+            print(f"  stopped {name}: {why}")
+        if counts["stopped"].sum() and not reasons:
+            print(
+                "  Stopped sessions end before the study does (an unreadable answer, the token "
+                "cap or an error). Give the run's record file with --record to see why."
+            )
     table = compare_people_and_models(frame, n_boot=args.n_boot, seed=args.seed)
     if table.empty:
         print("\nNothing to compare: it needs both people and language-model sessions.")
@@ -233,7 +268,13 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
     )
     run.add_argument("--max-tokens-per-call", type=int, default=DEFAULT_MAX_TOKENS_PER_CALL)
     run.add_argument("--max-total-tokens", type=int, default=DEFAULT_MAX_TOTAL_TOKENS)
-    run.add_argument("--temperature", type=float, default=1.0)
+    run.add_argument(
+        "--temperature",
+        type=float,
+        default=None,
+        help="sent only when given; some models refuse sampling settings (default: the "
+        "provider's own)",
+    )
     run.add_argument(
         "--context",
         choices=CONTEXTS,
@@ -267,6 +308,9 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
     )
     comp.add_argument("--study", required=True, help="study id")
     comp.add_argument("--database-url", default=None, help="default: DATABASE_URL")
+    comp.add_argument(
+        "--record", action="append", help="a run record file, to show why sessions stopped"
+    )
     comp.add_argument("--n-boot", type=int, default=1000)
     comp.add_argument("--seed", type=int, default=0)
     comp.set_defaults(func=_llm_compare)

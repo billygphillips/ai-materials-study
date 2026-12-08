@@ -201,7 +201,7 @@ def test_a_run_goes_through_the_agent_route_and_is_labelled(api) -> None:
     info = sessions[0].agent_info
     assert info["provider"] == "fake" and info["model"] == "fake-model-1"
     assert info["context"] == "session" and info["prompt_version"]
-    assert info["temperature"] == 1.0 and info["max_tokens_per_call"] == 400
+    assert info["temperature"] is None and info["max_tokens_per_call"] == 400
     responses = rows(api, ResponseRow)
     scored = [r for r in responses if r.kind == "item" and not r.is_attention]
     assert scored and all(r.correct in (True, False) for r in scored)  # scored by the server
@@ -241,8 +241,9 @@ def test_session_context_remembers_earlier_steps_and_item_context_does_not(tmp_p
 def test_unparseable_answers_are_recorded_and_not_guessed(api) -> None:
     provider = FakeProvider(comprehension_answers(), mode="garbled")
     report = run(api, provider)
-    assert report.unparseable and report.stopped
+    assert report.unparseable and report.stopped_sessions and report.stopped is None
     result = report.results[0]
+    assert result.steps[-1]["outcome"] == "unreadable"
     assert result.status == "in_progress" and result.stopped
     assert result.steps[-1]["parsed"] is False
     assert all(r.chosen_option is None for r in rows(api, ResponseRow) if r.kind == "item")
@@ -261,6 +262,24 @@ def test_caps(api) -> None:
         run(api, FakeProvider(), max_sessions=HARD_MAX_SESSIONS + 1)
     with pytest.raises(LlmRunError):
         run(api, FakeProvider(), context="forever")
+
+
+@pytest.mark.parametrize("chars_per_token", [4, 3, 2])
+@pytest.mark.parametrize("cap", [3000, 9000, 20000, 41000, 60000])
+def test_the_token_cap_is_hard_even_when_the_provider_counts_more_than_we_estimate(
+    tmp_path: Path, cap: int, chars_per_token: int
+) -> None:
+    """The fake server counts prompt tokens at 4, 3 or 2 characters a token (the runner
+    assumes 2 and scales up by what it sees): the total never passes the cap, and no call is
+    allowed more output than the per-call cap or than what is left."""
+    api = make_app(f"sqlite:///{tmp_path / 'cap.db'}", configs=[CONFIG], unlimited_starts=True)
+    provider = FakeProvider(comprehension_answers(), chars_per_token=chars_per_token)
+    report = run(api, provider, max_total_tokens=cap, max_sessions=3)
+    assert report.budget.total <= cap
+    assert provider.max_tokens_seen and max(provider.max_tokens_seen) <= 400
+    assert all(m >= 1 for m in provider.max_tokens_seen)
+    for sent in provider.max_tokens_seen:
+        assert sent <= cap
 
 
 def test_dry_run_calls_nothing_and_needs_no_key(
@@ -407,6 +426,60 @@ def test_a_server_that_echoes_the_key_is_redacted(monkeypatch: pytest.MonkeyPatc
     with pytest.raises(ProviderError) as error:
         provider.send("s", [Message("user", "hi")], max_tokens=5, temperature=0)
     assert PLANTED not in str(error.value) and "[key removed]" in str(error.value)
+
+
+@pytest.mark.parametrize("filler", [0, 150, 270, 290, 299, 300])
+def test_a_key_straddling_the_cut_point_of_an_error_body_is_not_shown_in_pieces(
+    filler: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", PLANTED)
+    body = "x" * filler + PLANTED + "y" * 50
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, text=body)
+
+    provider = make_provider("anthropic", "m", transport=httpx.MockTransport(handler))
+    with pytest.raises(ProviderError) as error:
+        provider.send("s", [Message("user", "hi")], max_tokens=5)
+    shown = str(error.value)
+    assert PLANTED[:12] not in shown and "PLANTED-test" not in shown
+
+
+def test_key_like_strings_from_the_environment_are_removed_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SOME_OTHER_API_KEY", "other-secret-value-1234")
+    from agents.llm_providers import scrub
+
+    text = scrub("a other-secret-value-1234 b sk-live-abcdefghijkl c")
+    assert "other-secret" not in text and "sk-live" not in text
+
+
+def test_a_key_echoed_in_a_model_reply_is_not_stored_or_recorded(
+    api, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", PLANTED)
+    fake = FakeProvider(comprehension_answers())
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        reply = f"my key is {PLANTED}\n" + fake._reply(body["messages"][-1]["content"])
+        return httpx.Response(
+            200,
+            json={
+                "content": [{"type": "text", "text": reply}],
+                "usage": {"input_tokens": 50, "output_tokens": 20},
+                "stop_reason": "end_turn",
+            },
+        )
+
+    provider = make_provider("anthropic", "m", transport=httpx.MockTransport(handler))
+    report = run(api, provider)
+    record = tmp_path / "r.json"
+    write_record(record, report, provider, RunSettings(), study_id=STUDY, label="t", is_fake=True)
+    stored = "".join(r.scratch_text or "" for r in rows(api, ResponseRow))
+    assert "[key removed]" in stored and PLANTED not in stored
+    assert PLANTED not in record.read_text()
 
 
 def bundle_text(api) -> str:
@@ -723,3 +796,223 @@ def test_comparison_from_a_database_keeps_models_apart(tmp_path: Path, capsys) -
     )
     out = capsys.readouterr().out
     assert code == 0 and "never pooled" in out and "not people or models in general" in out
+
+
+# Retries, errors in the middle of a run, and what a run leaves behind ------------------------
+
+
+class Flaky(FakeProvider):
+    """Fails with the given ProviderError on the Nth call (counting from 1) and after."""
+
+    def __init__(self, fail_from: int, error: Exception, **kw) -> None:
+        super().__init__(comprehension_answers(), **kw)
+        self.fail_from, self.error, self.n = fail_from, error, 0
+
+    def send(self, *a, **k):
+        self.n += 1
+        if self.n >= self.fail_from:
+            raise self.error
+        return super().send(*a, **k)
+
+
+def test_retryable_http_errors_are_retried_with_backoff_then_succeed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", PLANTED)
+    answers = iter([529, 429, 503, 200])
+    pauses: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        status = next(answers)
+        if status != 200:
+            return httpx.Response(status, text=f"busy {PLANTED}")
+        return httpx.Response(200, json={"content": [{"type": "text", "text": "ok"}], "usage": {}})
+
+    provider = make_provider(
+        "anthropic", "m", transport=httpx.MockTransport(handler), sleep=pauses.append
+    )
+    reply = provider.send("s", [Message("user", "hi")], max_tokens=5)
+    assert reply.text == "ok" and pauses == [2.0, 4.0, 8.0]
+
+
+def test_retries_are_bounded_and_only_retryable_errors_are_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", PLANTED)
+    calls: list[int] = []
+
+    def make(status: int):
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(status)
+            return httpx.Response(status, text="no")
+
+        return make_provider(
+            "anthropic", "m", transport=httpx.MockTransport(handler), sleep=lambda _: None
+        )
+
+    with pytest.raises(ProviderError) as error:
+        make(529).send("s", [Message("user", "hi")], max_tokens=5)
+    assert error.value.retryable and len(calls) == 4  # one try and three retries
+    calls.clear()
+    with pytest.raises(ProviderError) as error:
+        make(400).send("s", [Message("user", "hi")], max_tokens=5)
+    assert not error.value.retryable and len(calls) == 1
+
+    def timeout(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    slow = make_provider(
+        "anthropic", "m", transport=httpx.MockTransport(timeout), sleep=lambda _: None
+    )
+    with pytest.raises(ProviderError) as error:
+        slow.send("s", [Message("user", "hi")], max_tokens=5)
+    assert error.value.retryable and "ReadTimeout" in str(error.value)
+
+
+def test_a_provider_error_in_the_middle_finishes_the_run_cleanly(api, tmp_path: Path) -> None:
+    provider = Flaky(
+        20, ProviderError("the provider answered HTTP 529: overloaded", retryable=True)
+    )
+    report = run(api, provider, max_sessions=3)
+    assert report.stopped and "529" in report.stopped
+    assert [r.status for r in report.results] == ["complete", "in_progress"]
+    cut = report.results[1]
+    assert cut.stopped and "529" in cut.stopped and cut.steps  # marked, with what it had done
+    assert report.budget.calls == 19
+    record = tmp_path / "partial.json"
+    write_record(record, report, provider, RunSettings(), study_id=STUDY, label="t", is_fake=True)
+    saved = json.loads(record.read_text())
+    assert [x["status"] for x in saved["sessions"]] == ["complete", "in_progress"]
+    assert "529" in saved["sessions"][1]["stopped"]
+    # The partial record imports: the cut-off session is replayed up to where it stopped.
+    summary = import_run(f"sqlite:///{tmp_path / 'p.db'}", record, CONFIG, study_root=ROOT)
+    assert summary["sessions"] == {"complete": 1, "in_progress": 1}
+
+
+def test_the_cli_prints_the_report_and_writes_the_record_after_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    import cli.llm as cli_llm
+
+    api = make_app(f"sqlite:///{tmp_path / 'c.db'}", configs=[CONFIG], unlimited_starts=True)
+    provider = Flaky(12, ProviderError("the provider answered HTTP 429: slow down", retryable=True))
+    monkeypatch.setattr(cli_llm, "make_provider", lambda *a, **k: provider)
+    monkeypatch.setattr(cli_llm.httpx, "Client", lambda **k: api.client)
+    monkeypatch.setenv("AGENT_TOKEN", api.agent_token)
+    out_file = tmp_path / "run.json"
+    code = cli_main(
+        ["llm-run", "--study", STUDY, "--sessions", "2", "--model", "m", "--record", str(out_file)]
+    )
+    out = capsys.readouterr().out
+    assert code == 0 and "STOPPED" in out and "tokens used" in out and "429" in out
+    saved = json.loads(out_file.read_text())
+    assert saved["sessions"][-1]["stopped"] and "429" in saved["sessions"][-1]["stopped"]
+
+
+def test_an_unreadable_answer_stops_only_that_session(api) -> None:
+    report = run(api, FakeProvider(comprehension_answers(), mode="garbled"), max_sessions=3)
+    assert len(report.results) == 3 and report.stopped is None
+    assert len(report.stopped_sessions) == 3
+    assert all(r.status == "in_progress" and r.stopped for r in report.results)
+
+
+def test_a_reply_cut_off_before_the_answer_is_its_own_outcome(api) -> None:
+    provider = FakeProvider(comprehension_answers(), mode="garbled", stop_reason="max_tokens")
+    report = run(api, provider)
+    step = report.results[0].steps[-1]
+    assert step["outcome"] == "cut_off_before_answer" and step["stop_reason"] == "max_tokens"
+    assert "cut off" in report.results[0].stopped
+
+
+def test_retry_tokens_are_summed_in_the_record(api) -> None:
+    report = run(api, FakeProvider(comprehension_answers(), mode="garbled"))
+    step = report.results[0].steps[-1]
+    assert step["calls"] == 2 and step["output_tokens"] > 0 and step["input_tokens"] > 0
+    assert step["input_tokens"] == report.budget.input_tokens
+
+
+def test_temperature_is_sent_only_when_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", PLANTED)
+    monkeypatch.setenv("OPENAI_API_KEY", PLANTED)
+    for kind in ("anthropic", "openai_compatible"):
+        seen: list = []
+        provider = make_provider(kind, "m", transport=wire(kind, PLANTED, seen))
+        provider.send("s", [Message("user", "hi")], max_tokens=5)
+        assert "temperature" not in seen[-1][2]
+        provider.send("s", [Message("user", "hi")], max_tokens=5, temperature=0.3)
+        assert seen[-1][2]["temperature"] == 0.3
+    assert agent_info(provider, RunSettings())["temperature"] is None
+
+
+def test_plain_http_is_refused_except_on_this_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "k" * 20)
+    with pytest.raises(ProviderError, match="https"):
+        make_provider("openai_compatible", "m", base_url="http://api.example.com/v1")
+    make_provider("openai_compatible", "m", base_url="http://localhost:11434/v1")
+    make_provider("openai_compatible", "m", base_url="https://api.example.com/v1")
+
+
+# What people see is what the model is shown ----------------------------------------------------
+
+
+def test_the_comprehension_retry_shows_what_people_see() -> None:
+    state = {
+        "kind": "comprehension",
+        "text": "Check.",
+        "comprehension_questions": [
+            {"id": "q1", "prompt": "One?", "options": [{"id": "A", "text": "a"}]},
+            {"id": "q2", "prompt": "Two?", "options": [{"id": "A", "text": "a"}]},
+        ],
+        "comprehension_failed": True,
+        "comprehension_attempts_left": 1,
+        "comprehension_wrong_question_ids": ["q2"],
+    }
+    body = build_step(state).body
+    assert "Not every answer was correct" in body
+    assert "You have 1 attempt left." in body
+    assert "q2" in body.split("Marked as wrong")[1].split("\n")[0]
+    first = build_step(
+        {
+            **state,
+            "comprehension_failed": None,
+            "comprehension_wrong_question_ids": None,
+            "comprehension_attempts_left": 2,
+        }
+    ).body
+    assert "You have 2 attempts left." in first and "wrong" not in first.lower()
+
+
+def test_every_field_the_screens_read_is_in_the_prompt_or_left_out_on_purpose() -> None:
+    """Both directions: no field the prompt uses is missing from the screens (checked above),
+    and no field the screens read is silently missing from the prompt."""
+    import re
+
+    from agents.llm_prompts import LEFT_OUT
+    from engine import state as engine_state
+
+    screens = "".join(
+        p.read_text()
+        for p in [
+            *(ROOT / "web/src/screens").glob("*.jsx"),
+            ROOT / "web/src/pages/SessionPage.jsx",
+            ROOT / "web/src/components/ParticipantHeader.jsx",
+        ]
+    )
+    names = {f: f for f in PublicState.model_fields}
+    for model in ("PublicItem", "PublicWorkedExample", "PublicComprehensionQuestion"):
+        for f in getattr(engine_state, model).model_fields:
+            names[f"{model}.{f}"] = f
+    read = {
+        key
+        for key, leaf in names.items()
+        if re.search(rf"(?<![A-Za-z_]){re.escape(leaf)}(?![A-Za-z_])", screens)
+    }
+    used = {f.split(".")[-1] for f in FIELDS_USED} | {f for f in FIELDS_USED}
+    for key in read:
+        leaf = key.split(".")[-1]
+        if key in ("item", "worked_example"):
+            continue  # containers: their fields are checked one by one
+        assert leaf in used or key in used or leaf in LEFT_OUT, (
+            f"the screens read {key} but the prompt neither uses it nor says why not"
+        )
+    assert all(reason for reason in LEFT_OUT.values())
