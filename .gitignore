@@ -38,3 +38,6 @@ data/local/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Generated from .agents/skills/study-setup/SKILL.md by docs-site/scripts/sync-skill.mjs
+docs-site/docs/study-setup-skill.md
