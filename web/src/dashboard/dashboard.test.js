@@ -587,3 +587,16 @@ test('the arm balance sentence reads the arm tables and the per-arm cell counts'
   )
   assert.equal(armByTaskText({ arm_by_task: { a: 'x', b: 'no_aid' } }), 'a: x; b: no_aid')
 })
+
+test('the Data page words for exclusions and flags are defined, and no string key is defined twice', async () => {
+  // The Data page's Kind column reads D.kindWords[kind]; a second `kindWords` further down the
+  // file used to replace it, so the column was blank.
+  assert.equal(D.kindWords.exclusion, 'Exclusion rule')
+  assert.equal(D.kindWords.flag, 'Quality flag')
+  assert.equal(D.powerKindWords.single, 'aid against no aid')
+  const { readFile } = await import('node:fs/promises')
+  const source = await readFile(new URL('./strings.js', import.meta.url), 'utf8')
+  const keys = [...source.matchAll(/^ {2}([A-Za-z0-9_]+):/gm)].map((m) => m[1])
+  const repeated = keys.filter((key, i) => keys.indexOf(key) !== i)
+  assert.deepEqual(repeated, [])
+})
