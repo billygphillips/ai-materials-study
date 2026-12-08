@@ -22,6 +22,7 @@ Both run the same app. Neither is a guarantee of uptime: this setup is one machi
 
 - A Linux machine (a virtual server or an institute server) with [Docker and Docker Compose](https://docs.docker.com/engine/install/) installed, and `git`.
 - A domain name pointing at the machine, with ports 80 and 443 open to the internet. The web server (Caddy) then gets and renews the TLS certificate (HTTPS) by itself. Without a domain you can still try it over plain HTTP on your own computer.
+- DNS: create the record that points your domain at the machine before the first start, and wait for it to resolve. Certificates are requested at the first start and Let's Encrypt limits repeated failures.
 - About 2 GB of memory and a few GB of disk for a small study.
 
 ## Step by step
@@ -41,6 +42,12 @@ The database and the web server's certificates live in Docker volumes, so `docke
 Put your own study config in `config/`, add its path to `STUDY_CONFIGS` in `.env` and run the `up -d --build` command again (study files are copied into the image). Set `mode: live` in the config. The app refuses to start a live study while it uses invented materials or the built-in consent and debrief text, and while `COMPLETION_SECRET` is unset. The `RESEARCHER_TOKEN` is what you type to see the studies list and the data of a live copy.
 
 Before real participants arrive, work through the [data governance checklist](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md), including who may see the data and when it is deleted.
+
+## Embedding, and what is logged
+
+By default only your own site may show the study in a frame. To let a survey platform embed it, put its origin in `FRAME_ANCESTORS` in `.env` (for example `https://survey.example.org`) and run the `up -d` command again.
+
+The app and the bundled web server write no per-request log, and the web server's error log is filtered so it holds no visitor address, query string or header. Docker rotates the logs (10 MB times 3 per service). Your machine, firewall or an upstream proxy may log addresses on their own: check them. Details in [`docs/data_governance.md`](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md).
 
 ## Backups
 

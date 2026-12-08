@@ -4,6 +4,13 @@
 # this file has none: every secret comes from .env and the stack refuses to start without them.
 # See docs/deploy.md ("Self-hosting with Docker") and the docs page "Self-hosting your own copy".
 
+# Keeps container logs from filling the disk (about 30 MB per service at most).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 x-api-build: &api-build
   context: .
   dockerfile: api/Dockerfile
@@ -17,6 +24,7 @@ services:
     image: studyrig-api
     command: ["python", "-m", "api.production_check"]
     restart: "no"
+    logging: *logging
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       RESEARCHER_TOKEN: ${RESEARCHER_TOKEN:?set RESEARCHER_TOKEN in .env}
@@ -28,6 +36,7 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
+    logging: *logging
     depends_on:
       preflight:
         condition: service_completed_successfully
@@ -48,6 +57,7 @@ services:
     build: *api-build
     image: studyrig-api
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
@@ -81,11 +91,13 @@ services:
       args:
         VITE_API_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       api:
         condition: service_healthy
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+      FRAME_ANCESTORS: ${FRAME_ANCESTORS:-}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
@@ -95,9 +107,9 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     healthcheck:
-      # Caddy's admin endpoint (inside the container only).
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
-      interval: 10s
+      # An internal listener (web/Caddyfile, loopback only); nothing is logged for it.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/"]
+      interval: 30s
       timeout: 3s
       retries: 6
 

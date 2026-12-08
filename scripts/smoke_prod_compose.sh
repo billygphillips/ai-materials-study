@@ -36,7 +36,8 @@ printf 'HTTP_PORT=%s\nHTTPS_PORT=8443\n' "$PORT" >> "$WORK/placeholders"
 if dc "$WORK/placeholders" up -d --build >"$WORK/refusal.log" 2>&1; then
   cat "$WORK/refusal.log"; fail "the stack started with placeholder values"
 fi
-dc "$WORK/placeholders" logs preflight 2>&1 | grep -q "cannot start" || { cat "$WORK/refusal.log"; fail "no refusal message"; }
+dc "$WORK/placeholders" logs preflight > "$WORK/preflight.log" 2>&1 || true
+grep -q "cannot start" "$WORK/preflight.log" || { cat "$WORK/refusal.log"; fail "no refusal message"; }
 [ -z "$(dc "$WORK/placeholders" ps -q db)" ] || fail "the database was started despite the refusal"
 echo "refused, database never started"
 dc "$WORK/placeholders" down -v --remove-orphans >/dev/null 2>&1 || true
@@ -60,6 +61,12 @@ curl -fsS -o /dev/null "$BASE/api/studies"
 docker compose -p "$PROJECT" --env-file "$ENVFILE" -f docker-compose.prod.yml exec -T web \
   sh -c "grep -rl 'localhost:$PORT' /srv/assets | head -1" | grep -q assets || fail "VITE_API_URL not baked into the build"
 
+step "4b. Framing is limited to this site (FRAME_ANCESTORS empty)"
+csp=$(curl -fsSI "$BASE/" | tr -d '\r' | grep -i '^content-security-policy:' || true)
+echo "$csp"
+echo "$csp" | grep -q "frame-ancestors 'self'" || fail "no frame-ancestors header"
+echo "$csp" | grep -q "http" && fail "frame-ancestors lists another origin by default"
+
 step "5. Start a session through the web server"
 TOKEN=$(curl -fsS -X POST "$BASE/api/studies/strategy_demo/sessions" -H 'content-type: application/json' \
   -d '{"participant_id":"smoke-1","experiment_id":"smoke"}' | jq -r .token)
@@ -76,6 +83,25 @@ for i in $(seq 1 12); do
 done
 echo "status codes:$codes"
 echo "$codes" | grep -q 429 || fail "no 429: forged addresses were trusted"
+
+step "6b. Caddy's logs hold no client address and no query string (API stopped: 502)"
+dc "$ENVFILE" stop api
+for i in 1 2 3; do
+  curl -s -o /dev/null -w '%{http_code} ' "$BASE/api/studies?secretquery=zz9plural&who=marker77" \
+    -H "X-Forwarded-For: 203.0.113.77" -H "Cookie: sessionmarker=abc123" -H "X-Probe: headermarker42"
+done; echo
+sleep 1
+dc "$ENVFILE" logs web > "$WORK/caddy.log" 2>&1
+grep -q "502\|dial tcp\|no upstreams\|unhealthy\|lookup api" "$WORK/caddy.log" || { cat "$WORK/caddy.log"; fail "Caddy logged no error for the failed proxy call (is the test still testing something?)"; }
+for needle in 203.0.113.77 secretquery zz9plural marker77 sessionmarker headermarker42 remote_ip client_ip; do
+  ! grep -q "$needle" "$WORK/caddy.log" || { cat "$WORK/caddy.log"; fail "Caddy's log contains $needle"; }
+done
+# The visitor here is the host as the container sees it (the Docker gateway): never in the log.
+gw=$(docker network inspect "${PROJECT}_default" -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}')
+! grep -q "$gw" "$WORK/caddy.log" || fail "Caddy's log contains the visitor's address"
+echo "error logged, no address, query or header in it"
+dc "$ENVFILE" start api
+dc "$ENVFILE" up -d --wait --wait-timeout 300
 
 step "7. Restart everything; the session is still there"
 dc "$ENVFILE" restart
