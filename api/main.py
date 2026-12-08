@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.cleanup import cleanup_loop
 from api.db import make_engine
 from api.demo_dataset import start_background_load
+from api.errors import CodedHTTPException, coded_http_exception_handler
 from api.middleware import BodySizeLimitMiddleware
 from api.ratelimit import SlidingWindowLimiter
 from api.routes_agent import router as agent_router
@@ -52,6 +53,7 @@ def create_app(
                 load_task.cancel()
 
     app = FastAPI(title="StudyRig API", version=settings.app_version, lifespan=lifespan)
+    app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
     engine = make_engine(settings.database_url)
     # Shared with the routes through app.state. load_studies raises (so the app does not
     # start) if a configured study is invalid. The start rate limiter is per process.

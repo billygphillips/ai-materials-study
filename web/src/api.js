@@ -13,14 +13,20 @@ import { sessionStore } from './storage.js'
 const TOKEN_KEY_PREFIX = 'studyrig.token.'
 
 // Status codes that mean "the server or the network in between had a hiccup".
+// The API's stable code for a session frozen by an older version (api/routes_participant.py).
+export const OLDER_VERSION_CODE = 'session_from_older_version'
+
 const RETRYABLE_STATUSES = [502, 503, 504]
 
 export class ApiError extends Error {
-  constructor(message, { status = 0, network = false } = {}) {
+  constructor(message, { status = 0, network = false, code = null } = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.network = network
+    // A stable error code from the API (body field `code`), for logic that must not depend
+    // on the wording of the message. Null when the API sent none.
+    this.code = code
   }
 }
 
@@ -125,7 +131,10 @@ export function createApiClient({
       // An empty or non-JSON body: fall back to a message from the status.
     }
     if (!response.ok) {
-      throw new ApiError(messageFromResponse(response.status, parsed), { status: response.status })
+      throw new ApiError(messageFromResponse(response.status, parsed), {
+        status: response.status,
+        code: typeof parsed?.code === 'string' ? parsed.code : null,
+      })
     }
     return parsed
   }
@@ -147,8 +156,8 @@ export function createApiClient({
   }
 
   // For a call that needs the session token. It is async, so a missing token is a rejected
-  // promise (never a synchronous throw). A 401 means the stored token is dead; a 409 saying the
-  // session came from an older version can never be resumed. Either way the token is forgotten
+  // promise (never a synchronous throw). A 401 means the stored token is dead; a 409 with the
+  // code `session_from_older_version` can never be resumed. Either way the token is forgotten
   // so the participant can start again.
   async function withToken(studyId, call) {
     const token = getToken(studyId)
@@ -158,7 +167,8 @@ export function createApiClient({
     } catch (error) {
       if (
         error instanceof ApiError &&
-        (error.status === 401 || (error.status === 409 && /older version/i.test(error.message)))
+        (error.status === 401 ||
+          (error.status === 409 && error.code === OLDER_VERSION_CODE))
       ) {
         clearToken(studyId)
       }

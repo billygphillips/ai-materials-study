@@ -49,9 +49,7 @@ def by_id(body: dict) -> dict:
 # Demo mode ----------------------------------------------------------------------------
 
 
-def test_the_list_reads_no_aid_file_per_request(
-    api: Api, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_list_reads_no_aid_file_per_request(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
     # The aid libraries were read and parsed at startup (#128); the list reuses them.
     import api.routes_studies as routes
 

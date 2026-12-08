@@ -8,7 +8,6 @@ class DatabaseUrlError(ValueError):
     """The database URL cannot be parsed. The message names the setting, never the value."""
 
 
-
 def make_engine(database_url: str) -> Engine:
     # pool_pre_ping checks a connection is alive before using it, so a restarted
     # database does not cause one failed request.

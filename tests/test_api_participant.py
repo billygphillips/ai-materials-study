@@ -684,6 +684,8 @@ def test_legacy_session_that_cannot_be_converted_gets_409(
         assert response.status_code == 409
         assert "older version" in response.json()["detail"]
         assert "start a new session" in response.json()["detail"]
+        # The web client goes by this code, not by the wording.
+        assert response.json()["code"] == "session_from_older_version"
 
 
 # Demo and live mode (#25) --------------------------------------------------------------

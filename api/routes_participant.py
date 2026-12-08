@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from api import repository as repo
 from api.clientip import client_ip
 from api.completion import CompletionInfo, completion_info
+from api.errors import CodedHTTPException
 from api.models import Study, StudySession
 from api.studies import LoadedStudy
 from engine.assign import AssignmentError, assign
@@ -180,6 +181,15 @@ class ExplainResponse(BaseModel):
 
 class ErrorBody(BaseModel):
     detail: str
+    code: str | None = Field(
+        default=None,
+        description="A stable machine-readable code, present only for errors a client acts on "
+        "(`session_from_older_version`). The wording of `detail` may change; the code does not.",
+    )
+
+
+# Stable error codes (the web client's OLDER_VERSION_CODE must match).
+OLDER_VERSION_CODE = "session_from_older_version"
 
 
 _ERRORS = {
@@ -410,9 +420,10 @@ def load_state(row: StudySession) -> SessionState:
     try:
         return repo.session_state(row)
     except repo.LegacySessionError:
-        raise HTTPException(
+        raise CodedHTTPException(
             status_code=409,
             detail="this session was created by an older version; please start a new session",
+            code=OLDER_VERSION_CODE,
         ) from None
 
 

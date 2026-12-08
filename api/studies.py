@@ -70,7 +70,9 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
             problems.append(problem)
         seen.add(config.study_id)
     if problems:
-        raise StudyLoadError("cannot start, invalid study config (STUDY_CONFIGS):\n" + "\n".join(problems))
+        raise StudyLoadError(
+            "cannot start, invalid study config (STUDY_CONFIGS):\n" + "\n".join(problems)
+        )
 
     # The launch guard (run by validate_study above) has already refused a `mode: live` study
     # that still uses the built-in consent or debrief text (#83).
