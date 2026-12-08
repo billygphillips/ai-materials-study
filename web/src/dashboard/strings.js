@@ -107,7 +107,7 @@ export const D = {
   // Results page
   resultsHeading: 'Results',
   resultsLead:
-    'The planned analysis for this study. Once data is collected it runs on the real sessions, reported separately for each kind of participant. Until then, use the simulation to check that the analysis recovers an effect of the size you expect.',
+    'The planned analysis for this study, shown on simulated participants only. Use the simulation to check that the analysis recovers an effect of the size you expect. Collected sessions are summarised in Data: kept and excluded counts, the reasons, and accuracy for kept sessions.',
   simLegend: 'Simulation (planning and demo only)',
   simLead:
     'Simulated participants with an effect you choose, to check the planned analysis before collecting data. Nothing is stored, and the numbers say nothing about real people.',
