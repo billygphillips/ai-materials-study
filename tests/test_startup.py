@@ -88,6 +88,16 @@ def test_it_gives_up_within_the_bound_with_a_clear_message(
     assert raised.value.__cause__ is None  # the original error text stays out of the traceback
 
 
+def test_an_address_that_never_answers_stays_near_the_limit() -> None:
+    import time
+
+    engine = create_engine("postgresql://u:pw@10.255.255.1:5432/ams")  # nothing answers there
+    started = time.monotonic()
+    with pytest.raises(DatabaseUnavailableError):
+        wait_for_database(engine, 4)
+    assert time.monotonic() - started < 4 + 6  # the limit plus one rounded-up connect timeout
+
+
 def test_zero_seconds_tries_once() -> None:
     engine, clock = FlakyEngine(10**6), FakeClock()
     with pytest.raises(DatabaseUnavailableError):
