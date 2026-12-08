@@ -91,7 +91,7 @@ In each case the link has the same shape. What differs is how the platform fills
 
 ### oTree
 
-Build the study link so that `participant_id` (or the name you set in `id_param`) holds the participant's id in oTree, and decide whether participants come back to oTree through a redirect or by typing the completion code. How oTree puts a value into a link and how it reads a value coming back is described in oTree's own documentation; see [oTree rooms and participant labels](https://otree.readthedocs.io/en/latest/rooms.html) and the rest of [the oTree documentation](https://otree.readthedocs.io/). If you are unsure of the syntax, follow the platform's documentation, not this page.
+Build the study link so that `participant_id` (or the name you set in `id_param`) holds the participant's id in oTree, and decide whether participants come back to oTree through a redirect or by typing the completion code. How oTree puts a value into a link and how it reads a value coming back is described in oTree's own documentation; see [oTree rooms and participant labels](https://www.otree.org/docs/en/latest/rooms.html) and the rest of [the oTree documentation](https://www.otree.org/docs/en/latest/). If you are unsure of the syntax, follow the platform's documentation, not this page.
 
 ### Qualtrics
 

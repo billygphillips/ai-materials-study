@@ -61,6 +61,20 @@ def _pp(x: float) -> str:
     return f"{x:.1f}"
 
 
+def check_contains(true: float, rows: list[dict]) -> None:
+    """Raise unless every interval holds the effect put in (the page says it does).
+
+    One seeded run can miss by chance; then the page text and the figure caption must change,
+    so the generator fails instead of printing a false sentence."""
+    for row in rows:
+        if not row["low"] <= true <= row["high"]:
+            raise ValueError(
+                f"the interval for {row['label']} ({row['low']} to {row['high']}) does not "
+                f"contain the effect put in ({true}); the page says it does, so rewrite that "
+                "sentence or change the seed"
+            )
+
+
 def render(root: str | Path, run_cli: RunCli) -> tuple[str, dict]:
     root = Path(root).resolve()
     with tempfile.TemporaryDirectory() as tmp:
@@ -80,11 +94,45 @@ def render(root: str | Path, run_cli: RunCli) -> tuple[str, dict]:
                                   str(root / ARMS), "--seed", "0",
                                   "--out", str(tmp_dir / "arms_results.csv")])  # fmt: skip
         arms_ana = _drop_path_lines(arms_ana, "results ->", "arm comparisons ->")
+        # The pooled rows above the comparisons print the wrong true effect (issue #139): leave
+        # them out and show the comparisons only.
+        arms_ana = arms_ana[arms_ana.index("Planned arm comparisons") :]
         arm_rows = pd.read_csv(tmp_dir / "arms_results.arms.csv")
 
     true = float(res.loc["without", "true_effect_pp"])
     w, x = res.loc["without"], res.loc["with"]
-    arm_rows = arm_rows[arm_rows["exclusions"] == "without"]
+    arm_without = arm_rows[arm_rows["exclusions"] == "without"]
+    arm_with = arm_rows[arm_rows["exclusions"] == "with"].set_index("contrast")
+    figure_rows = [
+        {"label": "No exclusions", "estimate": round(float(w["estimate_pp"]), 1),
+         "low": round(float(w["ci_low_pp"]), 1), "high": round(float(w["ci_high_pp"]), 1)},
+        {"label": "With exclusions", "estimate": round(float(x["estimate_pp"]), 1),
+         "low": round(float(x["ci_low_pp"]), 1), "high": round(float(x["ci_high_pp"]), 1)},
+    ]  # fmt: skip
+    check_contains(true, figure_rows)
+    flips = [
+        r for _, r in arm_without.iterrows()
+        if bool(r["significant"]) != bool(arm_with.loc[r["contrast"], "significant"])
+    ]  # fmt: skip
+    if int(arm_rows["n_excluded"].max()) == 0 and flips:
+        f = flips[0]
+        g = arm_with.loc[f["contrast"]]
+        flip_text = (
+            f"No one was excluded in this run (`n_excluded` is 0), so the two blocks of rows use "
+            f"the same data. Yet `{f['contrast']}` is {'significant' if f['significant'] else 'not significant'} "
+            f"in the first block (Holm-adjusted p {f['p_holm']:.3f}) and "
+            f"{'significant' if g['significant'] else 'not significant'} in the second ({g['p_holm']:.3f}). "
+            "That is not an effect of the exclusions: each block draws its own bootstrap "
+            "resamples, so a comparison that sits on the 0.05 line can land on either side. This "
+            'one does. One simulated run is one draw, so read it as "close to the line", not as '
+            "a finding either way."
+        )
+    else:
+        flip_text = (
+            "Every comparison has the same decision in both blocks in this run. A comparison "
+            "close to the 0.05 line can still change side between blocks even when no one is "
+            "excluded, because each block draws its own bootstrap resamples."
+        )
 
     power = pd.read_csv(root / POWER_CSV).set_index("n")
     power_params = json.loads((root / POWER_PARAMS).read_text(encoding="utf-8"))
@@ -100,7 +148,7 @@ def render(root: str | Path, run_cli: RunCli) -> tuple[str, dict]:
     sim_args = " ".join(WITHIN_ARGS)
     arms_args = " ".join(ARMS_ARGS)
     arm_lines = []
-    for _, r in arm_rows.iterrows():
+    for _, r in arm_without.iterrows():
         arm_lines.append(
             f"- `{r['contrast']}`: estimate {_pp(r['estimate_pp'])} pp, unadjusted 95% CI "
             f"{_pp(r['ci_low_pp'])} to {_pp(r['ci_high_pp'])}, Holm-adjusted p "
@@ -139,9 +187,11 @@ uv run python -m cli analyze arms.csv --config {ARMS} --seed 0
 
 {_fence(arms_ana)}
 
-Without exclusions, the planned comparisons gave:
+The first table that `analyze` prints for an arms study (all aid arms pooled) is left out here: it is not the planned analysis, and the true effect it prints is wrong until issue #139 is fixed. The planned comparisons are the table above, first arm minus second. Without exclusions they gave:
 
 {chr(10).join(arm_lines)}
+
+{flip_text}
 
 ### The stored power curve \\{{#worked-power}}
 
@@ -162,13 +212,9 @@ At the planned n of {planned}, {p["power"]:.1%} of {int(p["reps"])} simulated st
     diagram = {
         "effect_pp": true,
         "n": int(w["n"]),
-        "rows": [
-            {"label": "No exclusions", "estimate": round(float(w["estimate_pp"]), 1),
-             "low": round(float(w["ci_low_pp"]), 1), "high": round(float(w["ci_high_pp"]), 1)},
-            {"label": "With exclusions", "estimate": round(float(x["estimate_pp"]), 1),
-             "low": round(float(x["ci_low_pp"]), 1), "high": round(float(x["ci_high_pp"]), 1)},
-        ],
-    }  # fmt: skip
+        "n_with": int(x["n"]),
+        "rows": figure_rows,
+    }
     return block + "\n", diagram
 
 

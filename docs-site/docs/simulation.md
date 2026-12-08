@@ -68,10 +68,6 @@ uv run python -m cli analyze arms.csv --config config/arms_demo.yaml --seed 0
 ```
 
 ```text
-design participant_type exclusions  estimate_pp  ci_low_pp  ci_high_pp   n  n_aided  n_unaided  n_excluded  true_effect_pp                                                                    note
-within        simulated    without         10.1        6.0        14.0 252      252        252           0            10.0 all aid arms pooled; the planned analysis is analysis.arms.analyze_arms
-within        simulated       with         10.1        6.3        14.2 252      252        252           0            10.0 all aid arms pooled; the planned analysis is analysis.arms.analyze_arms
-
 Planned arm comparisons (first arm minus second; the CI is unadjusted; significance uses p_holm, which is Holm-adjusted across all planned comparisons, per participant type)
 participant_type exclusions          kind                   contrast  estimate_pp  ci_low_pp  ci_high_pp  p_boot  p_holm  significant  n_a  n_b   n  n_excluded note
        simulated    without arm_vs_no_aid      ai_strategy vs no_aid       15.212     10.847      19.577   0.001   0.003         True  252  252 252           0     
@@ -82,11 +78,13 @@ participant_type exclusions          kind                   contrast  estimate_p
        simulated       with      declared ai_strategy vs generic_tip       10.185      5.159      15.079   0.001   0.003         True  252  252 252           0     
 ```
 
-Without exclusions, the planned comparisons gave:
+The first table that `analyze` prints for an arms study (all aid arms pooled) is left out here: it is not the planned analysis, and the true effect it prints is wrong until issue #139 is fixed. The planned comparisons are the table above, first arm minus second. Without exclusions they gave:
 
 - `ai_strategy vs no_aid`: estimate 15.2 pp, unadjusted 95% CI 10.8 to 19.6, Holm-adjusted p 0.003 (significant at the 0.05 level).
 - `generic_tip vs no_aid`: estimate 5.0 pp, unadjusted 95% CI 0.1 to 10.3, Holm-adjusted p 0.045 (significant at the 0.05 level).
 - `ai_strategy vs generic_tip`: estimate 10.2 pp, unadjusted 95% CI 5.0 to 15.3, Holm-adjusted p 0.004 (significant at the 0.05 level).
+
+No one was excluded in this run (`n_excluded` is 0), so the two blocks of rows use the same data. Yet `generic_tip vs no_aid` is significant in the first block (Holm-adjusted p 0.045) and not significant in the second (0.058). That is not an effect of the exclusions: each block draws its own bootstrap resamples, so a comparison that sits on the 0.05 line can land on either side. This one does. One simulated run is one draw, so read it as "close to the line", not as a finding either way.
 
 ### The stored power curve \{#worked-power}
 
@@ -117,7 +115,7 @@ The interval is a range of effects that fit the simulated data. About 95 times i
 
 ## Parameter recovery
 
-Parameter recovery means: put in an effect you know, run the planned analysis, and check that it gets the effect back. The repository's own tests do this over many seeded runs (100 runs per demo design for clean participants, 60 when 5% of participants of each bad kind are mixed in and the exclusions are applied) and require that the 95% interval contains the true effect in at least 85% of runs and that the mean estimate is within 2 percentage points of the truth (3 with bad participants). The tests observed 93 to 95% with clean participants and 91 to 95% with bad ones after exclusions (`tests/test_simulate_analyze.py`). A correct 95% interval covers about 93 to 95% of the time, so a rate far below that would point to a bug in the analysis or to an assumption that breaks.
+Parameter recovery means: put in an effect you know, run the planned analysis, and check that it gets the effect back. The repository's own tests do this over many seeded runs (100 runs per demo design for clean participants, 60 when 5% of participants of each bad kind are mixed in and the exclusions are applied) and require that the 95% interval contains the true effect in at least 85% of runs and that the mean estimate is within 2 percentage points of the truth (3 with bad participants). The tests observed 93 to 95% with clean participants and 91 to 95% with bad ones after exclusions (`tests/test_simulate_analyze.py`). A percentile bootstrap interval with few resamples and small samples covers a little under 95%, so a rate somewhat below 95% is expected; a rate far below it would point to a bug in the analysis or to an assumption that breaks.
 
 Do the same for your own design: simulate with a few effects, including 0, and check the interval contains the effect and the estimate is close. The dashboard's Results section does this for you in the browser: you choose an effect size, it generates simulated participants and shows whether the planned analysis recovers it, with the 95% interval. See the [study dashboard](study-dashboard.md).
 
@@ -125,7 +123,7 @@ Do the same for your own design: simulate with a few effects, including 0, and c
 
 Power is the share of simulated studies in which the planned analysis finds the effect. `cli power` simulates the whole design many times at each sample size, runs the analysis on each, and counts the runs whose 95% interval excludes 0 in the direction of the true effect (for an effect of 0 it counts either side, which gives the false-positive rate). It reports the smallest n that reaches the target (80% by default).
 
-The defaults are quick: 40 runs per n, which leaves power uncertain by up to about 8 percentage points. For a number to plan with, use 500 runs or more per n (`--reps 500`), which takes minutes. Fewer than the default 1000 bootstrap resamples (`--n-boot`) make the false-positive rate too high. Every power result has a Monte Carlo (MC) standard error, the uncertainty that comes from simulating a finite number of studies: for power p from R runs it is the square root of p(1-p)/R. The Power section of the dashboard draws the stored curve with an interval for it and the planned n from the config; it can also run a small, bounded check. Both use the demos' settings; see [the study dashboard](study-dashboard.md).
+The defaults are quick: 40 runs per n, which leaves power uncertain by about 8 percentage points at one standard error (a 95% band is about twice that, up to roughly 16 points). For a number to plan with, use 500 runs or more per n (`--reps 500`), which takes minutes. Fewer than the default 1000 bootstrap resamples (`--n-boot`) make the false-positive rate too high. Every power result has a Monte Carlo (MC) standard error, the uncertainty that comes from simulating a finite number of studies: for power p from R runs it is the square root of p(1-p)/R, and an approximate 95% interval is the power plus or minus 1.96 times that. The Power section of the dashboard draws the stored curve with an interval for it and the planned n from the config; it can also run a small, bounded check. Both use the demos' settings; see [the study dashboard](study-dashboard.md).
 
 The curve is only as good as its assumptions. It answers "how many people would I need if the effect is this size, the baseline is this, and people vary this much", and the answer moves with each of them. The demo configs record the exact command that made their stored curve in a `Reproduce:` comment, and the table above reads from that stored curve.
 

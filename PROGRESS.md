@@ -24,19 +24,28 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#62, #63)
 - Done (branch `docs/embedding-simulation`): docs pages `embedding.md` and `simulation.md`. `cli simulation-example [--check]` (`analysis/simulation_page.py`) runs the shown `simulate` and `analyze` commands and writes their output, the stored power rows and the figure data (`ci_example.json`) into the page; `--check` runs in the `python` CI job; `CiDiagram.js` draws the figure (light and dark checked, 1440px and 390px, no sideways scroll). Tests `tests/test_simulation_example.py`. Claims listed in the PR.
 - Not done: no tested oTree or Qualtrics setup (platform syntax is linked, not written); the arms example is shown but not drawn; the live-mode list is from code reading, not a live run; pages keep `draft_by_agent`; no learning note (docs only).
+- Review round 1: pooled arms rows left out (#139), the arms decision flip explained, interval sentences computed (generator fails if false), oTree links on otree.org, coverage wording, power interval, caption counts.
 - Next: the remaining docs pages (#64, #71), then #72.
+
+### Earlier session (#70)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#70)
+- Done (branch `feat/llm-participants`): language models as participants, everything except the real recorded run. Runner `agents/llm_participant.py` and `cli llm-run` (`--provider anthropic|openai_compatible`, `--model`, `--base-url`, `--api-key-env`, `--context session|item`, caps, `--dry-run`, `--record`), provider clients over httpx in `agents/llm_providers/` (no SDK, lockfile unchanged), prompts built from the public state (`agents/llm_prompts.py`, with a test against the web step components), agent starts may be `llm_agent` with `agent_info` provenance (migration 0010; `sessions.csv` `agent_info`, `provenance.json` `language_model_settings`), record files and `cli llm-import`, `cli llm-compare` (`analysis/compare.py`), a FAKE-model fixture `tests/fixtures/llm_run_fake.json`, tests with fake transports only, docs page `docs-site/docs/llm-participants.md`, decision in `docs/architecture.md`, learning note D5.
+- Review fixes (#133): hard token cap, retries with backoff and a clean finish after errors, key scrubbing before cutting and in replies, temperature only when given, comprehension retry shown as on screen with a two-way field test, `llm-compare` shows started/counted/screened-out/stopped per group (tests), an unreadable answer stops only that session, plain http refused off this machine, agent skill gains an optional `llm-run --dry-run` step.
+- Not done: the real recorded run (needs Billy's OK, a key and a small spend; procedure in the docs page, "Recording a real run"); no dashboard page for the comparison (CLI only); no browser-operating agent mode. No real model call was ever made.
+- Next: Billy's OK for the real run, then add it to the demo; #72, the other docs pages, follow-ups on #96.
+
+
+### Earlier session (#130)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#130)
+- Done (branch `fix/tour-deep-links`): `?tour=N` opens at step N from any section, fresh browser and reload (root cause: the first-visit rule in `DashboardLayout.jsx` fired when the tour moved to Results; a `?tour` link now marks the tour as seen). the fix no longer depends on storage (`tour.step === null` guard) and every storage access is safe (`web/src/storage.js`; a blocked `window.sessionStorage` used to blank the app). Results lead corrected (simulated participants only; collected sessions are in Data). e2e loops over all 11 steps in fresh contexts from all six sections, also with throwing storage; learning note E5.
+- Not done: nothing known.
+- Next: #71 walkthrough links can use `?tour=N`.
 
 ### Earlier session (#66)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#66)
 - Done (branch `docs/agent-guide`): the agent guide. Skill file `.agents/skills/study-setup/SKILL.md`; `AGENTS.md` points to it; docs page `coding-agent.md`; the skill is published as the generated page `study-setup-skill` (`docs-site/scripts/sync-skill.mjs`, hooked as `prebuild` and `prestart`, output git-ignored) with a check in the `docs` CI job. Tested by following the skill on `arms_demo` to make a between study with three fake aid arms (in a temp folder, not committed): validate, power and simulate/analyze all ran; one wrong step in the skill found and fixed (between needs `condition_assignment: balanced`). Claims listed in the PR.
 - Not done: the skill does not mention `cli llm-run` (PR #133 had not merged); the generated page shows the file as a code block, not rendered; one test only; the docs page and skill keep `draft_by_agent` for Billy to edit; no learning note (docs only).
 - Next: the remaining docs pages (#62, #63, #64, #71), then #72.
-
-- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#66)
-- Done (branch `docs/agent-guide`): the agent guide. Skill file `.agents/skills/study-setup/SKILL.md`; `AGENTS.md` points to it; docs page `coding-agent.md`; the skill is published as the generated page `study-setup-skill` (`docs-site/scripts/sync-skill.mjs`, hooked as `prebuild` and `prestart`, output git-ignored) with a check in the `docs` CI job. Tested by following the skill on `arms_demo` to make a between study with three fake aid arms (in a temp folder, not committed): validate, power and simulate/analyze all ran; one wrong step in the skill found and fixed (between needs `condition_assignment: balanced`). Claims listed in the PR.
-- Not done: the skill does not mention `cli llm-run` (PR #133 had not merged); the generated page shows the file as a code block, not rendered; one test only; the docs page and skill keep `draft_by_agent` for Billy to edit; no learning note (docs only).
-- Next: the remaining docs pages (#62, #63, #64, #71), then #72.
-
 
 ### Earlier session (#61)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#61)

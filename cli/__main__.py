@@ -1,6 +1,6 @@
 """Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`,
-`demo-dataset`, `completion-codes`, `cleanup-demo`, `config-reference`, `design-tables`
-and `simulation-example`.
+`demo-dataset`, `completion-codes`, `cleanup-demo`, `config-reference`, `design-tables`,
+`simulation-example`, `llm-run`, `llm-import` and `llm-compare`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
@@ -28,6 +28,7 @@ from analysis.simulation_page import DIAGRAM_PATH, diagram_json
 from analysis.simulation_page import PAGE_PATH as SIMULATION_PAGE_PATH
 from analysis.simulation_page import render as render_example
 from analysis.simulation_page import splice as splice_example
+from cli.llm import add_parsers as add_llm_parsers
 from engine.config import ConfigError, config_json_schema, load_config
 from engine.config_reference import PAGE_PATH, render_reference
 from engine.design_tables import PAGE_PATH as DESIGNS_PAGE_PATH
@@ -709,6 +710,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--check", action="store_true", help="write nothing; fail if the example is out of date"
     )
     example.set_defaults(func=_simulation_example)
+    add_llm_parsers(sub)
     return parser
 
 

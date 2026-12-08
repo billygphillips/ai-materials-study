@@ -184,6 +184,7 @@ def create_session(
     now: datetime,
     git_commit: str | None = None,
     study_key: str | None = None,
+    agent_info: dict | None = None,
 ) -> tuple[StudySession, str]:
     """Store a new session and return the row and its token (the only time it is available).
 
@@ -212,6 +213,7 @@ def create_session(
         created_at=now,
         ended_at=state.ended_at,
         git_commit=git_commit,
+        agent_info=agent_info,
     )
     try:
         with db.begin_nested():  # savepoint: a duplicate leaves the outer transaction usable

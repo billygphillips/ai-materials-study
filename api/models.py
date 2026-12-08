@@ -211,6 +211,19 @@ class StudySession(Base):
         default=None,
         info={"description": "Commit of the code that started the session; empty if unknown."},
     )
+    # Provenance of a language-model session: provider, model, base URL host, settings, and
+    # whether the run was recorded earlier. Never a key (api/routes_agent.py validates it).
+    agent_info: Mapped[dict[str, Any] | None] = mapped_column(
+        JsonType,
+        default=None,
+        info={
+            "description": (
+                "Language-model sessions only: provider, model, host of the endpoint, "
+                "temperature, token cap per call, prompt version and whether the run was "
+                "recorded earlier. Empty for people and scripted bots. Never holds a key."
+            )
+        },
+    )
     # True for the sessions of the shared demo dataset (`cli demo-dataset` marks them). The
     # demo cleanup never deletes them, even the undeclared bots stored as `human_demo`.
     shared_dataset: Mapped[bool] = mapped_column(

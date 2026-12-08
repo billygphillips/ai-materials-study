@@ -21,6 +21,13 @@ export default function CiDiagram() {
   const height = axisY + 38;
   const ticks = [];
   for (let v = lo; v <= hi; v += 5) ticks.push(v);
+  // The sentence about the intervals is worked out from the numbers, never typed in.
+  const holdsTrue = data.rows.map((r) => r.low <= data.effect_pp && data.effect_pp <= r.high);
+  const holdsZero = data.rows.map((r) => r.low <= 0 && 0 <= r.high);
+  const all = (a) => a.every(Boolean);
+  const none = (a) => !a.some(Boolean);
+  const truthText = all(holdsTrue) ? 'Both intervals cross the dashed line' : none(holdsTrue) ? 'Neither interval crosses the dashed line' : 'Only one interval crosses the dashed line';
+  const zeroText = none(holdsZero) ? 'neither crosses zero' : all(holdsZero) ? 'both cross zero' : 'only one crosses zero';
   const summary = data.rows
     .map((r) => `${r.label}: estimate ${r.estimate}, 95% CI ${r.low} to ${r.high}`)
     .join('. ');
@@ -31,8 +38,7 @@ export default function CiDiagram() {
         <desc id="ci-desc">
           A horizontal axis in percentage points. A dashed vertical line marks the effect put into
           the simulation, {data.effect_pp} points, and a solid line marks zero. Each of two rows
-          shows an estimate as a dot and its 95% confidence interval as a line. {summary}. Both
-          intervals cross the dashed line and neither crosses zero.
+          shows an estimate as a dot and its 95% confidence interval as a line. {summary}. {truthText} and {zeroText}.
         </desc>
         {data.rows.map((r, i) => {
           const y = Y0 + i * ROW;
@@ -68,7 +74,7 @@ export default function CiDiagram() {
         Figure 1. The two 95% confidence intervals from the example, in percentage points of
         accuracy. The dot is the estimate and the line is the interval. The dashed line is the effect put
         into the simulation ({data.effect_pp} points) and the solid line is zero. The numbers come from the
-        commands shown above, run on {data.n} simulated people.
+        commands shown above, run on {data.n} simulated people ({data.n_with} after the exclusions).
       </figcaption>
     </figure>
   );

@@ -1,6 +1,7 @@
 {
   "effect_pp": 10.0,
   "n": 120,
+  "n_with": 112,
   "rows": [
     {
       "label": "No exclusions",
