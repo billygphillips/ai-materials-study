@@ -73,7 +73,10 @@ def _sha256_file(path: Path) -> str:
 # Studies and the assignment counter ----------------------------------------------------
 
 
-ALLOWLIST_MARKER = "[withheld]"
+# The one marker that stands in for a value that must not be stored or exported (the allowlist
+# in the stored config, and the allowlist, study-wide code and comprehension answers in the
+# export). Existing stored rows already hold this exact text, so it must not change.
+WITHHELD = "[withheld]"
 
 
 def stored_config(config: StudyConfig, allowlist_hash: str | None) -> dict[str, Any]:
@@ -83,9 +86,9 @@ def stored_config(config: StudyConfig, allowlist_hash: str | None) -> dict[str, 
     data = config.model_dump(mode="json")
     participants = data["participants"]
     if participants.get("allowlist") is not None:
-        participants["allowlist"] = [ALLOWLIST_MARKER]
+        participants["allowlist"] = [WITHHELD]
     if participants.get("allowlist_file") is not None:
-        participants["allowlist_file"] = ALLOWLIST_MARKER
+        participants["allowlist_file"] = WITHHELD
     if allowlist_hash is not None:
         participants["allowlist_sha256"] = allowlist_hash
     return data
