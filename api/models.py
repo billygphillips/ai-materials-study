@@ -1,9 +1,10 @@
 """Database tables (SQLAlchemy 2 typed declarative models).
 
-Four tables:
+Five tables:
 
 * `studies`: one row per (study_id, config hash), with a snapshot of the config.
 * `assignment_counters`: how many sessions each study row has allocated so far.
+* `shared_dataset_loads`: which study versions already have their shared demo dataset loaded.
 * `sessions`: one row per participant session. The engine's whole frozen `SessionState` is
   stored as JSON (JSONB on Postgres) in `state`; the other columns copy what we need to
   query or constrain (status, revision, participant id, ...).

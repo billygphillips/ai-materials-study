@@ -717,9 +717,28 @@ def _task_counts(config: StudyConfig, root: str) -> tuple[list[TaskTypeCounts], 
     return rows, fake
 
 
-@router.get("/setup", response_model=SetupResponse, summary="The study's config summary")
+@router.get(
+    "/setup",
+    response_model=SetupResponse,
+    summary="The study's config summary",
+    responses={
+        429: {"description": "Too many data pages, exports or setup loads from this address."},
+        503: {"description": "Another data page, export or setup page is being prepared."},
+    },
+)
 def get_setup(study_id: str, request: Request) -> SetupResponse:
     loaded = _loaded(request, study_id)
+    # It reads the materials files and validates again on every load, so it shares the limit
+    # and the one-at-a-time lock of Data and Export (they are defined further down).
+    counted = _limit_reads(request)
+    _acquire_read_slot(request, counted)
+    try:
+        return _setup(loaded, request)
+    finally:
+        _read_lock.release()
+
+
+def _setup(loaded: LoadedStudy, request: Request) -> SetupResponse:
     config, root = loaded.config, request.app.state.settings.study_root
     # The same checks as `cli validate`, run again now so a changed materials file shows up.
     report = validate_loaded_study(config, (), Path(root), config.study_id)

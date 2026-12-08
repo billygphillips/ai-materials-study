@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment_retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -36,5 +36,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs-site/build
+      # upload-pages-artifact and deploy-pages are both on major version 5 (the current pair).
+      # The deploy sometimes fails with "No artifacts named github-pages" because the artifact
+      # was not visible yet. The first attempt may fail; if it does, wait and try once more.
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait before retrying the deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5

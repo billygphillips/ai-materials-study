@@ -367,6 +367,24 @@ def test_only_one_data_page_or_export_at_a_time(api: Api) -> None:
     assert api.client.get("/api/studies/strategy_demo/data").status_code == 200  # lock freed
 
 
+def test_setup_shares_the_read_limit_and_the_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api import routes_dashboard
+
+    limited = build_api(tmp_path, monkeypatch, reads_per_hour=2)
+    url = "/api/studies/strategy_demo/setup"
+    assert routes_dashboard._read_lock.acquire(blocking=False)
+    try:
+        assert limited.client.get(url).status_code == 503
+    finally:
+        routes_dashboard._read_lock.release()
+    assert limited.client.get(url).status_code == 200  # the refused call cost nothing
+    assert limited.client.get(url).status_code == 200
+    assert limited.client.get(url).status_code == 429
+    assert not routes_dashboard._read_lock.locked()
+
+
 def test_a_busy_refusal_does_not_use_the_read_allowance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

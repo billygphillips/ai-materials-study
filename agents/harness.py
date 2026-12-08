@@ -15,6 +15,7 @@ import random
 import secrets
 import sqlite3
 import sys
+import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,7 +23,6 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -34,6 +34,12 @@ from api.models import Study, StudySession
 from api.settings import Settings
 from engine.config import load_config
 from engine.quality import apply_exclusions
+
+# Starlette warns (once, on import) that its TestClient will want `httpx2`. The bots only use it
+# as an in-process client, and the warning would fill the API log when the demo dataset loads.
+with warnings.catch_warnings():
+    warnings.filterwarnings("ignore", message=".*starlette.testclient.*")
+    from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO_CONFIGS = ("config/strategy_demo.yaml", "config/hints_demo.yaml")
