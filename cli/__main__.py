@@ -243,6 +243,8 @@ def _write_power_params(args: argparse.Namespace, config, grid, params) -> None:
         too_fast=params.too_fast,
         quitting=params.quitting,
         undeclared_bot=params.undeclared_bot,
+        difficulty_slope_pp=params.difficulty_slope_pp,
+        aid_effect_sd_pp=params.aid_effect_sd_pp,
         reps=args.reps,
         n_boot=args.n_boot,
         seed=args.seed,
@@ -316,6 +318,8 @@ def _power(args: argparse.Namespace) -> int:
             too_fast=args.too_fast,
             quitting=args.quitting,
             undeclared_bot=args.undeclared_bot,
+            aid_effect_sd_pp=args.aid_effect_sd_pp,
+            difficulty_slope_pp=args.difficulty_slope_pp,
         )
         if config.arms is not None:
             return _arms_power(args, config, grid, params)
@@ -558,7 +562,7 @@ def build_parser() -> argparse.ArgumentParser:
         "analyze",
         help="run the planned analysis on a response table",
         description="Primary analysis for the study's design (within: mean per-person "
-        "difference; between: difference in proportions), with a 95%% percentile bootstrap CI "
+        "difference; between: difference in proportions), with a 95% percentile bootstrap CI "
         "resampling participants, without and with the study's exclusions, separately for each "
         "participant type. Effects are percentage points. Simulated data also report the "
         "effect they were generated with.",
@@ -584,10 +588,11 @@ def build_parser() -> argparse.ArgumentParser:
         "power",
         help="simulation-based power curve and the smallest n for 80%% power",
         description="Simulates the configured design through the real engine many times for "
-        "each n, runs the planned primary analysis, and reports the share of runs whose 95%% "
+        "each n, runs the planned primary analysis, and reports the share of runs whose 95% "
         "bootstrap CI excludes 0 in the direction of the true effect (for an effect of 0, on "
         "either side: the false-positive rate). Seeded and repeatable. The defaults are quick "
-        "(40 runs; power is then uncertain by up to about 8 pp); for a number to plan with "
+        "(40 runs: one standard error of a power estimate is up to about 8 pp, so a 95% band "
+        "is about +-16 pp); for a number to plan with "
         "try --reps 500, which takes minutes. Fewer bootstrap resamples than the default "
         "1000 (the default for the power curve) inflate the false-positive rate.",
     )
@@ -615,6 +620,15 @@ def build_parser() -> argparse.ArgumentParser:
     pw.add_argument("--too-fast", type=float, default=0.0, help="share too fast")
     pw.add_argument("--quitting", type=float, default=0.0, help="share who quit")
     pw.add_argument("--undeclared-bot", type=float, default=0.0, help="share of undeclared bots")
+    pw.add_argument(
+        "--aid-effect-sd-pp", type=float, default=0.0, help="between-person SD of the aid effect"
+    )
+    pw.add_argument(
+        "--difficulty-slope-pp",
+        type=float,
+        default=3.0,
+        help="accuracy lost per unit of item difficulty above the task average (pp)",
+    )
     pw.add_argument("--out", default=None, help="also write the curve to this CSV")
     pw.set_defaults(func=_power)
 
