@@ -97,7 +97,22 @@ SESSION_COLUMNS: tuple[Column, ...] = (
     _text(
         "condition",
         "text",
-        "Condition name for a between-subjects study; empty for a within-subjects study.",
+        "Condition name for a between-subjects study (with aid arms, the arm's name); empty "
+        "for a within-subjects study.",
+    ),
+    _text(
+        "arm",
+        "text",
+        "Aid arm the participant was assigned to in a between-subjects study with aid arms "
+        "(`no_aid` for the arm without an aid); empty otherwise.",
+    ),
+    _text(
+        "arm_by_task",
+        "text",
+        "Within-subjects study with aid arms: the arm of each task type's block, as "
+        "`task_type=arm` pairs in block order separated by '" + SEP + "' (`no_aid` for an "
+        "unaided block); empty otherwise. The arm of each answer is also in `arm` in "
+        "responses.csv.",
     ),
     _table("status", "text"),
     _model("config_hash", "text", SessionState),
@@ -355,6 +370,14 @@ def _session_row(judged: Judged) -> dict[str, Any]:
         quality = verdict.quality
         out |= {
             "condition": state.cell.condition,
+            "arm": state.cell.arm,
+            "arm_by_task": SEP.join(
+                f"{task}={arms[task]}"
+                for arms in [dict(state.cell.arm_by_task)]
+                for task in state.cell.task_order
+            )
+            if state.cell.arm_by_task is not None
+            else None,
             "config_hash": state.config_hash,
             "comprehension_attempts": state.comprehension_attempts,
             "scored_items": quality.scored_items,
@@ -432,7 +455,51 @@ def analysis_plan_markdown(config: StudyConfig) -> str:
         "`sessions.csv` has `excluded` and `exclusion_reasons` for every session.",
         "",
     ]
+    lines += _arms_plan_lines(config)
     return "\n".join(lines)
+
+
+def _arms_plan_lines(config: StudyConfig) -> list[str]:
+    """The aid arms, the planned comparisons and the correction (empty without arms)."""
+    arms = config.arms
+    if arms is None:
+        return []
+    lines = [
+        "## Aid arms and planned comparisons",
+        "",
+        "This study compares several aids. Each response records its arm in `responses.csv` "
+        "(`arm`, with `aid_source`); `sessions.csv` has the arm (`arm`, between design) or the "
+        "arm of each task type's block (`arm_by_task`, within design).",
+        "",
+        "| Arm | Declared source | Participants see it called |",
+        "|---|---|---|",
+    ]
+    for arm in arms.aid_arms:
+        lines.append(f"| `{arm.name}` | {arm.source} | {arm.label or config.materials.aid_label} |")
+    if arms.include_no_aid:
+        lines.append("| `no_aid` | none | (no aid) |")
+    planned = arms.planned_contrasts()
+    lines += [
+        "",
+        "Comparisons, fixed before any data were collected (each is arm a minus arm b, in "
+        "percentage points of accuracy):",
+        "",
+    ]
+    for kind, a, b in planned:
+        origin = "declared in the config" if kind == "declared" else "each aid arm against no aid"
+        lines.append(f"- `{a}` vs `{b}` ({origin})")
+    lines += [
+        "",
+        "Nothing else is compared. Correction: Holm's step-down method over all "
+        f"{len(planned)} planned comparisons together, separately for each participant type and "
+        "exclusion setting. A comparison counts as significant when its Holm-adjusted p-value "
+        "is below 0.05. The 95% bootstrap confidence interval is not adjusted for the number "
+        "of comparisons, so it can exclude 0 while the comparison is not significant after "
+        "Holm; decide by the adjusted p-value. The tool that computes them is "
+        "`analysis/arms.py` (`python -m cli analyze <data.csv> --config <config>`).",
+        "",
+    ]
+    return lines
 
 
 README = """\
@@ -461,7 +528,7 @@ READ BEFORE ANALYSING
 - Participant types are never pooled. Filter on participant_type in sessions.csv; a result
   for people says nothing about bots or language models, and demo visitors are not a sample
   of a study population.
-- Rows are not removed for exclusions. Use the excluded column and the analysis plan.
+{arms_note}- Rows are not removed for exclusions. Use the excluded column and the analysis plan.
 - All files are UTF-8. Free text (value, scratch_text, honeypot) is what participants typed
   and can contain personal information. A text cell (including participant_id,
   experiment_id and study_key) that starts with = + - @ or a tab or carriage return has a leading
@@ -475,6 +542,13 @@ NOT INCLUDED, ON PURPOSE
 - Completion codes. List them on the server with: python -m cli completion-codes
 - The puzzles and their answer keys.
 - Secrets and tokens of the server.
+"""
+
+# Added to the README of a study with aid arms only.
+ARMS_README = """\
+- In a study with aid arms, the arm of each answer is in responses.csv and the planned
+  comparisons and their correction are in analysis_plan.md. Compare arms only through
+  those comparisons, within one participant type.
 """
 
 SCOPE_ALL = "every session of the study (a live copy; the export needs the researcher token)"
@@ -596,6 +670,7 @@ def build_bundle(
             when=now.isoformat(),
             withheld=WITHHELD,
             scope=SCOPE_SHARED if shared_only else SCOPE_ALL,
+            arms_note=ARMS_README if config.arms is not None else "",
         ),
     )
     current = db.scalar(

@@ -26,6 +26,12 @@ Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Doc
 - Not done: no multi-instance cache (out of scope); a materials file edited while the API runs is read at the next restart; nothing was sent to the live deployment.
 - Next: #72, #70, the docs pages.
 
+### Earlier session (#127)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#118)
+- Done (branch `feat/arms-dashboard`): aid arms in the dashboard, export and explain mode. Studies list, Setup, Design and Data show arms with sources, labels and the planned comparisons; Design shows arm per block and arm balance; Results simulates a true effect per aid arm and shows each comparison with the unadjusted CI, the Holm-adjusted p and the decision (`analysis.arms.accuracy_by_arm` is new; the pooled "aided" view is removed); Data shows accuracy per arm and type; `sessions.csv` has `arm` and `arm_by_task`, `analysis_plan.md` has the arms section; explain mode describes arms and no longer returns `aid_source` for arm studies (the leak). Tests: `tests/test_arms_dashboard.py`, engine and web unit, e2e (`dashboard.spec.js`, `session.spec.js`). Decision in `docs/architecture.md`; learning note E4.
+- Not done: the planned comparisons are not computed on stored sessions in Data (only listed); `render.yaml` still does not list `arms_demo`; the docs-site has no dashboard walkthrough page; the secondary logistic model still pools arms (CLI only).
+- Next: #55, #72, the docs pages, follow-ups on #96.
+
 ### Earlier session (#60)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#60)
 - Done (branch `docs/config-reference`): the generated config reference (review round 1: arms rules corrected, live notes for the strict quality profile, session cap, API refusal and secrets, a behavioural test per note and rule, narrower tables). `engine/config_reference.py` renders `docs-site/docs/config-reference.md` (the existing stub and sidebar entry; links unchanged) from the Pydantic models and JSON Schema; `cli config-reference [--check]`; `--check` runs in the `python` CI job; tests in `tests/test_config_reference.py` (page current, every schema field documented, anchors, MDX escaping, live notes name real fields and match the launch guard); docs-site build passes and the page scrolls sideways at 390px; CHANGELOG; learning note F1. The live-mode notes and the "rules across fields" list are written by hand in the generator (the models cannot say them); a test checks the fields they name exist.

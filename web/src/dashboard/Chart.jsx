@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 // Draws a Plotly spec. Plotly is large, so it is loaded the first time a chart is shown (its own
 // file), not with the rest of the app. The numbers are always also in a table, and the box has a
 // text alternative, so the chart itself need not be keyboard accessible.
-export default function Chart({ spec, label }) {
+export default function Chart({ spec, label, compact = false }) {
   const node = useRef(null)
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function Chart({ spec, label }) {
 
   return (
     <div className="chart" role="img" aria-label={label}>
-      <div className="chart-plot" ref={node} />
+      <div className={compact ? 'chart-plot compact' : 'chart-plot'} ref={node} />
     </div>
   )
 }

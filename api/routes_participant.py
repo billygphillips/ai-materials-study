@@ -144,7 +144,11 @@ class ExplainRecord(BaseModel):
     )
     task_type: str | None
     aided: bool | None
-    aid_source: str | None
+    aid_source: str | None = Field(
+        default=None,
+        description="Where the aid came from, in a study without aid arms. Always null in a "
+        "study with arms: the source would tell a participant which arm they are in.",
+    )
     response_ms: int | None
 
 
@@ -158,6 +162,11 @@ class ExplainResponse(BaseModel):
     decisions_by_kind: dict[str, list[str]] = Field(
         description="The same lists for every kind of step, so the panel can describe a screen "
         "the server has already moved past (the practice-feedback screen)."
+    )
+    arms_hidden: bool = Field(
+        description="True in a study with aid arms: the arm and the source of each answered "
+        "response are recorded but left out of `recorded`, so they cannot tell the participant "
+        "which arm they are in."
     )
     recorded: list[ExplainRecord] = Field(description="What has been recorded so far.")
 
@@ -447,13 +456,15 @@ def get_explain(row: SessionRow, response: Response) -> ExplainResponse:
         purpose=explain_purpose(state.current_step.kind),
         decisions=explain_decisions(state.config, state.current_step.kind, state.demo_chosen),
         decisions_by_kind=explain_decisions_by_kind(state.config, state.demo_chosen),
+        arms_hidden=state.config.arms is not None,
         recorded=[
             ExplainRecord(
                 step_kind=r.step_kind,
                 step="attention" if r.is_attention else None,
                 task_type=r.task_type,
                 aided=r.aided,
-                aid_source=r.aid_source,
+                # With aid arms the source would reveal the arm: leave it out.
+                aid_source=None if state.config.arms is not None else r.aid_source,
                 response_ms=r.response_ms,
             )
             for r in state.responses

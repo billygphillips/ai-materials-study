@@ -472,3 +472,36 @@ def test_counterbalancing_wording_for_one_task_type_and_fixed_order() -> None:
     )
     text = " ".join(explain_decisions(one, "aid"))
     assert "order" not in text.split("Counterbalancing")[1].split("Aid display")[0]
+
+
+def test_explain_decisions_describe_aid_arms_without_naming_an_arm_or_a_source() -> None:
+    """Explain mode for a study with arms says what arms are and how they are assigned, that the
+    comparisons were fixed in advance and are corrected, and never names an arm or a source."""
+    from engine.step_text import explain_decisions_by_kind
+
+    config, _ = load("arms_demo")
+    by_kind = explain_decisions_by_kind(config)
+    text = " ".join(line for lines in by_kind.values() for line in lines)
+    assert "Aid arms: this study compares 2 different aids and one arm without an aid" in text
+    assert "rotates which task type gets which arm" in text
+    assert "3 comparisons are planned before any data are collected" in text and "Holm" in text
+    for secret in ("ai_strategy", "generic_tip", "AI-written", "generic", "human-written"):
+        assert secret not in text
+    # A study without arms says nothing about arms.
+    plain, _ = load("strategy_demo")
+    assert "Aid arms" not in " ".join(
+        line for lines in explain_decisions_by_kind(plain).values() for line in lines
+    )
+
+
+def test_a_between_arms_study_is_described_by_its_counter_not_a_rotation() -> None:
+    from engine.config import StudyConfig
+    from engine.step_text import _arms_line
+
+    config, _ = load("arms_demo")
+    data = config.model_dump(mode="json")
+    data["design"].update(type="between", condition_assignment="balanced", task_order="fixed")
+    data["design"].pop("conditions", None)
+    between = StudyConfig.model_validate(data)
+    line = _arms_line(between)
+    assert "puts each participant into one arm" in line and "rotates" not in line

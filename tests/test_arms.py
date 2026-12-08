@@ -708,10 +708,9 @@ def test_the_studies_and_dashboard_routes_work_for_a_study_with_arms(tmp_path, m
     )
     body = sim.json()
     assert sim.status_code == 200 and body["provenance"]["aid_source"] == "mixed"
-    # Several aids are pooled as "aided" here, and the page is told to say so.
-    assert body["arms_pooled"] is True
-    assert {a["condition"] for a in body["accuracy"] if a["aided"]} == {"All aid arms (pooled)"}
-    assert {a["condition"] for a in body["accuracy"] if not a["aided"]} == {"No aid"}
+    # Per-arm results (tests/test_arms_dashboard.py); nothing is pooled as "aided".
+    assert "arms_pooled" not in body and body["accuracy"] == []
+    assert len(body["arms"]["comparisons"]) == 6
     setup = client.get("/api/studies/arms_demo/setup")
     assert setup.status_code == 200 and sum(t["aids"] for t in setup.json()["task_types"]) == 15
 

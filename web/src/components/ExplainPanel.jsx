@@ -43,6 +43,7 @@ export default function ExplainPanel({
     ? panelRecords(current.data.recorded, screenKind)
     : { current: null, earlier: null }
   const decisions = current?.data ? decisionsFor(current.data, screenKind) : []
+  const armsHidden = current?.data?.arms_hidden === true
   const purpose =
     screenKind === 'practice_feedback' ? E.practiceFeedbackPurpose : current?.data?.purpose
 
@@ -69,18 +70,23 @@ export default function ExplainPanel({
           <details key={`${revision}-${screenKind}`}>
             <summary>{E.recordedSummary}</summary>
             {own ? (
-              <pre>{describeRecord(own)}</pre>
+              <pre>{describeRecord(own, { armsHidden })}</pre>
             ) : (
               <p className="small">{emptyText(screenKind, scratchRecord)}</p>
             )}
             <p className="small">{notShownText(logEvents, screenKind)}</p>
+            {armsHidden && (
+              <p className="small" data-testid="arms-hidden-note">
+                {E.armsHidden}
+              </p>
+            )}
           </details>
           {earlier && (
             <>
               <h2>{E.earlierHeading}</h2>
               <details key={`earlier-${revision}-${screenKind}`}>
                 <summary>{E.recordedSummary}</summary>
-                <pre>{describeRecord(earlier)}</pre>
+                <pre>{describeRecord(earlier, { armsHidden })}</pre>
                 <p className="small muted">{E.earlierNote}</p>
               </details>
             </>
