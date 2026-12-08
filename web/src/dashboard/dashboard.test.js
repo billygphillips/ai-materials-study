@@ -560,8 +560,14 @@ test('arm charts use short distinct labels split over two lines and open points 
   assert.deepEqual(acc.layout.yaxis.ticktext, ['ai strategy', 'no aid'])
   assert.match(
     armsEffectAlt(rows),
-    /ai strategy vs no aid \+11\.2 \(95% CI 3\.1 to 19\.0\), significant after holm/,
+    /ai strategy vs no aid \+11\.2 \(95% CI 3\.1 to 19\.0\), significant \(holm\), simulated difference \+12\.0/,
   )
+})
+
+test('the arms lead depends on the labels the arms show', () => {
+  assert.match(D.armsLeadOneLabel, /one label/)
+  assert.match(D.armsLeadManyLabels, /different labels/)
+  assert.match(armsEffectCaption(armsResponse()), /open diamonds/)
 })
 
 test('the arm balance sentence reads the arm tables and the per-arm cell counts', () => {

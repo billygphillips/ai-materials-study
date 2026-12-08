@@ -369,7 +369,11 @@ def _session_row(judged: Judged) -> dict[str, Any]:
         out |= {
             "condition": state.cell.condition,
             "arm": state.cell.arm,
-            "arm_by_task": SEP.join(f"{task}={arm}" for task, arm in state.cell.arm_by_task)
+            "arm_by_task": SEP.join(
+                f"{task}={arms[task]}"
+                for arms in [dict(state.cell.arm_by_task)]
+                for task in state.cell.task_order
+            )
             if state.cell.arm_by_task is not None
             else None,
             "config_hash": state.config_hash,
@@ -522,10 +526,7 @@ READ BEFORE ANALYSING
 - Participant types are never pooled. Filter on participant_type in sessions.csv; a result
   for people says nothing about bots or language models, and demo visitors are not a sample
   of a study population.
-- In a study with aid arms, the arm of each answer is in responses.csv and the planned
-  comparisons and their correction are in analysis_plan.md. Compare arms only through
-  those comparisons, within one participant type.
-- Rows are not removed for exclusions. Use the excluded column and the analysis plan.
+{arms_note}- Rows are not removed for exclusions. Use the excluded column and the analysis plan.
 - All files are UTF-8. Free text (value, scratch_text, honeypot) is what participants typed
   and can contain personal information. A text cell (including participant_id and
   experiment_id) that starts with = + - @ or a tab or carriage return has a leading
@@ -539,6 +540,13 @@ NOT INCLUDED, ON PURPOSE
 - Completion codes. List them on the server with: python -m cli completion-codes
 - The puzzles and their answer keys.
 - Secrets and tokens of the server.
+"""
+
+# Added to the README of a study with aid arms only.
+ARMS_README = """\
+- In a study with aid arms, the arm of each answer is in responses.csv and the planned
+  comparisons and their correction are in analysis_plan.md. Compare arms only through
+  those comparisons, within one participant type.
 """
 
 SCOPE_ALL = "every session of the study (a live copy; the export needs the researcher token)"
@@ -660,6 +668,7 @@ def build_bundle(
             when=now.isoformat(),
             withheld=WITHHELD,
             scope=SCOPE_SHARED if shared_only else SCOPE_ALL,
+            arms_note=ARMS_README if config.arms is not None else "",
         ),
     )
     current = db.scalar(

@@ -266,6 +266,14 @@ def _scratch_line(config: StudyConfig) -> str | None:
 
 
 def _aid_label_line(config: StudyConfig) -> str:
+    if config.arms is not None:
+        labels = {a.label or config.materials.aid_label for a in config.arms.aid_arms}
+        if len(labels) > 1:
+            return (
+                "Aid and its origin: the arms show participants different labels, which can "
+                "tell them where an aid came from (the validator warns about this). The source "
+                "is recorded with each answer but is not shown to them."
+            )
     label = config.materials.aid_label
     return (
         f"Aid and its origin: participants see only the label '{label}'. Where the aid came "

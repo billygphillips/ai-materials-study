@@ -115,8 +115,8 @@ test('Results of a study with aid arms: a true effect per arm, each comparison w
     await expect(results.getByRole('columnheader', { name: column })).toBeVisible()
   }
   // A difference of 13 points among 200 people is found; the zero one is not.
-  await expect(rows.nth(0)).toContainText('Significant after Holm')
-  await expect(rows.nth(1)).toContainText('Not significant after Holm')
+  await expect(rows.nth(0)).toContainText('Significant (Holm)')
+  await expect(rows.nth(1)).toContainText('Not significant (Holm)')
   // Both charts are drawn; nothing is pooled as "aided".
   await expect(page.locator('.js-plotly-plot')).toHaveCount(2)
   await expect(page.locator('main')).not.toContainText('All aid arms')

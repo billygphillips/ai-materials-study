@@ -553,6 +553,7 @@ def _accuracy_row(row: tuple, label: dict[bool, str]) -> AccuracyRow:
 )
 def post_simulation(study_id: str, body: SimulationRequest, request: Request) -> SimulationResponse:
     loaded = _loaded(request, study_id)
+    _check_arm_effects(loaded.config, body)  # a refused request costs no allowance
     ip = client_ip(request)
     if not request.app.state.simulation_limiter.allow(
         ip, request.app.state.settings.simulations_per_hour

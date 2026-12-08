@@ -66,7 +66,10 @@ export const D = {
   // Aid arms (Setup, Design, Data, Results)
   armsHeading: 'Aid arms',
   armsLead:
-    'This study compares several aids. Each arm has its own aid library and a declared source. Participants see every aid under one label and are never told the arm or the source.',
+    'This study compares several aids. Each arm has its own aid library and a declared source. Participants are never told the arm or the source.',
+  armsLeadOneLabel: 'Participants see every aid under one label.',
+  armsLeadManyLabels:
+    'The arms show participants different labels, which can tell them where an aid came from (the config check warns about this).',,
   armsColArm: 'Arm',
   armsColLabel: 'Label',
   armsColSource: 'Declared source',
@@ -153,17 +156,17 @@ export const D = {
   colTrueDiff2: 'True (points)',
   colHolmP: 'Holm-adjusted p',
   colDecision: 'Decision',
-  decisionSignificant: 'Significant after Holm',
-  decisionNot: 'Not significant after Holm',
+  decisionSignificant: 'Significant (Holm)',
+  decisionNot: 'Not significant (Holm)',
   colCiUnadjusted: '95% CI (unadjusted)',
   armsWithoutExclusions: 'Show the same comparisons without exclusions',
   armsChartAlt: (rows) =>
-    `Chart of each planned comparison in percentage points with unadjusted 95% confidence intervals: ${rows}. A filled point is significant after Holm’s correction; an open point is not. The same numbers are in the table above.`,
-  armsChartAltRow: (name, estimate, ci, decision) =>
-    `${name} ${estimate} (95% CI ${ci}), ${decision}`,
+    `Chart of each planned comparison in percentage points with unadjusted 95% confidence intervals; the simulated differences are marked with open diamonds: ${rows}. A filled point is significant after Holm’s correction; an open point is not. The same numbers are in the table above.`,
+  armsChartAltRow: (name, estimate, ci, decision, truth) =>
+    `${name} ${estimate} (95% CI ${ci}), ${decision}, simulated difference ${truth}`,
   armsChartAxis: 'Difference (points, 95% CI)',
   armsEffectCaption: (n, significant) =>
-    `After exclusions, ${significant} of ${n} planned comparisons are significant after Holm’s correction. A filled point is significant; an open point is not. The dashed marks are the differences that were simulated.`,
+    `After exclusions, ${significant} of ${n} planned comparisons are significant after Holm’s correction. A filled point is significant; an open point is not. The open diamonds are the differences that were simulated.`,
   armsTypeLead:
     'Each kind of participant is analysed on its own; the groups are never pooled. The same planned comparisons, after exclusions.',
   armsTypeCaption:

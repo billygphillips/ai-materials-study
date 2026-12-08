@@ -324,6 +324,7 @@ export function armsEffectAlt(rows) {
         signed(r.estimate_pp),
         ciText(r.ci_low_pp, r.ci_high_pp),
         armDecision(r).toLowerCase(),
+        signed(r.true_difference_pp),
       ),
     )
     .join('; ')

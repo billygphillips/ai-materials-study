@@ -292,3 +292,47 @@ def test_accuracy_by_arm_keeps_types_and_arms_apart_and_drops_excluded_people() 
     assert table.loc[("bot", "no_aid"), "accuracy_pp"] == 75.0  # never pooled with people
     assert len(table) == 3
     assert accuracy_by_arm(frame.iloc[0:0]).empty
+
+
+def test_arm_by_task_is_in_the_sessions_block_order(api: Api) -> None:
+    config, cells = load("arms_demo")
+    cell = cells[3]  # c04: block order differs from the config's task order
+    assert cell.task_order != config.design.task_types
+    finished_arm_session(api, "p4", cell=3)
+    with zipfile.ZipFile(io.BytesIO(api.client.get("/api/studies/arms_demo/export").content)) as z:
+        sessions = list(csv.DictReader(io.StringIO(z.read("sessions.csv").decode())))
+        readme = z.read("README.txt").decode()
+    listed = [p.split("=")[0] for p in sessions[0]["arm_by_task"].split(" | ")]
+    assert listed == list(cell.task_order)
+    assert "aid arms" in readme
+
+
+def test_readme_mentions_arms_only_for_arm_studies(api: Api) -> None:
+    from tests.test_dashboard_sections import fill
+
+    fill(api)
+    with zipfile.ZipFile(
+        io.BytesIO(api.client.get("/api/studies/strategy_demo/export").content)
+    ) as z:
+        assert "aid arms" not in z.read("README.txt").decode()
+
+
+def test_the_aid_label_line_follows_the_config_labels() -> None:
+    from engine.config import StudyConfig
+    from engine.step_text import _aid_label_line
+
+    config, _ = load("arms_demo")
+    assert "participants see only the label 'Tip'" in _aid_label_line(config)
+    data = config.model_dump(mode="json")
+    data["arms"]["aid_arms"][0]["label"] = "Strategy"
+    different = StudyConfig.model_validate(data)
+    line = _aid_label_line(different)
+    assert "different labels" in line and "'Tip'" not in line
+
+
+def test_a_refused_arm_request_does_not_use_the_hourly_allowance(api: Api) -> None:
+    api.app.state.settings = api.settings.model_copy(update={"simulations_per_hour": 1})
+    bad = {**SMALL, "arm_effects_pp": {"nope": 5}}
+    for _ in range(3):
+        assert api.client.post("/api/studies/arms_demo/simulation", json=bad).status_code == 422
+    assert api.client.post("/api/studies/arms_demo/simulation", json=SMALL).status_code == 200

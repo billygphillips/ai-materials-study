@@ -7,7 +7,12 @@ export function ArmsTable({ arms, headingId }) {
   return (
     <>
       <h2 id={headingId}>{D.armsHeading}</h2>
-      <p className="muted small">{D.armsLead}</p>
+      <p className="muted small">
+        {D.armsLead}{' '}
+        {new Set(arms.map((a) => a.participant_label).filter((l) => l !== null)).size > 1
+          ? D.armsLeadManyLabels
+          : D.armsLeadOneLabel}
+      </p>
       <div className="table-scroll">
         <table className="plain" data-testid="arms-table">
           <thead>

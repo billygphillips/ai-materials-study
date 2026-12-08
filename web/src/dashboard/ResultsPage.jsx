@@ -124,6 +124,7 @@ export default function ResultsPage() {
                       step={1}
                       value={form.arms[arm.name] ?? 0}
                       display={signed(form.arms[arm.name] ?? 0, 0)}
+                      unit="points"
                       onChange={(value) =>
                         setForm({ ...form, arms: { ...form.arms, [arm.name]: value } })
                       }
@@ -139,6 +140,7 @@ export default function ResultsPage() {
                   step={1}
                   value={form.effect}
                   display={signed(form.effect, 0)}
+                  unit="points"
                   onChange={(effect) => setForm({ ...form, effect })}
                 />
               )}
@@ -243,7 +245,7 @@ export default function ResultsPage() {
   )
 }
 
-function Slider({ id, label, min, max, step, value, display, onChange }) {
+function Slider({ id, label, min, max, step, value, display, unit, onChange }) {
   return (
     <div className="frow">
       <label htmlFor={id}>{label}</label>
@@ -254,6 +256,7 @@ function Slider({ id, label, min, max, step, value, display, onChange }) {
         max={max}
         step={step}
         value={value}
+        aria-valuetext={unit ? `${display} ${unit}` : display}
         onChange={(event) => onChange(Number(event.target.value))}
       />
       <output htmlFor={id} className="mono">
