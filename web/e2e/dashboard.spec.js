@@ -689,7 +689,7 @@ test('with sessionStorage unreachable the studies list and a participant session
 
 // #137: the Data step of the tour shows whether or not the Data read worked.
 for (const [status, message] of [
-  [429, /Too many requests were sent to the data page/],
+  [429, /too many data requests from your connection in the last hour/],
   [500, /The data could not be loaded/],
 ]) {
   test(`the tour shows the Data step when the Data route answers ${status}, and moves on`, async ({

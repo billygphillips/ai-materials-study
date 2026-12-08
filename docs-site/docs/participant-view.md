@@ -21,7 +21,7 @@ Researchers who want to know what their participants go through and what the tem
 
 ## What every step stores
 
-The server keeps the whole session. Every screen with a Continue or Submit button stores one row in `responses.csv` with the kind of step (`step_kind`), the time it took (`response_ms`, measured on the server from when it showed the screen to when it received the answer) and a timestamp. Rows for screens with more to record are described below. The session itself has one row in `sessions.csv`: participant id, experiment id and study key (from the study link), participant type, the counterbalancing cell, the seed, status (`in_progress`, `complete` or `screened_out`), start and end time, and the commit of the code that started it. The correct answers are never sent to the browser; scoring is done on the server.
+The server keeps the whole session. Every screen with a Continue or Submit button stores one row in `responses.csv` with the kind of step (`step_kind`), the time it took (`response_ms`, measured on the server from when it showed the screen to when it received the answer) and a timestamp. Rows for screens with more to record are described below. The session itself has one row in `sessions.csv`: participant id, experiment id and study key (from the study link), participant type, the counterbalancing cell, the seed, status (`in_progress`, `complete` or `screened_out`), start and end time, and the commit of the code that started it. The correct answer to a scored puzzle, and to the attention puzzle, is never sent to the browser; scoring is done on the server. Two kinds of screen do show an answer on purpose: the feedback after a practice puzzle shows the correct option, and a worked example shows its solution and answer (it teaches and is not scored).
 
 ## The session in order
 
@@ -67,7 +67,7 @@ Before each block that has the aid, the participant reads it, labelled with the 
 
 ![A worked example](@site/static/img/walkthroughs/participant/example.jpg)
 
-Then comes a worked example, a solved puzzle of the same task type with its steps and its answer, shown on purpose because it teaches and is not scored. **Stored:** one row for each of the two screens, with the block, whether it was aided and the source of the aid (`aid_source`) in the data; in a study with aid arms, the arm too.
+Then comes a worked example, a solved puzzle of the same task type with its steps and its answer, shown on purpose because it teaches and is not scored. **Stored:** one row for each of the two screens. Both rows have the step kind, the block, the task type, `aided` (true) and `response_ms`. The strategy screen's row also has `aid_source`, the source of the strategy shown. The worked example's row has `aid_source` `none`, because the example is not an aid. Neither row has an arm: the arm is stored only on the rows of the puzzles (`arm`, in a study with aid arms).
 
 ### 7. Puzzles, with and without the aid
 
@@ -111,11 +111,11 @@ The last screen is the debrief and, in the demo, a completion code to copy. A st
 
 ![A puzzle with the explain mode panel open](@site/static/img/walkthroughs/participant/explain.jpg)
 
-The demo has a switch in the page header, "Explain mode". When it is on, a panel above the screen says what the step is for, lists the design decisions behind it and shows the record the server has stored for the step, with the stored field names. It never shows an answer, a score or the correct option, and in a study with aid arms it leaves out the aid's source so that it cannot tell the participant which arm they are in. Explain mode exists only in demo mode: the server refuses it for live studies, whatever the config says.
+The demo has a switch in the page header, "Explain mode". When it is on, a panel above the screen says what the step is for, lists the design decisions behind it and shows an abridged copy of the stored record (under the heading "Stored response, abridged"): the step kind, task type, whether it was aided, the aid source and the time, with the stored field names. The full record, including the answer and the scratch pad text, is stored but not shown there. It never shows an answer, a score or the correct option, and in a study with aid arms it leaves out the aid's source so that it cannot tell the participant which arm they are in. Explain mode exists only in demo mode: the server refuses it for live studies, whatever the config says.
 
 ## What is simulated
 
-The sessions in the Data section of the demo dashboard are not people who took part: they come from simulated participants and scripted bots run through this same screen flow and API. A visitor's own session is real in the sense that it is stored the same way, but demo data is deleted after 24 hours and is flagged as demo. See [Limitations](limitations.md).
+The sessions in the Data section of the demo dashboard are not people who took part: they were not made by people using these screens. Simulated people are generated by the analysis code (`analysis/simulate.py`) and written straight into the database by `agents/harness.py`; they never go through the API or the screens. Scripted bots do use the API, with the same steps and the same server-side scoring, but no bot uses the screens. A visitor's own session is real in the sense that it is stored the same way, but demo data is deleted after 24 hours and is flagged as demo. See [Limitations](limitations.md).
 
 ## Try it
 

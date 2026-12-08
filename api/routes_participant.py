@@ -124,6 +124,13 @@ class StartResponse(SessionResponse):
     )
 
 
+class AgentStartResponse(StartResponse):
+    seed: int = Field(
+        description="The session's selection seed, for the runner's record of the run (agent "
+        "route only). It fixes which items and aids the session shows, not the answers."
+    )
+
+
 class EntryInfo(BaseModel):
     """What a study link must carry, so the page can read it from the address bar."""
 
@@ -318,6 +325,8 @@ def create_participant_session(
     loaded: LoadedStudy,
     body: StartRequest,
     participant_type: str,
+    agent_info: dict | None = None,
+    with_seed: bool = False,
 ) -> StartResponse:
     """Everything a start does after the caller has checked who may start and at what rate:
     the caps, assignment, the frozen state, storage and the token. One code path for people
@@ -375,6 +384,7 @@ def create_participant_session(
             participant_type=participant_type,
             now=now,
             git_commit=None if commit == "unknown" else commit,
+            agent_info=agent_info,
         )
     except repo.DuplicateParticipantError as exc:
         raise HTTPException(
@@ -382,14 +392,17 @@ def create_participant_session(
         ) from exc
     db.commit()
     response.headers["Cache-Control"] = "no-store"
-    return StartResponse(
-        token=token,
-        revision=state.revision,
-        state=public_state(state),
-        completion=completion_info(
+    fields: dict[str, Any] = {
+        "token": token,
+        "revision": state.revision,
+        "state": public_state(state),
+        "completion": completion_info(
             row, config.participants.completion, state.status, _secret(request)
         ),
-    )
+    }
+    if with_seed:
+        return AgentStartResponse(**fields, seed=state.seed)
+    return StartResponse(**fields)
 
 
 def load_state(row: StudySession) -> SessionState:

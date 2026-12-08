@@ -89,7 +89,7 @@ await dashboard(DESKTOP, '', 'strategy_demo', [
   'power',
   'export',
 ])
-await dashboard(DESKTOP, '', 'arms_demo', ['design', 'data'])
+await dashboard(DESKTOP, '', 'arms_demo', ['design'])
 await dashboard(PHONE, '-phone', 'strategy_demo', ['design'])
 
 // The tour on the Data step.

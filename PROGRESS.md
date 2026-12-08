@@ -23,8 +23,24 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 ## Last session
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#71, #137)
 - Done (branch `docs/walkthroughs`): (A) #137: `DataPage.jsx` renders the tour box whatever the read's state; `useStudyFetch` also returns the HTTP status of a failed read; a 429 has its own message (`dataRateLimited`); e2e with the Data route answering 429 and 500. (B) #71: the pages `study-dashboard.md` and `participant-view.md` (a screenshot per section and per screen, `?tour=N` links, stored fields per step, explain mode, phone shots, what is simulated); screenshots by `web/scripts/docs-shots.mjs` (JPEG into `docs-site/static/img/walkthroughs/`). Claims listed in the PR; learning note E6.
-- Not done: the arms demo is not on the public demo, so it has only Design and Data screenshots and no tour link; tall pages are cut at 1500 px; the pages link to others that are still stubs; the new 429 message goes on #69.
+- Not done: the arms demo is not on the public demo, so it has only Design and Data screenshots and no tour link; tall pages are cut at 1500 px; the pages link to others that are still stubs.
 - Next: the remaining docs pages (#62, #63, #64), then #72 and #75.
+
+### Earlier session (#72)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#72)
+- Done (branch `feat/production-docker`): `docker-compose.prod.yml` (Caddy web, API, Postgres 16, one-shot `preflight`), `web/Dockerfile`, `web/Caddyfile`, `.env.production.example`, `api/production_check.py` with tests, `scripts/smoke_prod_compose.sh` and the `compose-prod` CI job, the "Self-hosting with Docker" section of `docs/deploy.md` (backups, updating, trusted-proxy settings for Caddy, nginx, Traefik, Render), the self-hosting docs page, a decision in `docs/architecture.md`. Tested end to end on local Docker (see the PR).
+- Not done: TLS (Caddy certificates) not tested, it needs a real domain; the nginx and Traefik settings come from their documentation, not a test with those proxies; no off-machine backup automation.
+- Next: the remaining docs pages (#66, ...), then #75.
+
+### Earlier session (#70)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#70)
+- Done (branch `feat/llm-participants`): language models as participants, everything except the real recorded run. Runner `agents/llm_participant.py` and `cli llm-run` (`--provider anthropic|openai_compatible`, `--model`, `--base-url`, `--api-key-env`, `--context session|item`, caps, `--dry-run`, `--record`), provider clients over httpx in `agents/llm_providers/` (no SDK, lockfile unchanged), prompts built from the public state (`agents/llm_prompts.py`, with a test against the web step components), agent starts may be `llm_agent` with `agent_info` provenance (migration 0010; `sessions.csv` `agent_info`, `provenance.json` `language_model_settings`), record files and `cli llm-import`, `cli llm-compare` (`analysis/compare.py`), a FAKE-model fixture `tests/fixtures/llm_run_fake.json`, tests with fake transports only, docs page `docs-site/docs/llm-participants.md`, decision in `docs/architecture.md`, learning note D5.
+- Review fixes (#133): hard token cap, retries with backoff and a clean finish after errors, key scrubbing before cutting and in replies, temperature only when given, comprehension retry shown as on screen with a two-way field test, `llm-compare` shows started/counted/screened-out/stopped per group (tests), an unreadable answer stops only that session, plain http refused off this machine, agent skill gains an optional `llm-run --dry-run` step.
+- Not done: the real recorded run (needs Billy's OK, a key and a small spend; procedure in the docs page, "Recording a real run"); no dashboard page for the comparison (CLI only); no browser-operating agent mode. No real model call was ever made.
+- Next: Billy's OK for the real run, then add it to the demo; #72, the other docs pages, follow-ups on #96.
+
+
+### Earlier session (#62 agent guide)
 
 ### Earlier session (#130)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#130)
