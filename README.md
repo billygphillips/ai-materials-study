@@ -58,7 +58,7 @@ uv run python -m cli simulate config/strategy_demo.yaml --n 100 --aid-effect-pp 
 uv run python -m cli analyze simulated.csv --config config/strategy_demo.yaml
 ```
 
-The first `uv run` takes about half a minute while it downloads Python and the packages. `validate` prints `OK`, the study id and the config's hash, or the field that is wrong and why. `simulate` and `analyze` run the planned analysis on simulated people, labelled as such; the other commands are listed by `uv run python -m cli --help`.
+The first `uv run` takes about half a minute while it downloads Python and the packages. `validate` prints `OK`, the study id and the config's hash, or the field that is wrong and why. `simulate` and `analyze` run the planned analysis on simulated people, labelled as such, and `simulate` leaves `simulated.csv` and `simulated.params.json` in the repo folder (untracked; delete them when you are done); the other commands are listed by `uv run python -m cli --help`.
 
 To make a study of your own, copy a file from `config/`, edit it and validate it; the documentation's quick start by role and the setup guide for coding agents (`.agents/skills/study-setup/SKILL.md`) describe the steps.
 
