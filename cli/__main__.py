@@ -1,5 +1,5 @@
 """Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`,
-`demo-dataset`, `completion-codes` and `cleanup-demo`.
+`demo-dataset`, `completion-codes`, `cleanup-demo` and `config-reference`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
@@ -20,6 +20,7 @@ from analysis.power import arms_power_curve, default_grid, power_curve
 from analysis.secondary import has_arms, secondary_analysis
 from analysis.simulate import SimParams, params_json, simulate_file
 from engine.config import ConfigError, config_json_schema, load_config
+from engine.config_reference import PAGE_PATH, render_reference
 from engine.state import StateError
 from engine.validate import validate_study
 
@@ -39,6 +40,23 @@ def _validate(args: argparse.Namespace) -> int:
 
 def _schema(_: argparse.Namespace) -> int:
     print(json.dumps(config_json_schema(), indent=2, sort_keys=True))
+    return 0
+
+
+def _config_reference(args: argparse.Namespace) -> int:
+    page = Path(args.out)
+    text = render_reference()
+    if args.check:
+        if not page.exists() or page.read_text(encoding="utf-8") != text:
+            print(
+                f"ERROR  {page} is stale: run `uv run python -m cli config-reference` "
+                "and commit the result"
+            )
+            return 1
+        print(f"OK  {page} is current")
+        return 0
+    page.write_text(text, encoding="utf-8")
+    print(f"OK  config reference -> {page}")
     return 0
 
 
@@ -573,6 +591,15 @@ def build_parser() -> argparse.ArgumentParser:
     cleanup.add_argument("--dry-run", action="store_true", help="only count what would be deleted")
     cleanup.add_argument("--yes", action="store_true", help="confirm the deletion")
     cleanup.set_defaults(func=_cleanup_demo)
+    ref = sub.add_parser(
+        "config-reference",
+        help="write the config reference page for the docs site (or --check it is current)",
+    )
+    ref.add_argument("--out", default=PAGE_PATH, help=f"page to write (default: {PAGE_PATH})")
+    ref.add_argument(
+        "--check", action="store_true", help="write nothing; fail if the page is out of date"
+    )
+    ref.set_defaults(func=_config_reference)
     return parser
 
 

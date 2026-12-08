@@ -23,6 +23,12 @@ Next, in order (as in "Next steps" below): the remaining dashboard sections (#11
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#60)
+- Done (branch `docs/config-reference`): the generated config reference. `engine/config_reference.py` renders `docs-site/docs/config-reference.md` (the existing stub and sidebar entry; links unchanged) from the Pydantic models and JSON Schema; `cli config-reference [--check]`; `--check` runs in the `python` CI job; tests in `tests/test_config_reference.py` (page current, every schema field documented, anchors, MDX escaping, live notes name real fields and match the launch guard); docs-site build passes and the page scrolls sideways at 390px; CHANGELOG; learning note F1. The live-mode notes and the "rules across fields" list are written by hand in the generator (the models cannot say them); a test checks the fields they name exist.
+- Not done: the page keeps `draft_by_agent: true`; the intro is short prose by the agent for Billy to edit (add to #69 if wanted).
+- Next: the remaining docs pages (#61, #65, #66, ...).
+
+### Earlier session (#117)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#117)
 - Done (branch `feat/aid-arms`): aid arms in one PR (engine, records, analysis, recovery, power, demo). `arms` config block; cells for between and within designs; `Response.arm` and migration `0007`; `analysis/arms.py` (declared contrasts, bootstrap CIs, Holm); `--arm-effect` in `cli simulate` and `cli power`, `cli analyze --config`; `config/arms_demo.yaml` (planned n 252 from the power analysis, a multiple of the 9 cells); tests in `tests/test_arms.py`; browser tests run the arms demo; decision in `docs/architecture.md`; learning note D4. Both old demo hashes unchanged. Review round 1: the simulator again applies the difficulty slope to unaided items (pinned test against main), arm studies are labelled pooled on the dashboard Results page, the secondary model says it pools arms, a family-wise null test, n 252 from 2400 runs.
 - Not done: the dashboard, export and explain mode do not describe arms (companion issue); the secondary logistic model pools arms; `render.yaml` does not list `arms_demo` (no change to the live deployment; add it to `STUDY_CONFIGS` when wanted).

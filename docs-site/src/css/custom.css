@@ -169,3 +169,12 @@
 .navbar__item.docs-version svg {
   display: none;
 }
+
+/* Wide reference tables (the config reference) scroll sideways inside the page; the last column
+   is the long description, so it keeps a readable width instead of being squeezed. */
+.markdown table td:last-child {
+  min-width: 20rem;
+}
+.markdown table th {
+  white-space: nowrap;
+}
