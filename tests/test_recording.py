@@ -111,7 +111,8 @@ def test_events_and_honeypot_never_appear_in_public_state() -> None:
         # What was recorded has no field. The state does carry the study's settings, so the
         # client knows what to send: which event kinds are logged and whether there is a
         # honeypot (a yes or no), never a recorded value.
-        assert "events" not in public.model_fields and "honeypot" not in public.model_fields
+        fields = type(public).model_fields  # from the class (Pydantic deprecates the instance)
+        assert "events" not in fields and "honeypot" not in fields
         assert public.honeypot_field in (None, True, False)
 
 
