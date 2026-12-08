@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Doc
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#130)
+- Done (branch `fix/tour-deep-links`): `?tour=N` opens at step N from any section, fresh browser and reload (root cause: the first-visit rule in `DashboardLayout.jsx` fired when the tour moved to Results; a `?tour` link now marks the tour as seen). Results lead corrected (simulated participants only; collected sessions are in Data). e2e loops over all 11 steps in fresh contexts from Design and Setup; learning note E5.
+- Not done: nothing known.
+- Next: #71 walkthrough links can use `?tour=N`.
+
+### Earlier session (#118)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#118)
 - Done (branch `feat/arms-dashboard`): aid arms in the dashboard, export and explain mode. Studies list, Setup, Design and Data show arms with sources, labels and the planned comparisons; Design shows arm per block and arm balance; Results simulates a true effect per aid arm and shows each comparison with the unadjusted CI, the Holm-adjusted p and the decision (`analysis.arms.accuracy_by_arm` is new; the pooled "aided" view is removed); Data shows accuracy per arm and type; `sessions.csv` has `arm` and `arm_by_task`, `analysis_plan.md` has the arms section; explain mode describes arms and no longer returns `aid_source` for arm studies (the leak). Tests: `tests/test_arms_dashboard.py`, engine and web unit, e2e (`dashboard.spec.js`, `session.spec.js`). Decision in `docs/architecture.md`; learning note E4.
 - Not done: the planned comparisons are not computed on stored sessions in Data (only listed); `render.yaml` still does not list `arms_demo`; the docs-site has no dashboard walkthrough page; the secondary logistic model still pools arms (CLI only).

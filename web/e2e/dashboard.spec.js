@@ -583,3 +583,46 @@ test('Power at 390px: nothing scrolls the page sideways, the command scrolls on 
   await page.locator('pre.command').focus()
   await expect(page.locator('pre.command')).toBeFocused()
 })
+
+// #130: ?tour=N must open at step N from any section, in a browser with no stored tour state,
+// and again after a reload. Each step gets a fresh context (so sessionStorage is empty).
+const TOUR_STEP_COUNT = 11
+for (const section of ['design', 'setup']) {
+  test(`?tour=N from /${section} opens at step N in a fresh browser, and after a reload`, async ({
+    browser,
+  }, testInfo) => {
+    const baseURL = testInfo.project.use.baseURL
+    for (let n = 1; n <= TOUR_STEP_COUNT; n += 1) {
+      const context = await browser.newContext({ baseURL })
+      const page = await context.newPage()
+      const label = `Guided tour · step ${n} of ${TOUR_STEP_COUNT}`
+      await page.goto(`/studies/strategy_demo/${section}?tour=${n}`)
+      await expect(page.getByText(label)).toBeVisible()
+      await expect(page).not.toHaveURL(/tour=/)
+      // Reloading the same link opens the same step (the tab now remembers the tour has run).
+      await page.goto(`/studies/strategy_demo/${section}?tour=${n}`)
+      await expect(page.getByText(label)).toBeVisible()
+      await page.reload()
+      await expect(page.getByText(label).or(page.getByRole('dialog'))).toHaveCount(0)
+      await context.close()
+    }
+  })
+}
+
+test('without ?tour the tour opens on the first visit only (no ?tour)', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL })
+  const page = await context.newPage()
+  await page.goto('/studies/strategy_demo/results')
+  await expect(page.getByText('Guided tour · step 4 of 11')).toBeVisible()
+  await page.getByRole('button', { name: 'End tour' }).click()
+  // Already seen in this tab: Design does not open it again, a reload neither.
+  await page.goto('/studies/strategy_demo/design')
+  await expect(page.getByRole('heading', { name: 'Design', level: 1 })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Design', level: 1 })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await context.close()
+})

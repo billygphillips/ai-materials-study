@@ -184,6 +184,10 @@ function Dashboard({ id, onUnauthorized }) {
     if (wanted !== null) {
       params.delete('tour')
       setParams(params, { replace: true })
+      // A link counts as the tour's one automatic opening. Without this, arriving on the
+      // tour's own section (a step on Results, say) looked like a first visit and restarted
+      // the tour at that section's first step.
+      seen.set()
       start(wanted)
     } else if ((section === 'design' || section === 'results') && !seen.get()) {
       seen.set()
