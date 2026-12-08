@@ -193,25 +193,18 @@
   white-space: nowrap;
 }
 
-/* Counterbalancing diagram (src/components/CounterbalanceDiagram.js). One colour set per
-   theme; the arm is also written in each box, so colour is never the only cue. */
+/* Counterbalancing diagram (src/components/CounterbalanceDiagram.js). Thin lines, one accent
+   colour per theme for the boxes that have an aid; the arm is written in each box, so colour
+   is never the only cue. */
 :root {
   --cb-text: #111418;
-  --cb-ai-fill: #d6e8fa;
-  --cb-ai-stroke: #1565c0;
-  --cb-tip-fill: #fde6c8;
-  --cb-tip-stroke: #b45309;
-  --cb-none-fill: #f2f2f2;
-  --cb-none-stroke: #6b7280;
+  --cb-accent: #1565c0;
+  --cb-line: #6b7280;
 }
 [data-theme='dark'] {
   --cb-text: #e6e8eb;
-  --cb-ai-fill: #12365c;
-  --cb-ai-stroke: #64b5f6;
-  --cb-tip-fill: #4a2f0d;
-  --cb-tip-stroke: #ffb74d;
-  --cb-none-fill: #2a2d31;
-  --cb-none-stroke: #9aa0a6;
+  --cb-accent: #64b5f6;
+  --cb-line: #9aa0a6;
 }
 .cb-figure {
   margin: 1.5rem 0;
@@ -219,12 +212,12 @@
 .cb-svg {
   display: block;
   width: 100%;
-  max-width: 520px;
+  max-width: 540px;
   height: auto;
 }
 .cb-text {
   fill: var(--cb-text);
-  font-size: 13px;
+  font-size: 15.5px;
   font-family: var(--ifm-font-family-base);
 }
 .cb-head {
@@ -232,23 +225,20 @@
 }
 .cb-arm {
   font-family: var(--ifm-font-family-monospace);
-  font-size: 12px;
+  font-size: 15px;
 }
 .cb-box {
+  fill: none;
+  stroke-width: 1;
+}
+.cb-ai .cb-box,
+.cb-tip .cb-box {
+  stroke: var(--cb-accent);
   stroke-width: 1.5;
 }
-.cb-ai .cb-box {
-  fill: var(--cb-ai-fill);
-  stroke: var(--cb-ai-stroke);
-}
-.cb-tip .cb-box {
-  fill: var(--cb-tip-fill);
-  stroke: var(--cb-tip-stroke);
-}
 .cb-none .cb-box {
-  fill: var(--cb-none-fill);
-  stroke: var(--cb-none-stroke);
-  stroke-dasharray: 5 3;
+  stroke: var(--cb-line);
+  stroke-dasharray: 4 3;
 }
 .cb-figure figcaption {
   font-size: 0.9rem;

@@ -42,7 +42,7 @@ Three paths in `materials` point to files. All paths are relative to the reposit
 
 The files are checked against each other, not only one by one: an aid whose task type differs from the puzzle it names is an error, and so is a task type with no aids.
 
-Abridged from `config/strategy_demo.yaml` (some lines left out), which uses all three files:
+Annotated and abridged from `config/strategy_demo.yaml` (some lines left out, comments rewritten), which uses all three files:
 
 ```yaml
 design:
@@ -65,7 +65,7 @@ materials:
 
 With an `arms` block the study compares several aids. Each arm has its own aid library and a declared `source`, and `materials.aid_library` is left out. Every aid in an arm's library must carry the same source as the arm (otherwise the label and the recorded data could disagree), and aid ids must be unique across all libraries. `include_no_aid: true` adds an arm without an aid, named `no_aid`. Each aid arm is compared with `no_aid` by the planned analysis. Comparisons between two aid arms are written in `arms.contrasts` before any data exist, and the analysis computes those and nothing else, with Holm's correction over all of them. Participants see the shared `materials.aid_label` unless you set a `label` on an arm; a label that differs can tell participants where an aid came from, and `cli validate` warns about it. How the arms rotate over the task types is on [Designs and counterbalancing](designs.md#aid-arms).
 
-Abridged from `config/arms_demo.yaml` (two aids and no aid, within design):
+Annotated and abridged from `config/arms_demo.yaml` (two aids and no aid, within design):
 
 ```yaml
 arms:
@@ -103,9 +103,9 @@ $ uv run python -m cli validate config/strategy_demo.yaml
 OK  strategy_demo  hash 9e181d279e85
 ```
 
-Problems come in layers, and the check stops at the first layer that fails, so fixing one set can show the next.
+Problems come in two groups. A problem in the config itself stops the check there, because the files cannot be found without a valid config. Once the config is valid, every other problem is reported in the same run: design problems, unreadable files, mismatches between the files and the config, and the launch guard.
 
-**1. The config itself.** Each line names the field path and what is wrong. A misspelt field and a value out of range are both reported in one run. Files are not opened until the config is valid.
+**1. The config itself.** Each line names the field path and what is wrong. A misspelt field and a value out of range are both reported in one run. The files are not opened until the config is valid.
 
 ```text
 $ uv run python -m cli validate config/my_study.yaml
@@ -113,7 +113,7 @@ ERROR  config/my_study.yaml: design.items_per_block: Input should be greater tha
 ERROR  config/my_study.yaml: design.task_ordr: Extra inputs are not permitted
 ```
 
-**2. A file that cannot be read or parsed.** The message names the file, and for a JSONL file the line and field. A wrong relative path gets a hint.
+**2. A file that cannot be read or parsed.** (This and the next group appear together with design problems in one run, as shown below.) The message names the file, and for a JSONL file the line and field. A wrong relative path gets a hint.
 
 ```text
 $ uv run python -m cli validate config/my_study.yaml
@@ -139,6 +139,18 @@ With arms, an aid whose source is not the arm's declared source is reported once
 ERROR  aids/demo_strategies_v1.jsonl: aid 'strat-tc-01' has source 'ai' but arm 'ai_strategy' declares source 'human'
 ```
 
+All of these are reported together once the config is valid. For a copy of `strategy_demo` with an unsupported `starting_condition`, a missing aid file and `items_per_block: 50`:
+
+```text
+$ uv run python -m cli validate config/my_study.yaml
+ERROR  config/my_study.yaml: design: only starting_condition: balanced is supported (got aided); the starting condition follows from task order and aid pattern
+ERROR  /path/to/repo/aids/demo_strategies_v2.jsonl: cannot read file: No such file or directory
+ERROR    (paths in a config are relative to the repo root: run from there or pass --root)
+ERROR  materials/puzzles.yaml: task_type 'truth_chain' has 12 scored items but items_per_block is 50
+ERROR  materials/puzzles.yaml: task_type 'swap_tracking' has 12 scored items but items_per_block is 50
+ERROR  materials/puzzles.yaml: task_type 'order_deduction' has 12 scored items but items_per_block is 50
+```
+
 Design problems are reported as `design: ...` (see [the list of unsupported combinations](designs.md#combinations-that-are-not-supported)), and in a live study the launch guard adds the lines shown below.
 
 The exact wording of a message can change between versions. The command checks that the files agree with the config; it does not check that your puzzles are good or that the answer keys are right.
@@ -157,7 +169,7 @@ What **does** change it:
 
 - any other setting, including `version`, `explain_mode`, the consent wording, `items_per_block` and the order of the `task_types` list.
 
-The hash covers the config file but not the files it points to. Each session therefore also stores the SHA-256 of the puzzle file, the aid library (one hash over all libraries, with the arm names, for a study with arms) and the worked example file as they were when the session started. An allowlist kept in `participants.allowlist_file` is outside the hash as well: the path is in the config and its contents are not; the app stores a hash of the list.
+The hash covers the config file but not the files it points to. The API reads the puzzle, aid and worked example files once, when it starts, and keeps them in memory keyed by each file's hash, so editing a file while the API runs changes nothing until you restart it. Each session also stores the SHA-256 of the puzzle file, the aid library (one hash over all libraries, with the arm names, for a study with arms) and the worked example file as they were when the session started. An allowlist kept in `participants.allowlist_file` is outside the hash as well: the path is in the config and its contents are not; the app stores a hash of the list.
 
 :::caution
 Editing a config after participants have started gives a new hash and so a new study record that starts counting sessions at zero. Sessions already collected keep the hash they began with, and the Data section of the dashboard says so when the stored sessions carry more than one hash. Decide the config before you open the study. If you must change something, change `version` too, so that the two versions are easy to tell apart.
@@ -170,7 +182,7 @@ Editing a config after participants have started gives a new hash and so a new s
 - the built-in consent and debrief text: set `flow.step_text.consent` (when `flow.consent` is on) and `flow.step_text.complete`, neither containing the demonstration note;
 - materials flagged `is_fake: true`: puzzles, aids (in every arm's library) and worked examples;
 - a participant choosing their condition;
-- explain mode, which is switched off and reported as a warning;
+- explain mode, which is switched off and reported as a warning.
 
 A live copy of the app also needs the environment variable `COMPLETION_SECRET` to start a live study and `RESEARCHER_TOKEN` before anyone can open the dashboard (both are explained in the reference). A live study also counts every allocated session towards `caps.max_sessions`, including abandoned ones, and flags quality problems with a stricter profile than a demo does, so the same `bot_flag_score_at_least` excludes more sessions. The full list, with the field each note belongs to, is [Live mode at a glance](config-reference.md#live-mode-at-a-glance) in the reference. This is what a live check prints for `strategy_demo` with `mode: live`:
 

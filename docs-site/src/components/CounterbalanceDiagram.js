@@ -5,11 +5,11 @@ import data from './counterbalance_cells.json';
 // (tests/test_design_tables.py checks the file against build_cells). The colours are CSS
 // variables set in src/css/custom.css, one set for the light theme and one for the dark theme.
 const ARM_CLASS = {ai_strategy: 'cb-ai', generic_tip: 'cb-tip', no_aid: 'cb-none'};
-const BLOCK_W = 122;
-const BLOCK_H = 54;
-const GAP = 8;
-const X0 = 48;
-const Y0 = 30;
+const BLOCK_W = 128;
+const BLOCK_H = 58;
+const GAP = 6;
+const X0 = 46;
+const Y0 = 28;
 const ROW = BLOCK_H + 12;
 
 export default function CounterbalanceDiagram() {
@@ -18,7 +18,7 @@ export default function CounterbalanceDiagram() {
     <figure className="cb-figure">
       <svg
         className="cb-svg"
-        viewBox={`0 0 440 ${height}`}
+        viewBox={`0 0 450 ${height}`}
         role="img"
         aria-labelledby="cb-title cb-desc">
         <title id="cb-title">Three counterbalancing cells of a study with two aids and no aid</title>
@@ -30,7 +30,7 @@ export default function CounterbalanceDiagram() {
           ai_strategy and truth_chain with generic_tip. In c03 both move once more.
         </desc>
         {[1, 2, 3].map((n, i) => (
-          <text key={n} className="cb-text cb-head" x={X0 + i * (BLOCK_W + GAP) + BLOCK_W / 2} y="16" textAnchor="middle">
+          <text key={n} className="cb-text cb-head" x={X0 + i * (BLOCK_W + GAP) + BLOCK_W / 2} y="15" textAnchor="middle">
             Block {n}
           </text>
         ))}
@@ -45,10 +45,10 @@ export default function CounterbalanceDiagram() {
               return (
                 <g key={task} className={ARM_CLASS[arm]}>
                   <rect className="cb-box" x={x} y={y} width={BLOCK_W} height={BLOCK_H} rx="4" />
-                  <text className="cb-text" x={x + BLOCK_W / 2} y={y + 22} textAnchor="middle">
+                  <text className="cb-text" x={x + BLOCK_W / 2} y={y + 24} textAnchor="middle">
                     {task}
                   </text>
-                  <text className="cb-text cb-arm" x={x + BLOCK_W / 2} y={y + 42} textAnchor="middle">
+                  <text className="cb-text cb-arm" x={x + BLOCK_W / 2} y={y + 45} textAnchor="middle">
                     {arm}
                   </text>
                 </g>

@@ -48,13 +48,13 @@ from typing import Any, Literal
 
 from pydantic import AwareDatetime, ConfigDict, Field, ValidationError
 
-from engine.aids import Aid, AidSource, aid_libraries, combined_aid_sha256, parse_aids
+from engine.aids import Aid, AidSource, combined_aid_sha256
 from engine.base import FrozenModel
 from engine.config import NO_AID, ComprehensionCheck, ScratchPad, StudyConfig, config_hash
 from engine.design import Cell, build_cells
-from engine.examples import WorkedExample, parse_worked_examples
+from engine.examples import WorkedExample
 from engine.instructions import build_instructions
-from engine.materials import Item, Option, parse_items
+from engine.materials import Item, MaterialsError, Option
 from engine.scoring import PracticeFeedback, ScoringError, practice_feedback, score
 from engine.select import Selection, select
 from engine.step_text import (
@@ -66,6 +66,7 @@ from engine.step_text import (
     recall_text,
     screened_out_text,
 )
+from engine.study_materials import StudyMaterials, load_study_materials
 from engine.validate import validate_loaded_study
 
 MAX_SCRATCH_CHARS = 5000  # scratch pad text above this is an error, not silently cut
@@ -420,6 +421,7 @@ def make_state(
     root: str | Path,
     now: datetime,
     demo_chosen: bool = False,
+    materials: StudyMaterials | None = None,
 ) -> SessionState:
     """Start a session: validate the study, select, resolve and freeze everything.
 
@@ -427,44 +429,46 @@ def make_state(
     if the study does not validate (this is the launch guard: a live study with fake
     materials is refused here), the cell is not one of the config's cells, or a selected id
     cannot be resolved.
+
+    `materials` is the study's files already read and parsed (engine/study_materials.py); the
+    API passes it so a start reads no file. Without it the files are read here. Either way the
+    state, its frozen content and its hashes are identical.
     """
     now = _utc(now)
     root_dir = Path(root)
-    report = validate_loaded_study(config, (), root_dir, config.study_id)
+    if materials is None:
+        try:
+            materials = load_study_materials(config, root_dir)
+        except MaterialsError:
+            # Let the validation below name every problem (it reads the files itself).
+            report = validate_loaded_study(config, (), root_dir, config.study_id)
+            raise StartError("the study does not validate:\n" + "\n".join(report.errors)) from None
+    report = validate_loaded_study(config, (), root_dir, config.study_id, materials)
     if not report.ok:
         raise StartError("the study does not validate:\n" + "\n".join(report.errors))
     if cell not in build_cells(config):
         raise StartError(f"cell {cell.id} is not one of the cells built from this config")
 
-    # Read each file once: hash these bytes and parse the same bytes, so the stored hash
-    # always describes the frozen content.
-    problems_bytes = (root_dir / config.materials.problems).read_bytes()
-    # One aid library, or one per arm. A library is read once and hashed from the same bytes.
-    aid_bytes: dict[str | None, bytes] = {}
+    # The files were read once, and each hash is of the bytes that were parsed, so the stored
+    # hash always describes the frozen content.
+    # One aid library, or one per arm.
     arm_aids: dict[str, tuple[Aid, ...]] = {}
     aids_list: list[Aid] = []
-    for arm_name, path in aid_libraries(config):
-        aid_bytes[arm_name] = (root_dir / path).read_bytes()
-        parsed = parse_aids(aid_bytes[arm_name].decode("utf-8"), path)
+    for arm_name, (_digest, parsed) in materials.libraries.items():
         aids_list += parsed
         if arm_name is not None:
             arm_aids[arm_name] = parsed
     aids = tuple(aids_list)
-    items = parse_items(problems_bytes.decode("utf-8"), config.materials.problems)
+    items = materials.items
     selection = select(config, cell, items, aids, seed, arm_aids=arm_aids or None)
-    library_hashes = {name: hashlib.sha256(data).hexdigest() for name, data in aid_bytes.items()}
+    library_hashes = materials.library_hashes
 
     # Worked examples: one per task type, frozen for the aided blocks only.
-    examples_bytes: bytes | None = None
     frozen_examples: tuple[WorkedExample, ...] = ()
     if config.flow.worked_example:
-        assert config.materials.worked_examples is not None  # validation guarantees it
-        examples_bytes = (root_dir / config.materials.worked_examples).read_bytes()
-        examples = parse_worked_examples(
-            examples_bytes.decode("utf-8"), config.materials.worked_examples
-        )
+        assert materials.examples is not None  # validation guarantees it
         aided_types = {b.task_type for b in selection.blocks if b.aided}
-        frozen_examples = tuple(e for e in examples if e.task_type in aided_types)
+        frozen_examples = tuple(e for e in materials.examples if e.task_type in aided_types)
 
     # Freeze exactly the items and aids the selection names, in selection order.
     items_by_id = {item.item_id: item for item in items}
@@ -500,16 +504,14 @@ def make_state(
     return SessionState(
         config=config.model_copy(update={"participants": frozen_participants}),
         config_hash=config_hash(config),
-        problems_sha256=hashlib.sha256(problems_bytes).hexdigest(),
+        problems_sha256=materials.problems_sha256,
         aid_library_sha256=combined_aid_sha256(library_hashes),
         aid_library_sha256_by_arm=(
             {name: digest for name, digest in library_hashes.items() if name is not None}
             if config.arms is not None
             else None
         ),
-        worked_examples_sha256=hashlib.sha256(examples_bytes).hexdigest()
-        if examples_bytes is not None
-        else None,
+        worked_examples_sha256=materials.examples_sha256,
         seed=seed,
         demo_chosen=demo_chosen,
         cell=cell,

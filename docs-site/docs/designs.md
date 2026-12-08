@@ -55,14 +55,14 @@ There is one cell per condition. The cell of `design.aided_condition` has the ai
 With an `arms` block one study compares several aids and, if `include_no_aid` is true, no aid. An arm is one aid library with a declared source (see [Aid arms](study-config.md#aid-arms-and-contrasts)).
 
 - **Between design.** There is one cell per arm (the aid arms in config order, then `no_aid`). A participant gets one arm for every block.
-- **Within design.** Each block uses one arm. With K arms (counting `no_aid`) and T task types, task type j gets arm number (j + shift) mod K, and the shift takes each of the K values. The cells cross the T task orders with the K shifts, so there are T times K cells. Across the cells every task type meets every arm equally often, every task type is in every position equally often and every arm is in every position equally often. The cells are listed so that each run of lcm(T, K) consecutive cells goes through all orders and all shifts. With `task_order: fixed` there is one order and K cells.
+- **Within design.** Each block uses one arm. With K arms (counting `no_aid`) and T task types, task type j gets arm number (j + shift) mod K, and the shift takes each of the K values. The cells cross the T task orders with the K shifts, so there are T times K cells. Across the cells every task type meets every arm equally often, every task type is in every position equally often and every arm is in every position equally often. The cells are listed so that each run of L = lcm(T, K) cells that starts at `c01`, `c01 + L`, `c01 + 2L` and so on goes through all orders and all shifts. A run that starts elsewhere does not: in `arms_demo` (L = 3) the cells `c02` to `c04` have no cell with the order of `task_types` as written. With `task_order: fixed` there is one order and K cells.
 - **A within design needs K to be at most T.** Each block has one arm, and a participant has to meet every arm for the within-person comparison. Three arms with two task types are refused when the config is read; the last section shows the message.
 
 <CounterbalanceDiagram />
 
 ### How a participant gets a cell
 
-A new session takes the cell at position `counter mod number of cells`, where the counter is the number of sessions allocated so far for that config (`assign` in `engine/assign.py`). The counter includes sessions that were abandoned or never finished, so the cells fill in the order that people start, not in the order that they finish. A live study stops allocating at `caps.max_sessions`; see the [live notes](config-reference.md#live-mode-at-a-glance). If you plan a number of participants that is not a multiple of the number of cells, some cells are used one time more than others. Completed sessions can be more unbalanced than started sessions when some cells lose more people.
+A new session takes the cell at position `counter mod number of cells`, where the counter is the number of sessions allocated so far for that config (`assign` in `engine/assign.py`). The counter includes sessions that were abandoned or never finished, so the cells fill in the order that people start, not in the order that they finish. A live study stops allocating at `caps.max_sessions`; see the [live notes](config-reference.md#live-mode-at-a-glance). If you plan a number of participants that is not a multiple of the number of cells, some cells are used one time more than others. In a demo between design a visitor may choose their condition; that session still uses a counter value but does not take the cell the counter pointed to, so a demo with chosen conditions is not balanced by the rotation. Completed sessions can be more unbalanced than started sessions when some cells lose more people.
 
 Which items a participant sees and which aid text they get are chosen at random for each session, within the cell. They are not part of the cells.
 
@@ -205,7 +205,7 @@ The template refuses these instead of ignoring them. Each is reported by [`cli v
 | `arms` with a within design | more arms (counting `no_aid`) than task types | Every participant must meet every arm. |
 | `arms` | fewer than 2 arms counting `no_aid`, or no `no_aid` and no declared contrast | There is nothing to compare. |
 
-The last arms rule as it is printed, for a copy of `arms_demo` with two task types:
+The rule that a within design cannot have more arms than task types, as it is printed, for a copy of `arms_demo` with two task types:
 
 ```text
 $ uv run python -m cli validate config/my_study.yaml

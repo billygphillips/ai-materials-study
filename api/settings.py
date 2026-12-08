@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # The folder the config's material paths (problems, aids, worked examples) are relative
     # to: the repo root, which is the current directory by default.
     study_root: str = "."
+    # How long the API (and the container's migration step) keeps trying when the database
+    # does not answer at startup, in seconds. 60 fits inside Render's start-up allowance; 0
+    # tries once (api/startup.py).
+    db_wait_seconds: float = Field(default=60, ge=0, le=300)
     # Requests with a bigger body get 413 before anything is parsed (64 KB).
     max_body_bytes: int = Field(default=64 * 1024, ge=1)
 

@@ -24,6 +24,7 @@ from api.routes_participant import router as participant_router
 from api.routes_power import router as power_router
 from api.routes_studies import router as studies_router
 from api.settings import Settings
+from api.startup import wait_for_database
 from api.studies import StudyLoadError, load_studies
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,10 @@ def create_app(
     # The seed a new session is frozen with (it decides block and item order). Random unless
     # the demo dataset builder passes a seeded source, to make two builds identical.
     app.state.session_seed = session_seed or (lambda: secrets.randbits(62))
+    # The database may still be starting (retried for DB_WAIT_SECONDS, then a clear error).
+    # Only when studies are configured: with none, the app does not touch the database at start.
+    if settings.study_config_list:
+        wait_for_database(engine, settings.db_wait_seconds)
     app.state.studies = load_studies(settings, engine)
     if settings.researcher_token is None and any(
         s.config.mode == "live" for s in app.state.studies.values()

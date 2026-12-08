@@ -77,7 +77,9 @@ class StartRequest(BaseModel):
     participant_id: str = Field(description="The participant's id, from the study link.")
     experiment_id: str = Field(description="The experiment id, from the study link.")
     study_key: str | None = Field(
-        default=None, description="Optional key from the study link (accepted, not stored yet)."
+        default=None,
+        description="Optional key from the study link. Stored with the session and exported; "
+        "it is part of the link the participant sees, not a secret.",
     )
     chosen_condition: str | None = Field(
         default=None,
@@ -357,6 +359,7 @@ def create_participant_session(
             root=app.state.settings.study_root,
             now=now,
             demo_chosen=assignment.demo_chosen,
+            materials=loaded.materials,
         )
     except StartError as exc:  # the launch guard, among others
         raise HTTPException(status_code=409, detail=f"cannot start this study: {exc}") from exc
@@ -368,6 +371,7 @@ def create_participant_session(
             state,
             participant_id=body.participant_id,
             experiment_id=body.experiment_id,
+            study_key=body.study_key,
             participant_type=participant_type,
             now=now,
             git_commit=None if commit == "unknown" else commit,
