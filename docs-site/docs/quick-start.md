@@ -11,12 +11,21 @@ This page says where to start, depending on who you are: a researcher who wants 
 
 Use it as the first page to read. The [Overview](overview.md) answers the questions a researcher asks before adopting the template; this page says what to do next.
 
+## Get your own copy
+
+You can start from this repository in two ways. Either way you end up with your own files, which you can edit freely. Pick the one that suits you.
+
+1. **Use this template on GitHub.** On the [repository page](https://github.com/billygphillips/ai-materials-study), the green "Use this template" button creates a new repository in your account with the current files and none of this repository's history. It appears once the maintainer has switched on the "Template repository" setting; until then, use route 2 or fork the repository. A copy made this way is easy to keep private and to push your own work to. To bring in later changes, see "Updating a copy" on the [self-hosting page](self-hosting.md#updating-a-copy-to-a-newer-release).
+2. **Download a release.** Each release is a tagged, tested state of the template with notes on what changed. Download the source from the [latest release](https://github.com/billygphillips/ai-materials-study/releases/latest) (the "Source code" zip or tar.gz), unpack it, and run `git init` in the folder if you want your own history.
+
+Until the first release (v0.1.0) is published, the releases page is empty: the `main` branch is the development version. It is checked by CI before each merge but changes often and has no release notes, so for a real study wait for a release and note which one you started from.
+
 ## Researcher
 
 The path from curiosity to a real study has six steps. The first four cost nothing and need no server.
 
 1. **Try the demo.** Open the [demo app](https://ams-web-rqvg.onrender.com). Use "Preview as participant" on a study to see what participants see; any made-up participant id works, and Explain mode (a switch in the header, off by default) says what each step is for. Then open the study's dashboard and its guided tour. The demo has invented puzzles, and its data is simulated or comes from test visitors (see [Limitations](limitations.md)).
-2. **Copy the repository** and run it on your computer. You need Git, Docker, and uv for the command line tools. The README's Quickstart lists the exact commands and the versions it was tested with.
+2. **Get your own copy** (see "Get your own copy" above) and run it on your computer. You need Git, Docker, and uv for the command line tools. The README's Quickstart lists the exact commands and the versions it was tested with.
 
    ```text
    git clone https://github.com/billygphillips/ai-materials-study.git

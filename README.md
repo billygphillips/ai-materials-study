@@ -30,7 +30,7 @@ What you need on your computer:
 - [uv](https://docs.astral.sh/uv/), to run the command line tools without Docker (tested with uv 0.10). uv fetches the Python it needs (3.12) by itself. Node is not needed.
 - Ports 5173 and 8000 free.
 
-Get the code:
+Get the code. To start your own study, make your own copy (a repository from "Use this template", or a downloaded release) as described under [Get your own copy](https://billygphillips.github.io/ai-materials-study/docs/quick-start#get-your-own-copy); the [latest release](https://github.com/billygphillips/ai-materials-study/releases/latest) is the stable version. Until v0.1.0 is published, the `main` branch is the development version. To just try it unchanged, clone it:
 
 ```
 git clone https://github.com/billygphillips/ai-materials-study.git
@@ -71,6 +71,19 @@ On your own copy of this template, not on the demo site. A study set to `mode: l
 - [Self-hosting your own copy](https://billygphillips.github.io/ai-materials-study/docs/self-hosting)
 - [Data governance checklist](docs/data_governance.md)
 - [Limitations](https://billygphillips.github.io/ai-materials-study/docs/limitations)
+
+## For maintainers
+
+These files are for the people and coding agents that develop the template. Researchers can ignore them, and may delete them in their own copy:
+
+- `AGENTS.md`, `CLAUDE.md`: instructions for coding agents working in the repository. Keep `AGENTS.md` if you use a coding agent to set up studies, because it points to the study setup skill.
+- `PROGRESS.md`: the development log.
+- `docs/agents/`: the role and workflow files the instructions above refer to.
+- `docs/architecture.md`: design decisions behind the app.
+- `CHANGELOG.md`: what changed in each release. Read it before updating a copy; delete it only if you never merge new releases.
+- `docs/releasing.md`: how a release is made.
+
+Do not delete `.agents/`, `docs-site/`, `docs/deploy.md`, `docs/data_governance.md` or `docs/config.schema.json`: the study setup skill, the docs build and the tests use them. The CI workflows in `.github/workflows/` do not read `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `docs/agents/` or `docs/architecture.md`; they check the docs site, which links to `CHANGELOG.md` on GitHub. If you delete files in a copy that updates from this repository, a later merge may ask you to resolve them again.
 
 ## Licence and citation
 

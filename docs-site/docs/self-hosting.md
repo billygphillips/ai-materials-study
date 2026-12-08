@@ -27,7 +27,7 @@ Both run the same app. Neither is a guarantee of uptime: this setup is one machi
 
 ## Step by step
 
-1. Get the code: `git clone https://github.com/billygphillips/ai-materials-study && cd ai-materials-study`.
+1. Get the code: make your own copy as described in [Get your own copy](quick-start.md#get-your-own-copy) (a repository made from the template, or a downloaded release), then `cd` into it. To try it unchanged you can also run `git clone https://github.com/billygphillips/ai-materials-study && cd ai-materials-study`; this is the development version until the first release exists.
 2. Make your settings file: `cp .env.production.example .env`.
 3. Edit `.env`. Set your domain in `SITE_ADDRESS` (`study.example.org`) and `PUBLIC_URL` (`https://study.example.org`). Replace each `change-me` value with a long random secret, made for example with `openssl rand -hex 24`: the database password, `RESEARCHER_TOKEN` and `COMPLETION_SECRET`. Keep the file private. It is git-ignored and must never be committed.
 4. Record the version: put `GIT_COMMIT=<output of git rev-parse --short HEAD>` in `.env`.
@@ -59,9 +59,40 @@ docker compose -f docker-compose.prod.yml exec -T db pg_dump -U study -d study -
 
 Run this daily during a study (a cron job), and keep copies on another machine. A dump contains participant data: store and delete it under the same rules as the database. The reference page shows how to restore one. Test a restore once before you need it.
 
-## Updating
+## Updating a copy to a newer release
 
-Take a backup, then `git pull`, update `GIT_COMMIT` in `.env`, and run the `up -d --build` command again. Database changes are applied when the API starts. They are not undone by going back to an older version.
+A new release can change the app, the config schema, the database and the documents. Update on a copy with no study running, or between sessions, and expect a short stop. Do not update in the middle of data collection without a tested backup.
+
+1. **Read the [CHANGELOG](https://github.com/billygphillips/ai-materials-study/blob/main/CHANGELOG.md)** for every version between yours and the new one. Look for changes to the config, the database, `.env` settings, the Docker files and the export.
+2. **Back up the database** and keep the dump where you can reach it. On your own server, see "Backups" above. On Render, make a `pg_dump` of `ams-db` using the connection string in its dashboard page (the database must allow your address), or use the backups your Render database plan includes; check in the dashboard what your plan offers.
+3. **Bring the new release into your copy.** The method depends on how you got it.
+   - A clone or fork of this repository: `git fetch origin --tags`, then `git merge vX.Y.Z` (the tag of the new release).
+   - A repository made with "Use this template" (it shares no history with this one): add this repository once as a remote, then merge the tag.
+
+     ```text
+     git remote add upstream https://github.com/billygphillips/ai-materials-study.git
+     git fetch upstream --tags
+     git merge --allow-unrelated-histories vX.Y.Z
+     ```
+
+     The first merge needs `--allow-unrelated-histories` and will report many conflicts, because git cannot tell what you changed from what the template changed. After that first merge, later ones are ordinary: `git fetch upstream --tags`, `git merge vX.Y.Z`.
+   - A downloaded release with no git history: unpack the new release next to your copy and copy your own files over it (your configs in `config/`, your materials, aids and `.env`), or compare the two folders with a diff tool and apply the changes you want.
+4. **Resolve conflicts in your own files.** Keep your side for your study configs, materials, aids and consent text, and take the new version for the application code. Where a conflict is in a file both of you changed (for example the demo configs or `STUDY_CONFIGS`), read both and keep what each is for. Do not commit `.env`.
+5. **Validate every study**: `uv run python -m cli validate config/<your_study>.yaml`. If the new release changed the config schema, the message says which field to fix. If a study already has sessions, a changed config has a new hash and counts as a new study version (see [Setting up a study from a config file](study-config.md)): do not change the design of a running study.
+6. **Redeploy.**
+   - Docker: update `GIT_COMMIT` in `.env` (`git rev-parse --short HEAD`) and run `docker compose -f docker-compose.prod.yml up -d --build`.
+   - Render: push the merged result to the branch your services deploy from. With auto-deploy after checks it deploys by itself; otherwise use Manual Deploy on `ams-api` and `ams-web`. Look at `https://<api>/health`: its `git_commit` should be the new one.
+
+Database changes (migrations) run when the API starts, so there is nothing to run by hand. Check the API log for a clean start and `/health/db`.
+
+### Rolling back
+
+Migrations are not undone by going back to an older version, so a rollback has two parts, in this order:
+
+1. **Restore the backup** made before the update, taken from the same moment as the older version (see the reference page for the restore commands; stop `api` and `web` first). Data collected after the backup is lost on a restore: export it first if you need it.
+2. **Return to the previous version.** Docker: check out the previous release (`git checkout vX.Y.Z`, or reset your branch to the commit before the merge if you merged), set `GIT_COMMIT` and run `up -d --build`. The images are built on your machine from the files, so there is no image to pull; the previous files are the previous image. Render: in the service's Deploys list use Rollback on the earlier deploy (this turns auto-deploy off until you switch it on again), and restore the database from your backup.
+
+If the update only changed code and the database did not change, a rollback of the code alone is often enough, but the CHANGELOG is the place to check whether a release changed the database.
 
 ## Limits
 

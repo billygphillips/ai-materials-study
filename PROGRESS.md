@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#75, preparation only)
+- Done (branch `docs/release-prep`): README "For maintainers" (files stay where they are), docs quick start "Get your own copy" (template button, release, `main` is the development version until v0.1.0), self-hosting "Updating a copy to a newer release" with rollback (Docker and Render), `docs/releasing.md`, CHANGELOG line. The v0.1.0 release notes draft is in the PR body.
+- Not done (Billy, after review): tag v0.1.0 and `gh release create`, turn on "Template repository", remove the "until v0.1.0" sentences, close #75.
+- Next: #75 stays open until the tag; remaining docs pages and #96 items.
+
+### Earlier session (#96 web and docs items)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#96, web and docs items)
 - Done (branch `fix/web-docs-followups`): Playwright 1.65.2 (CI runner is Ubuntu 26.04; the iframe e2e test needs `--disable-features=LocalNetworkAccessChecks`); bare live root page; focus ring room on the app name; style-guide submit hint and failure line; stacked aid-arm comparison table on phones; Power intro tidied; e2e seed base per CI run (`GITHUB_RUN_NUMBER`) printed, attention record asserted absent before the first puzzle is answered; docs items (architecture, WORKFLOW Branches, agent skill, overview, participant view, quick start, limitations). Already done on main: the arms CI/Holm column note.
 - Not done: a by-type table at 390px still scrolls sideways; the API-level practice-row test (tests/).
