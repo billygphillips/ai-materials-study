@@ -9,22 +9,22 @@ const cards = [
   {
     title: 'Overview',
     to: '/docs/overview',
-    text: 'What the template is for, which studies it suits, and the questions researchers usually ask first.',
+    text: 'What the template is for, which designs it runs, what it records and what it costs, with its limits stated.',
   },
   {
     title: 'Using the study dashboard',
     to: '/docs/study-dashboard',
-    text: 'A walkthrough for researchers: the dashboard section by section, from setup to export.',
+    text: 'A walkthrough for researchers: the six sections of the dashboard, from setup to export.',
   },
   {
     title: 'What participants see',
     to: '/docs/participant-view',
-    text: 'A session from the participant’s side, from consent to the completion code, and what is recorded at each step.',
+    text: 'A session seen by the participant, consent through completion code, with what gets recorded in each step.',
   },
   {
     title: 'Setting up a study with a coding agent',
     to: '/docs/coding-agent',
-    text: 'How a coding agent can write and check a study config with you.',
+    text: 'How a coding agent can help you write a study config and run its checks.',
   },
 ];
 
@@ -39,15 +39,21 @@ const more = [
 export default function Home() {
   const {siteConfig} = useDocusaurusContext();
   const {siteName, demoUrl} = siteConfig.customFields;
+  // The demo study's dashboard, with the guided tour started at its first step.
+  const demoStudyUrl = `${demoUrl}/studies/strategy_demo/design?tour=1`;
   return (
     <Layout title={siteName} description="A reusable template for experiments with a correct answer.">
       <main className="docs-home">
         <h1>{siteName}</h1>
         <p className="docs-home__desc">
-          A reusable template for experiments that test people or language models on tasks with a
-          correct answer, with or without an aid such as a strategy or a hint. It handles the
-          design, the participant interface, data collection and analysis. Running a standard study
-          needs little programming, and a coding agent can help with the setup.
+          StudyRig is a reusable template for experiments in which people or language models face
+          tasks that have a correct answer, shown either with an aid like a strategy or hint or
+          without one. It covers the design, the participant interface, collecting the data and analysing it. Setting up a standard
+          study needs no programming, and a coding agent can help with the setup.
+        </p>
+        <p className="docs-home__note">
+          Language models as participants are planned and not available yet. The public demo is
+          invented data and is deleted after 24 hours.
         </p>
         <div className="docs-home__cards">
           {cards.map((c) => (
@@ -56,11 +62,11 @@ export default function Home() {
               <span>{c.text}</span>
             </Link>
           ))}
-          <Link className="docs-home__card" href={demoUrl}>
-            <strong>Open the demo study</strong>
+          <Link className="docs-home__card" href={demoStudyUrl}>
+            <strong>The demo study</strong>
             <span>
-              Opens the demo study in the app. Its participants are simulated people and a labelled
-              language-model run, so the data is not real.
+              Opens the demo study's dashboard in the app and starts its guided tour. The data is
+              invented: its participants are simulated people and labelled scripted bots.
             </span>
           </Link>
         </div>

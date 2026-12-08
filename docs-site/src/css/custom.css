@@ -106,6 +106,12 @@
   max-width: 70ch;
   margin: 0 0 32px;
 }
+.docs-home__note {
+  font-size: 15px;
+  color: var(--ifm-font-color-secondary);
+  max-width: 70ch;
+  margin: -16px 0 32px;
+}
 .docs-home__cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
