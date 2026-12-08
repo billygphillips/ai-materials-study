@@ -49,7 +49,7 @@ The skill file tells the agent to:
 3. Edit the config, and write or point to puzzles and aids. Every aid carries a `source`: text it writes itself is `source: ai`, a tip that fits any puzzle of a type is `generic`, and `human` is used only for text that you wrote or gave it.
 4. Read the config schema with `cli schema` when it is unsure of a field.
 5. Run `cli validate`, show you the output and repeat until it says `OK`.
-6. Choose the sample size with `cli power` (and check recovery with `cli simulate` and `cli analyze`), say which effect size and baseline it assumed, and write them next to `planned_n` in the config.
+6. Choose the sample size with a full-size `cli power` run that includes dropouts and exclusions (500 or more repetitions), report its uncertainty, say which effect size, baseline and other assumptions it used, round up to a whole number of cells, and write them next to `planned_n` in the config. It also checks recovery with `cli simulate` and `cli analyze`.
 7. Explain how to run the study and how to embed it: the study link, the Prolific-style link and completion setting, and the iframe snippet from the [deploy guide](https://github.com/billygphillips/ai-materials-study/blob/main/docs/deploy.md).
 8. Tell you at the end what it changed and what is still yours to do.
 
@@ -59,6 +59,8 @@ The skill file tells the agent to:
 - Remove an `is_fake` or `is_demo` flag to make validation pass.
 - Label an aid `human` when people did not write it, or invent any other `source`.
 - Put secrets, participant ids or an allowlist of ids in a file that is committed to the repository. Real allowlists belong in a file outside it.
+- Touch live data: it does not use a real database URL, read `.env`, or run `cli completion-codes` (which prints participant ids; you run it yourself). It does not commit participant data, exports, completion-code output or database files.
+- Edit the config of a study that is already collecting data without asking. Any edit changes the config hash and starts a new study record that counts from zero; if you confirm, it bumps `version`.
 - Deploy anything, change your hosting settings, or start the app against a real database. Changes to the deployment, such as allowing another site to frame your study, are steps for you.
 - Make design choices for you without asking.
 
@@ -70,4 +72,4 @@ The full file is on the page [The skill file for coding agents](study-setup-skil
 
 ## Tested
 
-The first version was tested once by following it as the agent: the demo config for aid arms became a new between-participants study with three arms on the invented puzzles, all flagged fake, which passed `cli validate`. One instruction was wrong at first (the demo has to be changed to `condition_assignment: balanced` for a between design) and was corrected. One test is not a guarantee for your study.
+The first version was tested once, by the agent that wrote the skill and already knew the repository, by following it as the agent: the demo config for aid arms became a new between-participants study with three arms on the invented puzzles, all flagged fake, which passed `cli validate`. One instruction was wrong at first (the demo has to be changed to `condition_assignment: balanced` for a between design) and was corrected. One test is not a guarantee for your study.
