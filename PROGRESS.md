@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Doc
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#55)
+- Done (branch `feat/api-robustness`): the three follow-ups. (1) `engine/study_materials.py`: materials read and parsed once at startup (keyed by file hash) and passed to `make_state` / `validate_loaded_study`; identical states with and without it (tests); about 0.3 MiB, a start 0.3 ms instead of 29 ms. (2) `study_key` stored on the session (migration 0009, nullable), exported and in the data dictionary; not a secret (decision in `docs/architecture.md`). (3) `api/startup.py` waits for the database (up to `DB_WAIT_SECONDS`, 60), used by `create_app` and by `python -m api.prestart` (the container command, then alembic); the demo dataset loader retries; the `docker` CI job starts the API before its database. Tests `tests/test_study_materials.py`, `tests/test_startup.py`, `tests/test_embed.py`; docs `docs/deploy.md`; learning note C20.
+- Not done: no multi-instance cache (out of scope); a materials file edited while the API runs is read at the next restart; nothing was sent to the live deployment.
+- Next: #72, #70, the docs pages.
+
+### Earlier session (#127)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#118)
 - Done (branch `feat/arms-dashboard`): aid arms in the dashboard, export and explain mode. Studies list, Setup, Design and Data show arms with sources, labels and the planned comparisons; Design shows arm per block and arm balance; Results simulates a true effect per aid arm and shows each comparison with the unadjusted CI, the Holm-adjusted p and the decision (`analysis.arms.accuracy_by_arm` is new; the pooled "aided" view is removed); Data shows accuracy per arm and type; `sessions.csv` has `arm` and `arm_by_task`, `analysis_plan.md` has the arms section; explain mode describes arms and no longer returns `aid_source` for arm studies (the leak). Tests: `tests/test_arms_dashboard.py`, engine and web unit, e2e (`dashboard.spec.js`, `session.spec.js`). Decision in `docs/architecture.md`; learning note E4.
 - Not done: the planned comparisons are not computed on stored sessions in Data (only listed); `render.yaml` still does not list `arms_demo`; the docs-site has no dashboard walkthrough page; the secondary logistic model still pools arms (CLI only).

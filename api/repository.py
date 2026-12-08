@@ -183,6 +183,7 @@ def create_session(
     participant_type: str,
     now: datetime,
     git_commit: str | None = None,
+    study_key: str | None = None,
 ) -> tuple[StudySession, str]:
     """Store a new session and return the row and its token (the only time it is available).
 
@@ -200,6 +201,7 @@ def create_session(
         token_hash=hash_token(token),
         participant_id=participant_id,
         experiment_id=experiment_id,
+        study_key=study_key,
         participant_type=participant_type,
         cell_id=state.cell.id,
         seed=state.seed,

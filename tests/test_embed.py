@@ -537,3 +537,27 @@ def test_completion_codes_command_gives_the_study_code(
     with api.db() as db:
         row = db.scalars(select(StudySession)).one()
         assert session_code(row, Completion(study_code="C1ABCD2E")) == "C1ABCD2E"
+
+
+# The study key (#55) --------------------------------------------------------------------
+
+
+def test_the_study_key_is_stored_trimmed_and_exported(api: Api) -> None:
+    assert api.start(participant_id="a", study_key="  KEY-1  ").status_code == 201
+    assert api.start(participant_id="b").status_code == 201  # no key: stays empty
+    with api.db() as db:
+        keys = {r.participant_id: r.study_key for r in db.scalars(select(StudySession))}
+    assert keys == {"a": "KEY-1", "b": None}
+    from api import export
+
+    assert "study_key" in [c.name for c in export.SESSION_COLUMNS]
+    with api.db() as db:
+        rows = {r.participant_id: r for r in db.scalars(select(StudySession))}
+        judged = [export.Judged(rows["a"], None, None), export.Judged(rows["b"], None, None)]
+        out = [export._session_row(j)["study_key"] for j in judged]
+    assert out == ["KEY-1", None]
+
+
+@pytest.mark.parametrize("bad", ["", "   ", "x" * 201, "a\nb"])
+def test_a_bad_study_key_is_refused_as_before(api: Api, bad: str) -> None:
+    assert api.start(participant_id="a", study_key=bad).status_code == 422
