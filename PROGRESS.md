@@ -21,10 +21,22 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#62, #63)
+- Done (branch `docs/embedding-simulation`): docs pages `embedding.md` and `simulation.md`. `cli simulation-example [--check]` (`analysis/simulation_page.py`) runs the shown `simulate` and `analyze` commands and writes their output, the stored power rows and the figure data (`ci_example.json`) into the page; `--check` runs in the `python` CI job; `CiDiagram.js` draws the figure (light and dark checked, 1440px and 390px, no sideways scroll). Tests `tests/test_simulation_example.py`. Claims listed in the PR.
+- Not done: no tested oTree or Qualtrics setup (platform syntax is linked, not written); the arms example is shown but not drawn; the live-mode list is from code reading, not a live run; pages keep `draft_by_agent`; no learning note (docs only).
+- Next: the remaining docs pages (#64, #71), then #72.
+
+### Earlier session (#66)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#66)
 - Done (branch `docs/agent-guide`): the agent guide. Skill file `.agents/skills/study-setup/SKILL.md`; `AGENTS.md` points to it; docs page `coding-agent.md`; the skill is published as the generated page `study-setup-skill` (`docs-site/scripts/sync-skill.mjs`, hooked as `prebuild` and `prestart`, output git-ignored) with a check in the `docs` CI job. Tested by following the skill on `arms_demo` to make a between study with three fake aid arms (in a temp folder, not committed): validate, power and simulate/analyze all ran; one wrong step in the skill found and fixed (between needs `condition_assignment: balanced`). Claims listed in the PR.
 - Not done: the skill does not mention `cli llm-run` (PR #133 had not merged); the generated page shows the file as a code block, not rendered; one test only; the docs page and skill keep `draft_by_agent` for Billy to edit; no learning note (docs only).
 - Next: the remaining docs pages (#62, #63, #64, #71), then #72.
+
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#66)
+- Done (branch `docs/agent-guide`): the agent guide. Skill file `.agents/skills/study-setup/SKILL.md`; `AGENTS.md` points to it; docs page `coding-agent.md`; the skill is published as the generated page `study-setup-skill` (`docs-site/scripts/sync-skill.mjs`, hooked as `prebuild` and `prestart`, output git-ignored) with a check in the `docs` CI job. Tested by following the skill on `arms_demo` to make a between study with three fake aid arms (in a temp folder, not committed): validate, power and simulate/analyze all ran; one wrong step in the skill found and fixed (between needs `condition_assignment: balanced`). Claims listed in the PR.
+- Not done: the skill does not mention `cli llm-run` (PR #133 had not merged); the generated page shows the file as a code block, not rendered; one test only; the docs page and skill keep `draft_by_agent` for Billy to edit; no learning note (docs only).
+- Next: the remaining docs pages (#62, #63, #64, #71), then #72.
+
 
 ### Earlier session (#61)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#61)

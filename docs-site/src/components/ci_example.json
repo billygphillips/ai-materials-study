@@ -1,0 +1,18 @@
+{
+  "effect_pp": 10.0,
+  "n": 120,
+  "rows": [
+    {
+      "label": "No exclusions",
+      "estimate": 10.2,
+      "low": 3.1,
+      "high": 17.7
+    },
+    {
+      "label": "With exclusions",
+      "estimate": 10.9,
+      "low": 3.8,
+      "high": 18.5
+    }
+  ]
+}
