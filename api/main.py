@@ -21,6 +21,7 @@ from api.ratelimit import SlidingWindowLimiter
 from api.routes_agent import router as agent_router
 from api.routes_dashboard import router as dashboard_router
 from api.routes_participant import router as participant_router
+from api.routes_power import router as power_router
 from api.routes_studies import router as studies_router
 from api.settings import Settings
 from api.studies import StudyLoadError, load_studies
@@ -119,6 +120,7 @@ def create_app(
     app.include_router(participant_router)
     app.include_router(studies_router)
     app.include_router(dashboard_router)
+    app.include_router(power_router)
     app.include_router(agent_router)
     return app
 

@@ -121,3 +121,172 @@ export function balanceSentence(balance) {
   const counts = Object.values(balance.per_condition ?? {})
   return counts.length > 0 && new Set(counts).size === 1 ? D.balancedBetween : D.notBalancedBetween
 }
+
+// ---- Power
+
+export const pct = (share, digits = 1) => (share * 100).toFixed(digits)
+
+// "81.7% (80.1% to 83.2%)"
+export function powerText(point) {
+  return `${pct(point.power)}% (${pct(point.ci_low)}% to ${pct(point.ci_high)}%)`
+}
+
+// The series the sentence and the planned-n marker are about: the smallest declared contrast
+// when there is one, else the first.
+export function mainSeries(power) {
+  return power?.series?.find((s) => s.smallest) ?? power?.series?.[0] ?? null
+}
+
+// The 95% Monte Carlo margin, in points, for a share near `share` from `reps` runs.
+export function mcMargin(reps, share = 0.8) {
+  return (1.96 * Math.sqrt((share * (1 - share)) / reps) * 100).toFixed(1)
+}
+
+// The sentences under the chart, in order. Each is plain text. A rough check run on the
+// server (source "on_demand") never gets a sentence that reads like a sample size.
+export function powerSentences(power) {
+  const main = mainSeries(power)
+  if (!main) return []
+  const target = Math.round(power.target * 100)
+  const rough = power.source === 'on_demand'
+  const out = []
+  const at = main.at_planned
+  if (at) {
+    out.push(
+      D.powerAtPlanned(
+        main.name,
+        power.planned_n,
+        pct(at.power),
+        pct(at.ci_low),
+        pct(at.ci_high),
+        at.reps,
+      ),
+    )
+    if (!rough) {
+      if (at.power < power.target) out.push(D.powerBelowTarget(target))
+      else if (at.ci_low < power.target) out.push(D.powerIntervalLow(target, pct(at.ci_low)))
+    }
+  } else {
+    out.push(D.powerPlannedOffGrid(power.planned_n))
+  }
+  if (!rough) out.push(targetSentence(main, target))
+  const reps = main.points[0]?.reps ?? 0
+  out.push(D.powerMonteCarlo(reps, mcMargin(reps, power.target)))
+  if (reps < 100) out.push(D.powerFewRuns(reps))
+  if (rough) out.push(D.powerOnDemandNote)
+  return out
+}
+
+// True when the smallest n reaching the target is the first point: the curve does not say
+// how much lower n could go.
+export const reachesAtFirstPoint = (series) =>
+  series.n_for_target !== null && series.n_for_target === series.points[0]?.n
+
+export function targetSentence(series, target) {
+  if (series.n_for_target === null) return D.powerNeverTarget(target)
+  return reachesAtFirstPoint(series)
+    ? D.powerNeedsTargetFirst(series.n_for_target, target)
+    : D.powerNeedsTarget(series.n_for_target, target)
+}
+
+// "234 or fewer" when the first point already reaches the target.
+export const needsText = (series) =>
+  series.n_for_target === null
+    ? D.neverReaches
+    : reachesAtFirstPoint(series)
+      ? D.orFewer(series.n_for_target)
+      : String(series.n_for_target)
+
+// A short text alternative for the chart: each line from its first to its last n, and its
+// power at the planned n when it has one (the numbers are also in the table).
+export function powerAlt(power) {
+  const rows = power.series.map((s) => {
+    const first = s.points[0]
+    const last = s.points[s.points.length - 1]
+    const at = s.at_planned ? `, ${pct(s.at_planned.power, 0)}% at the planned n` : ''
+    return D.powerChartAltRow(
+      s.name,
+      `${pct(first.power, 0)}% at n ${first.n} to ${pct(last.power, 0)}% at n ${last.n}${at}`,
+    )
+  })
+  return D.powerChartAlt(rows.join('; '), power.planned_n, Math.round(power.target * 100))
+}
+
+// Assumptions as [label, text] rows; the page shows them in a table.
+export function assumptionRows(a, power) {
+  if (!a) return []
+  const rows = []
+  if (a.arm_effects_pp) {
+    const pairs = Object.entries(a.arm_effects_pp)
+      .map(([name, v]) => `${name} ${signed(v, 0)}`)
+      .join(', ')
+    rows.push([D.rowArmEffects, `${D.armEffectsLine(pairs)} ${D.pointsWord}`])
+  } else if (a.effect_pp !== null) {
+    rows.push([D.rowEffect, `${signed(a.effect_pp, 0)} ${D.pointsWord}`])
+  }
+  rows.push(
+    [D.rowBaseline, a.baseline],
+    [D.rowPersonSd, `${a.person_sd_pp} ${D.pointsWord}`],
+    [
+      D.rowProblem,
+      D.problemLine(
+        pct(a.inattentive, 0),
+        pct(a.too_fast, 0),
+        pct(a.quitting, 0),
+        pct(a.undeclared_bot, 0),
+      ),
+    ],
+    [D.rowReps, String(a.reps)],
+    [D.rowResamples, String(a.n_boot)],
+    [
+      D.rowSeed,
+      a.seeds.length > 1
+        ? D.seedsLine(a.seeds[0], a.seeds[a.seeds.length - 1], a.runs_per_seed)
+        : String(a.seeds[0]),
+    ],
+    [D.rowPlannedN, String(power.planned_n)],
+    [D.rowRule, power.rule],
+  )
+  return rows
+}
+
+// Validates the on-demand form. Returns { body } or { errors }. `arms` is the list of arm names.
+export function powerRequest(form, limits) {
+  const errors = {}
+  const effect = Number(form.effect)
+  if (form.effect === '' || !Number.isFinite(effect) || effect < -30 || effect > 30) {
+    errors.effect = D.powerEffectInvalid
+  }
+  const armEffects = {}
+  for (const name of limits.arms) {
+    const v = Number(form.arms?.[name])
+    if (
+      form.arms?.[name] === undefined ||
+      form.arms[name] === '' ||
+      !Number.isFinite(v) ||
+      v < -30 ||
+      v > 30
+    ) {
+      errors[`arm:${name}`] = D.powerEffectInvalid
+    } else armEffects[name] = v
+  }
+  const parts = form.ns.split(',').map((x) => x.trim())
+  const ns = parts.map(Number)
+  if (
+    parts.some((x) => !/^\d+$/.test(x)) ||
+    ns.length > limits.max_points ||
+    ns.some((n) => n < limits.min_n || n > limits.max_n)
+  ) {
+    errors.ns = D.powerNsInvalid(limits.min_n, limits.max_n, limits.max_points)
+  }
+  const reps = Number(form.reps)
+  if (!/^\d+$/.test(form.reps) || reps < 1 || reps > limits.max_reps) {
+    errors.reps = D.powerRepsInvalid(limits.max_reps)
+  }
+  if (!/^\d+$/.test(form.seed) || Number(form.seed) > 2 ** 31 - 1) errors.seed = D.powerSeedInvalid
+  if (Object.keys(errors).length) return { errors }
+  const body = { ns, reps, seed: Number(form.seed) }
+  if (limits.arms.length) body.arm_effects_pp = armEffects
+  else body.effect_pp = effect
+  return { body }
+}

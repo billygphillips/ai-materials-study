@@ -125,6 +125,8 @@ jobs:
           curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' \
             -d '{"n":40,"seed":1,"aid_effect_pp":10}' \
             http://127.0.0.1:8000/api/studies/strategy_demo/simulation
+          # The stored power curve must be in the image (analysis/power_results).
+          curl -fsS http://127.0.0.1:8000/api/studies/strategy_demo/power | grep -q '"source":"precomputed"'
       - name: The shared demo dataset is loaded in the background and the Data route shows it
         run: |
           # The API loads it after it starts (some seconds). It is waited for in the database,

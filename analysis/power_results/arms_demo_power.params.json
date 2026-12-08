@@ -1,0 +1,56 @@
+{
+  "study_id": "arms_demo",
+  "command": "uv run python -m cli power config/arms_demo.yaml --arm-effect ai_strategy=12 --arm-effect generic_tip=4 --baseline 0.6 --person-sd-pp 8 --reps 600 --n-boot 1000 --seed 1 --inattentive 0.05 --too-fast 0.03 --quitting 0.05 --undeclared-bot 0.02 --ns 234,243,252,261,270",
+  "effect_pp": null,
+  "arm_effects_pp": {
+    "ai_strategy": 12.0,
+    "generic_tip": 4.0
+  },
+  "baseline": 0.6,
+  "person_sd_pp": 8.0,
+  "inattentive": 0.05,
+  "too_fast": 0.03,
+  "quitting": 0.05,
+  "undeclared_bot": 0.02,
+  "ns": [
+    234,
+    243,
+    252,
+    261,
+    270
+  ],
+  "runs_per_seed": 600,
+  "seeds": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "runs_total": 2400,
+  "n_boot": 1000,
+  "target": 0.8,
+  "out": "analysis/power_results/arms_demo_power.csv",
+  "contrasts": [
+    {
+      "name": "ai_strategy vs no_aid",
+      "kind": "arm_vs_no_aid",
+      "true_pp": 12.0
+    },
+    {
+      "name": "generic_tip vs no_aid",
+      "kind": "arm_vs_no_aid",
+      "true_pp": 4.0
+    },
+    {
+      "name": "ai_strategy vs generic_tip",
+      "kind": "declared",
+      "true_pp": 8.0
+    }
+  ],
+  "smallest_declared_contrast": "ai_strategy vs generic_tip",
+  "holm_family": [
+    "ai_strategy vs no_aid",
+    "generic_tip vs no_aid",
+    "ai_strategy vs generic_tip"
+  ]
+}

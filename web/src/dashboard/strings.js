@@ -19,11 +19,6 @@ export const D = {
     power: 'Power',
     export: 'Export',
   },
-  // The sections that are not built yet: one plain sentence each.
-  upcoming: {
-    power:
-      'Power will show how many participants the planned analysis needs for the effect you expect, from a simulated power curve.',
-  },
   sectionNotFound: 'Section not found',
   sectionNotFoundHelp: 'Use the sidebar to open one of the sections of this study.',
   // Live copy without the token
@@ -256,6 +251,106 @@ export const D = {
   exportDone: (name) => `Downloaded ${name}.`,
   exportFailed: 'The bundle could not be created. Try again in a moment.',
 
+  // Power page
+  powerHeading: 'Power',
+  powerLead:
+    'Power is the chance that a study of a given size finds an effect that is really there. Here it is worked out by simulation: the planned analysis is run on many simulated studies, and power is the share of them that find the effect. More participants means more power.',
+  powerFailed: 'The power curve could not be loaded. Reload the page to try again.',
+  powerCurveHeading: 'Power by number of sessions',
+  powerNoCurve:
+    'This study has no stored power curve. Run a small check below to see how power grows with the number of sessions.',
+  powerCurveLead: (name) => `Power to detect: ${name}.`,
+  powerAxisX: 'Sessions started (n)',
+  powerAxisY: 'Power (% of studies)',
+  powerTargetLabel: (pct) => `${pct}% target`,
+  powerPlannedLabel: (n) => `Planned n = ${n}`,
+  powerAtPlanned: (name, n, power, low, high, reps) =>
+    `At the planned n of ${n}, power for ${name} is ${power}% (95% interval ${low}% to ${high}%, from ${reps} simulated studies at each n).`,
+  powerPlannedOffGrid: (n) =>
+    `The planned n of ${n} is not one of the n values on this curve, so its power is not shown. Read it between the nearest points.`,
+  powerNeedsTarget: (n, pct) =>
+    `The smallest n on this curve whose estimated power reaches ${pct}% is ${n}.`,
+  powerNeedsTargetFirst: (n, pct) =>
+    `Estimated power already reaches ${pct}% at ${n}, the smallest n on this curve, so ${n} or fewer would do. The curve does not go lower.`,
+  powerOnDemandNote:
+    'This is a rough check only. The planned n comes from the stored curve, or from running the command line with many more simulated studies per n (python -m cli power --reps 500), not from this check.',
+  orFewer: (n) => `${n} or fewer`,
+  seedsLine: (first, last, runs) => `${first} to ${last} (${runs} simulated studies each)`,
+  powerNeverTarget: (pct) => `No n on this curve reaches an estimated ${pct}% power.`,
+  powerBelowTarget: (pct) =>
+    `The planned n is below ${pct}% estimated power. A larger sample, or a bigger effect than assumed, would be needed.`,
+  powerIntervalLow: (pct, low) =>
+    `The lower end of the interval at the planned n is under ${pct}%: power there could be as low as ${low}%.`,
+  powerMonteCarlo: (reps, points) =>
+    `Each point is a share of ${reps} simulated studies, so it has simulation error (Monte Carlo error): about ±${points} points near 80% power. The shaded band is the 95% interval. It reflects the simulation only. If the real effect is smaller than the assumed one, real power is lower.`,
+  powerFewRuns: (reps) =>
+    `Only ${reps} simulated studies per n: this curve is rough and can be off by 20 points or more. Use it to see the shape, not to choose a sample size.`,
+  powerTable: 'Show the numbers as a table',
+  colSessionsN: 'n',
+  powerPlannedRow: 'planned n',
+  powerChartAlt: (rows, planned, target) =>
+    `Chart of power against the number of sessions, with a 95% interval: ${rows}. The planned n is ${planned}; the target is ${target}% power. The same numbers are in the table below the chart.`,
+  powerChartAltRow: (name, points) => `${name}: ${points}`,
+  contrastsHeading: 'Power for each planned comparison',
+  contrastsLead: (n) =>
+    `This study compares several aids. Each planned comparison has its own power, at the planned n of ${n}, with Holm’s correction over all of them. The smallest declared contrast is the one to size the study for: if power is enough for it, it is enough for the larger differences.`,
+  colComparison: 'Comparison',
+  colKindPower: 'Kind',
+  colTrueDiff: 'True difference (points)',
+  colPowerPlanned: 'Power at the planned n',
+  colNeeds: 'Smallest n reaching the target',
+  kindWords: {
+    single: 'aid against no aid',
+    declared: 'declared contrast',
+    arm_vs_no_aid: 'arm against no aid',
+  },
+  smallestTag: 'Smallest declared contrast',
+  notOnGrid: 'not on this curve',
+  neverReaches: 'not reached',
+  assumptionsHeading: 'Assumptions',
+  assumptionsLead:
+    'What the simulation put in. They are assumptions, not findings: change them and the curve changes.',
+  assumptionsNone: 'The config does not record the assumptions of this curve.',
+  rowEffect: 'True aid effect',
+  rowArmEffects: 'True effect of each aid arm',
+  rowBaseline: 'Accuracy without the aid',
+  rowPersonSd: 'Differences between people (SD)',
+  rowProblem: 'Problem participants simulated',
+  rowReps: 'Simulated studies per n',
+  rowResamples: 'Bootstrap resamples',
+  rowSeed: 'Seed',
+  rowRule: 'What counts as finding the effect',
+  rowPlannedN: 'Planned n (sessions started)',
+  rowCurveFile: 'Stored curve',
+  pointsWord: 'points',
+  problemLine: (a, b, c, d) =>
+    `${a}% inattentive, ${b}% too fast, ${c}% who quit, ${d}% undeclared bots`,
+  armEffectsLine: (pairs) => `${pairs}; no aid is 0`,
+  reproduceHeading: 'Reproduce this curve',
+  reproduceLead:
+    'The command from the study’s config. Run it in the repository to compute the same curve again.',
+  onDemandHeading: 'Run a small check',
+  onDemandLead: (maxN, maxPoints, maxReps) =>
+    `Runs a rough power check on this server, a rough check only: it is not a basis for a sample size. Up to ${maxPoints} values of n from 20 to ${maxN}, up to ${maxReps} simulated studies per n, one run at a time, and a few runs per hour from one address. The largest run takes about 15 seconds. It is rough: read the intervals.`,
+  fieldPowerEffect: 'True aid effect (points)',
+  fieldArmEffect: (name) => `True effect of ${name} (points)`,
+  fieldPowerNs: 'Values of n (separated by commas)',
+  fieldPowerReps: 'Simulated studies per n',
+  fieldPowerSeed: 'Seed',
+  powerEffectInvalid: 'Use a number from -30 to 30.',
+  powerNsInvalid: (min, max, points) =>
+    `Use up to ${points} whole numbers from ${min} to ${max}, separated by commas.`,
+  powerRepsInvalid: (max) => `Use a whole number from 1 to ${max}.`,
+  powerSeedInvalid: 'Use a whole number from 0 to 2147483647.',
+  runPower: 'Run the check',
+  runningPower: 'Running…',
+  runFailed: 'The power check could not be run. Try again in a moment.',
+  onDemandResult: 'Result of the small check',
+  onDemandNote:
+    'Simulated just now on this server, with the assumptions listed under it. Nothing is stored.',
+  onDemandAssumptions:
+    'Fixed for this check: accuracy without the aid 0.6, differences between people 8 points, 5% inattentive, 3% too fast, 5% who quit and 2% undeclared bots, 1000 bootstrap resamples.',
+
   // Guided tour
   tourStep: (n, total) => `Guided tour · step ${n} of ${total}`,
   tourEnd: 'End tour',
@@ -270,7 +365,7 @@ export const D = {
   tourSteps: [
     {
       title: 'The study dashboard',
-      body: 'The sidebar lists the sections of a study. Design, Results, Setup, Data and Export are built; Power is described and will follow. This tour covers the built sections, starting with Design and Results.',
+      body: 'The sidebar lists the sections of a study. This tour goes through Design, Results, Setup, Data, Power and Export.',
     },
     {
       title: 'Counterbalancing cells',
@@ -303,6 +398,10 @@ export const D = {
     {
       title: 'Sessions by participant type',
       body: 'Real sessions are counted by status for each kind of participant on its own: people, demo visitors, scripted bots and language-model agents are never pooled. The table shows how many each exclusion rule leaves out.',
+    },
+    {
+      title: 'Power curve',
+      body: 'Power is the chance that a study of this size finds an effect that is really there, worked out by simulating many studies. The curve shows power as the number of sessions grows, the dashed line marks the planned n, and the shaded band is the simulation’s own error. The assumptions below it are the ones the curve was built on.',
     },
     {
       title: 'Export',
