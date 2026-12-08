@@ -13,7 +13,7 @@ import { ciText, plainNumber, typeName } from './view.js'
 export default function DataPage() {
   const { id, onUnauthorized } = useOutletContext()
   const load = useCallback((options) => api.studyData(id, options), [id])
-  const { status, data } = useStudyFetch(load, onUnauthorized)
+  const { status, data, code } = useStudyFetch(load, onUnauthorized)
   const typesClass = useTargetClass('tour-data-types')
 
   return (
@@ -21,14 +21,16 @@ export default function DataPage() {
       <h1>{D.dataHeading}</h1>
       <p className="lead">{D.dataLead}</p>
       {status === 'loading' && <p className="muted">{D.loadingStudy}</p>}
+      {/* The tour box is outside the branch that needs the data: a failed or rate-limited read
+          must not leave the tour open with nothing to show on this step. */}
+      <TourBox target="tour-data-types" />
       {status === 'error' && (
         <p role="alert" className="error-text">
-          {D.dataFailed}
+          {code === 429 ? D.dataRateLimited : D.dataFailed}
         </p>
       )}
       {data && (
         <>
-          <TourBox target="tour-data-types" />
           <section className={`box ${typesClass}`} aria-labelledby="data-sessions">
             <h2 id="data-sessions">{D.sessionsHeading}</h2>
             {data.sessions.length === 0 ? (

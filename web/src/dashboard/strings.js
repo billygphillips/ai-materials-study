@@ -274,6 +274,8 @@ export const D = {
   dataLead:
     'The sessions collected for this study. Each kind of participant is counted on its own; the groups are never pooled.',
   dataFailed: 'The data could not be loaded. Reload the page to try again.',
+  dataRateLimited:
+    'This dashboard has had too many data requests from your connection in the last hour. Try again later.',
   dataEmpty: 'No sessions have been recorded for this study yet.',
   sessionsHeading: 'Sessions by participant type and status',
   colInProgress: 'In progress',
@@ -382,7 +384,7 @@ export const D = {
   colTrueDiff: 'True difference (points)',
   colPowerPlanned: 'Power at the planned n',
   colNeeds: 'Smallest n reaching the target',
-  kindWords: {
+  powerKindWords: {
     single: 'aid against no aid',
     declared: 'declared contrast',
     arm_vs_no_aid: 'arm against no aid',
@@ -416,7 +418,6 @@ export const D = {
   onDemandLead: (maxN, maxPoints, maxReps) =>
     `Runs a rough power check on this server, a rough check only: it is not a basis for a sample size. Up to ${maxPoints} values of n from 20 to ${maxN}, up to ${maxReps} simulated studies per n, one run at a time, and a few runs per hour from one address. The largest run takes about 15 seconds. It is rough: read the intervals.`,
   fieldPowerEffect: 'True aid effect (points)',
-  fieldArmEffect: (name) => `True effect of ${name} (points)`,
   fieldPowerNs: 'Values of n (separated by commas)',
   fieldPowerReps: 'Simulated studies per n',
   fieldPowerSeed: 'Seed',

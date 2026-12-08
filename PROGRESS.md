@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#71, #137)
+- Done (branch `docs/walkthroughs`): (A) #137: `DataPage.jsx` renders the tour box whatever the read's state; `useStudyFetch` also returns the HTTP status of a failed read; a 429 has its own message (`dataRateLimited`); e2e with the Data route answering 429 and 500. (B) #71: the pages `study-dashboard.md` and `participant-view.md` (a screenshot per section and per screen, `?tour=N` links, stored fields per step, explain mode, phone shots, what is simulated); screenshots by `web/scripts/docs-shots.mjs` (JPEG into `docs-site/static/img/walkthroughs/`). Claims listed in the PR; learning note E6.
+- Not done: the arms demo is not on the public demo, so it has only Design and Data screenshots and no tour link; tall pages are cut at 1500 px; the pages link to others that are still stubs.
+- Next: the remaining docs pages (#62, #63, #64), then #72 and #75.
+
+### Earlier session (#72)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#72)
 - Done (branch `feat/production-docker`): `docker-compose.prod.yml` (Caddy web, API, Postgres 16, one-shot `preflight`), `web/Dockerfile`, `web/Caddyfile`, `.env.production.example`, `api/production_check.py` with tests, `scripts/smoke_prod_compose.sh` and the `compose-prod` CI job, the "Self-hosting with Docker" section of `docs/deploy.md` (backups, updating, trusted-proxy settings for Caddy, nginx, Traefik, Render), the self-hosting docs page, a decision in `docs/architecture.md`. Tested end to end on local Docker (see the PR).
 - Not done: TLS (Caddy certificates) not tested, it needs a real domain; the nginx and Traefik settings come from their documentation, not a test with those proxies; no off-machine backup automation.

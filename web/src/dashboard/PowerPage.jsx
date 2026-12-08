@@ -125,7 +125,7 @@ function Contrasts({ power }) {
                 <th scope="row">
                   <code>{s.name}</code> {s.smallest && <Tag>{D.smallestTag}</Tag>}
                 </th>
-                <td>{D.kindWords[s.kind]}</td>
+                <td>{D.powerKindWords[s.kind]}</td>
                 <td className="num">{s.true_pp === null ? '-' : signed(s.true_pp, 0)}</td>
                 <td className="num">{s.at_planned ? powerText(s.at_planned) : D.notOnGrid}</td>
                 {!rough && <td className="num">{needsText(s)}</td>}
