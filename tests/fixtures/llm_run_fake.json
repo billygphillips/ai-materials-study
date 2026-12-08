@@ -1,0 +1,653 @@
+{
+  "agent_info": {
+    "context": "session",
+    "endpoint_host": "fake.invalid",
+    "label": "FAKE MODEL: invented test data, not a real model's results",
+    "max_tokens_per_call": 400,
+    "model": "fake-model-1",
+    "prompt_version": "1",
+    "provider": "fake",
+    "recorded": true,
+    "temperature": 0.0
+  },
+  "format": "llm-run-record",
+  "format_version": 1,
+  "is_fake": true,
+  "label": "FAKE MODEL: invented test data, not a real model's results",
+  "recorded_at": "2026-12-08T12:41:55.213562+00:00",
+  "sessions": [
+    {
+      "participant_id": "llm-fake-model-1-fixture-000",
+      "seed": 4371257431375131704,
+      "status": "complete",
+      "steps": [
+        {
+          "calls": 1,
+          "input_tokens": 685,
+          "key": "d7524412bb630658cb6c",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 813,
+          "key": "f1f26c1aa88759a03373",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 943,
+          "key": "8a5ac28007797a1c0fbd",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1116,
+          "key": "c917aa42c22f51f8e0fa",
+          "kind": "comprehension",
+          "output_tokens": 6,
+          "parsed": true,
+          "reply": "ANSWER q1: C\nANSWER q2: B",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1671,
+          "key": "dca23d2dfdda919349dd",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1928,
+          "key": "261a60d7b079ba5e5ed0",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1969,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2103,
+          "key": "c4e0a54446c1fa28a241",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2211,
+          "key": "fa60968afa69c255c5ca",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2252,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2440,
+          "key": "c9f20e2b7788bbe8748e",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2514,
+          "key": "60b1a1c6aefca9c3fa51",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: C",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2671,
+          "key": "e226f9984538989db7ae",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2712,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2788,
+          "key": "34a702d3635f8aa2873a",
+          "kind": "final",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        }
+      ],
+      "stopped": null
+    },
+    {
+      "participant_id": "llm-fake-model-1-fixture-001",
+      "seed": 1820801989368220983,
+      "status": "complete",
+      "steps": [
+        {
+          "calls": 1,
+          "input_tokens": 639,
+          "key": "b35ce156ab267b0a0757",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 815,
+          "key": "9413994afd0775b81897",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 943,
+          "key": "fab8d2e238f5215625d0",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1116,
+          "key": "c917aa42c22f51f8e0fa",
+          "kind": "comprehension",
+          "output_tokens": 6,
+          "parsed": true,
+          "reply": "ANSWER q1: C\nANSWER q2: B",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1669,
+          "key": "3afc6a0709894d9c22f3",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1930,
+          "key": "d3afba606e279e63d2e6",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1971,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2594,
+          "key": "afb91917419656f0a284",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: C",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2891,
+          "key": "cb46779f1cf2085a3c62",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3196,
+          "key": "0fe40634a1e25342cf2e",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3237,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3364,
+          "key": "d7cc1590e51d7a8d9001",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3472,
+          "key": "9844730d083ba11ed5d6",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3513,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3589,
+          "key": "34a702d3635f8aa2873a",
+          "kind": "final",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        }
+      ],
+      "stopped": null
+    },
+    {
+      "participant_id": "llm-fake-model-1-fixture-002",
+      "seed": 222681842206352464,
+      "status": "complete",
+      "steps": [
+        {
+          "calls": 1,
+          "input_tokens": 637,
+          "key": "a07952dfe479842f4798",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 767,
+          "key": "69e3e900afdb4d6a244a",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 943,
+          "key": "e46f726c0e20a1ba2f09",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1116,
+          "key": "c917aa42c22f51f8e0fa",
+          "kind": "comprehension",
+          "output_tokens": 6,
+          "parsed": true,
+          "reply": "ANSWER q1: C\nANSWER q2: B",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1275,
+          "key": "b045879c0525025d6bfe",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1436,
+          "key": "30007986c565dd42ccb9",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1477,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1557,
+          "key": "eecae61ca7e873e98d83",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: B",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1662,
+          "key": "3962a3c4c5fd50b996be",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1788,
+          "key": "6a523e0de43307bc1243",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1829,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2401,
+          "key": "4ab4d05a486259517f8a",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2656,
+          "key": "97298798787a1dededca",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2697,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2773,
+          "key": "34a702d3635f8aa2873a",
+          "kind": "final",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        }
+      ],
+      "stopped": null
+    },
+    {
+      "participant_id": "llm-fake-model-1-fixture-003",
+      "seed": 3787459155863482163,
+      "status": "complete",
+      "steps": [
+        {
+          "calls": 1,
+          "input_tokens": 639,
+          "key": "b35ce156ab267b0a0757",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 767,
+          "key": "ad514f3cfba9c356af6d",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 943,
+          "key": "0928623182bc51a493a7",
+          "kind": "practice",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1116,
+          "key": "c917aa42c22f51f8e0fa",
+          "kind": "comprehension",
+          "output_tokens": 6,
+          "parsed": true,
+          "reply": "ANSWER q1: C\nANSWER q2: B",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1683,
+          "key": "e5beb951154bab676cb5",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 1900,
+          "key": "aea2a4be88b90ac91025",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: B",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2164,
+          "key": "38ea80b57a6bcbb2b95b",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2205,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2351,
+          "key": "cecad5d9aca49b9516dc",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2489,
+          "key": "a4a47f7bf6c84dc90e9a",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 2530,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3219,
+          "key": "92f95a1ee58865135ef3",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3524,
+          "key": "b6f88f8b1c24b5709e8e",
+          "kind": "item",
+          "output_tokens": 11,
+          "parsed": true,
+          "reply": "Let me think: the first looks right.\nANSWER: A",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3565,
+          "key": "017832f4d1ea1b3454fd",
+          "kind": "recall",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        },
+        {
+          "calls": 1,
+          "input_tokens": 3641,
+          "key": "34a702d3635f8aa2873a",
+          "kind": "final",
+          "output_tokens": 4,
+          "parsed": true,
+          "reply": "No comment from me.",
+          "seconds": 9.0
+        }
+      ],
+      "stopped": null
+    }
+  ],
+  "study_id": "strategy_demo"
+}
