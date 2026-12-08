@@ -36,7 +36,7 @@ from analysis.power import ArmsPowerResult, arms_power_curve, cached_yaml, power
 from analysis.power_plan import PowerNotes, power_notes, read_curve, read_params, wilson
 from analysis.simulate import SimParams
 from api.clientip import client_ip
-from api.routes_dashboard import TOO_MANY, _loaded, _number, _one_run_at_a_time
+from api.routes_dashboard import TOO_MANY, BusyError, _loaded, _number, _one_run_at_a_time
 from api.routes_studies import require_researcher
 from api.studies import LoadedStudy
 from engine.config import StudyConfig, config_hash
@@ -468,8 +468,11 @@ def _arms_series(result: ArmsPowerResult, config: StudyConfig, planned: int) -> 
 def post_power(study_id: str, body: PowerRequest, request: Request) -> PowerResponse:
     loaded = _loaded(request, study_id)
     settings = request.app.state.settings
-    if not request.app.state.simulation_limiter.allow(
-        f"power:{client_ip(request)}", settings.power_runs_per_hour
-    ):
+    key = f"power:{client_ip(request)}"
+    if not request.app.state.simulation_limiter.allow(key, settings.power_runs_per_hour):
         raise HTTPException(status_code=429, detail=TOO_MANY)
-    return run_power(loaded, body, settings.study_root)
+    try:
+        return run_power(loaded, body, settings.study_root)
+    except BusyError:
+        request.app.state.simulation_limiter.refund(key)  # a refused request costs no allowance
+        raise

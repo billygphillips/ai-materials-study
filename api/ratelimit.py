@@ -34,6 +34,14 @@ class SlidingWindowLimiter:
                 self._forget_idle(now)
             return True
 
+    def refund(self, key: str) -> None:
+        """Take back the most recent request recorded for `key`: used when a request that was
+        counted is then refused for a reason that is not the caller's doing (server busy)."""
+        with self._lock:
+            hits = self._hits.get(key)
+            if hits:
+                hits.pop()
+
     def _forget_idle(self, now: float) -> None:
         for key in [k for k, h in self._hits.items() if not h or h[-1] <= now - self.window]:
             del self._hits[key]

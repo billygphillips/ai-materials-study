@@ -203,6 +203,37 @@ def test_a_second_run_while_one_is_running_gets_503(api: Api) -> None:
     assert api.client.post("/api/studies/strategy_demo/simulation", json=SMALL).status_code == 200
 
 
+def test_a_busy_refusal_does_not_use_the_per_address_allowance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = build_api(tmp_path, monkeypatch, simulations_per_hour=1)
+    url = "/api/studies/strategy_demo/simulation"
+    assert routes_dashboard._run_lock.acquire(blocking=False)
+    try:
+        for _ in range(3):  # more refusals than the allowance of one
+            assert api.client.post(url, json=SMALL).status_code == 503
+    finally:
+        routes_dashboard._run_lock.release()
+    assert api.client.post(url, json=SMALL).status_code == 200  # the one allowed run is intact
+    assert api.client.post(url, json=SMALL).status_code == 429
+
+
+def test_the_run_lock_is_held_while_the_results_are_analysed(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held: list[bool] = []
+    real = routes_dashboard.analyze
+
+    def watching(*args, **kwargs):
+        held.append(routes_dashboard._run_lock.locked())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(routes_dashboard, "analyze", watching)
+    assert api.client.post("/api/studies/strategy_demo/simulation", json=SMALL).status_code == 200
+    assert held == [True]
+    assert not routes_dashboard._run_lock.locked()
+
+
 # Live mode -----------------------------------------------------------------------------
 
 

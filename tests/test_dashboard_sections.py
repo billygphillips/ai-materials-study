@@ -367,6 +367,43 @@ def test_only_one_data_page_or_export_at_a_time(api: Api) -> None:
     assert api.client.get("/api/studies/strategy_demo/data").status_code == 200  # lock freed
 
 
+def test_a_busy_refusal_does_not_use_the_read_allowance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api import routes_dashboard
+
+    limited = build_api(tmp_path, monkeypatch, reads_per_hour=1)
+    assert routes_dashboard._read_lock.acquire(blocking=False)
+    try:
+        for _ in range(3):
+            assert limited.client.get("/api/studies/strategy_demo/data").status_code == 503
+    finally:
+        routes_dashboard._read_lock.release()
+    assert limited.client.get("/api/studies/strategy_demo/data").status_code == 200
+    assert limited.client.get("/api/studies/strategy_demo/data").status_code == 429
+
+
+def test_researcher_reads_on_a_live_copy_are_not_limited_per_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = live_api(tmp_path, monkeypatch, "researcher-secret-for-tests")
+    live.settings.reads_per_hour = 1
+    for route in ("data", "export", "data"):
+        response = live.client.get(f"/api/studies/strategy_demo/{route}", headers=HEADER)
+        assert response.status_code == 200, route
+    # Still locked: one data page or export at a time.
+    from api import routes_dashboard
+
+    assert routes_dashboard._read_lock.acquire(blocking=False)
+    try:
+        busy = live.client.get("/api/studies/strategy_demo/data", headers=HEADER)
+        assert busy.status_code == 503
+    finally:
+        routes_dashboard._read_lock.release()
+    # And the token is still needed.
+    assert live.client.get("/api/studies/strategy_demo/data").status_code == 401
+
+
 def test_data_and_export_are_rate_limited_per_address(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
