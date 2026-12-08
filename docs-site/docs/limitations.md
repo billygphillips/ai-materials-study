@@ -16,6 +16,8 @@ Use this page when you are choosing a tool for a study, planning a pilot, or che
 - **Multiple choice tasks only.** Every item has at least two options and one correct answer. Free-text answers cannot be scored, and there are no numeric, drawing or timed-reaction tasks.
 - **Not a survey tool.** Questionnaires, scales, branching logic, quotas and panel management are better done in Qualtrics, oTree or a similar tool. The template can sit inside one of them ([Embedding](embedding.md)) and takes over the part with correct answers and aids.
 - **No real-time group studies.** Each session is one person alone. Participants cannot interact, wait for each other or play in rounds against others.
+- **Text only.** Puzzles, options and aids are plain text. There are no images, figures, formatted text or mathematical notation.
+- **No accessibility audit.** The screens have not been checked by a screen-reader test or against WCAG. Do not assume they meet an accessibility standard your participants need.
 - **One session per participant ID** in each study. A second start with the same ID is refused.
 - **Your own aids, chosen in advance.** The app does not write aids during a study. Participants see only text you chose beforehand, and see its label (such as "Strategy"), not its source.
 - **English only.** Translations of the screens are not built. The text of a study comes from its config, so you can write your own, but the app's own strings are not translated.
@@ -48,8 +50,9 @@ Use this page when you are choosing a tool for a study, planning a pilot, or che
 - **No guarantee of uptime.** A single machine is a single point of failure. Make backups of the database and test restoring them.
 - **One researcher token.** A live copy has no user accounts; anyone with the token sees the studies list and the data.
 - **Browser storage in frames.** When a study is embedded in another site, some browsers block storage for the framed page. The study still runs, but a reload may lose the session, and the server then refuses a second session for the same participant ID. Test in the browsers your participants use ([Embedding](embedding.md)).
-- **Your hosting provider may log addresses.** The app stores no IP addresses and writes no per-request log, but a provider or proxy in front of it may. Check its retention.
-- **Data stays until you delete it.** On a live copy the app never deletes study data. Retention is your responsibility.
+- **Your hosting provider may log addresses.** The app stores no IP addresses in its database and writes no per-request log, but the rate limiter holds each caller's address in memory for up to an hour. A provider or proxy in front of it may log addresses too. Check its retention.
+- **Free text can hold personal data.** The scratch pad and the recall question accept whatever a participant types, and the export includes it. Treat the export as personal data.
+- **Data stays until you delete it.** On a live copy the app never deletes study data, and there is no tool to delete one participant's data: it takes work in the database. Retention and deletion requests are your responsibility.
 
 ## Not covered by the template
 

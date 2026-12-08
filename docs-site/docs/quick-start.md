@@ -15,7 +15,7 @@ Use it as the first page to read. The [Overview](overview.md) answers the questi
 
 The path from curiosity to a real study has six steps. The first four cost nothing and need no server.
 
-1. **Try the demo.** Open the [demo app](https://ams-web-rqvg.onrender.com). Use "Preview as participant" on a study to see what participants see, with Explain mode on, then open the study's dashboard and its guided tour. The demo has invented puzzles, and its data is simulated or comes from test visitors (see [Limitations](limitations.md)).
+1. **Try the demo.** Open the [demo app](https://ams-web-rqvg.onrender.com). Use "Preview as participant" on a study to see what participants see; any made-up participant id works, and Explain mode (a switch in the header, off by default) says what each step is for. Then open the study's dashboard and its guided tour. The demo has invented puzzles, and its data is simulated or comes from test visitors (see [Limitations](limitations.md)).
 2. **Copy the repository** and run it on your computer. You need Git, Docker, and uv for the command line tools. The README's Quickstart lists the exact commands and the versions it was tested with.
 
    ```text
@@ -30,12 +30,12 @@ The path from curiosity to a real study has six steps. The first four cost nothi
 
    ```text
    uv run python -m cli validate config/my_study.yaml
-   uv run python -m cli simulate config/my_study.yaml --n 100 --aid-effect-pp 10 --out simulated.csv
-   uv run python -m cli analyze simulated.csv --config config/my_study.yaml
+   uv run python -m cli simulate config/my_study.yaml --n 100 --aid-effect-pp 10 --out data/local/simulated.csv
+   uv run python -m cli analyze data/local/simulated.csv --config config/my_study.yaml
    ```
 
    `validate` prints "OK" with the config's hash, or the field that is wrong and why. `simulate` and `analyze` run the planned analysis on simulated people, so you can see whether your design can find the effect you expect. See [Simulating participants](simulation.md) and [Study dashboard](study-dashboard.md).
-5. **Run it locally and pilot.** Add your config's path to `STUDY_CONFIGS` in `docker-compose.yml` and start the app again. Try the participant side yourself, then pilot with a few colleagues. Check the exported data and the flags before you plan a sample.
+5. **Run it locally and pilot.** Add your config's path to `STUDY_CONFIGS` in `docker-compose.yml`, then run `docker compose up --build` again: the configs, puzzles and aids are copied into the API image when it is built, so a restart without `--build` does not see your files. Try the participant side yourself, then pilot with a few colleagues. Check the exported data and the flags before you plan a sample.
 6. **Self-host for a real study.** Real participants must never use the demo site or your laptop. Deploy your own copy, set `mode: live`, replace the invented materials and the built-in consent and debrief text, and work through the checklist. See [Self-hosting your own copy](self-hosting.md).
 
 :::caution

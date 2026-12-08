@@ -304,3 +304,13 @@ def test_cli_reports_errors_without_a_traceback(tmp_path, capsys):
     assert cli_main(["simulate", config, "--baseline", "a=0.5=2", "--root", str(ROOT)]) == 1
     assert cli_main(["analyze", str(tmp_path / "missing.csv")]) == 1
     assert "ERROR" in capsys.readouterr().out
+
+
+def test_simulate_creates_a_missing_output_folder(tmp_path):
+    config = str(ROOT / "config" / "strategy_demo.yaml")
+    out = tmp_path / "does" / "not" / "exist" / "sim.csv"
+    assert cli_main(["simulate", config, "--root", str(ROOT), "--n", "5", "--out", str(out)]) == 0
+    assert out.exists() and out.with_suffix(".params.json").exists()
+    results = tmp_path / "more" / "results.csv"
+    assert cli_main(["analyze", str(out), "--n-boot", "50", "--out", str(results)]) == 0
+    assert results.exists()

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, ApiError } from '../api.js'
-import { DOCS_URL } from '../components/AppBar.jsx'
+import { DOCS_URL, DOCS_PAGES_URL } from '../components/AppBar.jsx'
 import Tag from '../components/Tag.jsx'
 import { useInstance } from '../instance.jsx'
 import { S } from '../strings.js'
@@ -42,7 +42,7 @@ export default function StudiesPage({ onUnauthorized }) {
           <div className="notice" role="note">
             <strong>{S.demoNoticeLead}</strong>
             {S.demoNoticeRest}
-            <a href={`${DOCS_URL}self-hosting`}>{S.demoNoticeLink}</a>.
+            <a href={`${DOCS_PAGES_URL}self-hosting`}>{S.demoNoticeLink}</a>.
           </div>
         )}
 
@@ -82,7 +82,7 @@ export default function StudiesPage({ onUnauthorized }) {
           {S.addStudyMiddle}
           <code>cli validate</code>
           {S.addStudyAfter}
-          <a href={`${DOCS_URL}study-config`}>{S.addStudyLink}</a>.
+          <a href={`${DOCS_PAGES_URL}study-config`}>{S.addStudyLink}</a>.
         </p>
       </main>
 
@@ -91,16 +91,16 @@ export default function StudiesPage({ onUnauthorized }) {
           <h2 id="docs-heading">{S.docsHeading}</h2>
           <ul className="links-plain">
             <li>
-              <a href={`${DOCS_URL}overview`}>{S.docsOverview}</a>
+              <a href={`${DOCS_PAGES_URL}overview`}>{S.docsOverview}</a>
             </li>
             <li>
-              <a href={`${DOCS_URL}quick-start`}>{S.docsQuickStart}</a>
+              <a href={`${DOCS_PAGES_URL}quick-start`}>{S.docsQuickStart}</a>
             </li>
             <li>
-              <a href={`${DOCS_URL}demo-study`}>{S.docsDemo}</a>
+              <a href={`${DOCS_PAGES_URL}demo-study`}>{S.docsDemo}</a>
             </li>
             <li>
-              <a href={`${DOCS_URL}study-dashboard`}>{S.docsDashboard}</a>
+              <a href={`${DOCS_PAGES_URL}study-dashboard`}>{S.docsDashboard}</a>
             </li>
             <li>
               <a href={DOCS_URL}>{S.docsAll}</a>

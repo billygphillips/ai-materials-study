@@ -32,7 +32,7 @@ Both run the same app. Neither is a guarantee of uptime: this setup is one machi
 3. Edit `.env`. Set your domain in `SITE_ADDRESS` (`study.example.org`) and `PUBLIC_URL` (`https://study.example.org`). Replace each `change-me` value with a long random secret, made for example with `openssl rand -hex 24`: the database password, `RESEARCHER_TOKEN` and `COMPLETION_SECRET`. Keep the file private. It is git-ignored and must never be committed.
 4. Record the version: put `GIT_COMMIT=<output of git rev-parse --short HEAD>` in `.env`.
 5. Start: `docker compose -f docker-compose.prod.yml up -d --build`. The first build takes a few minutes.
-6. Open `https://<your domain>`. It should show "API: ok". If a command stops with `cannot start: ... is still the placeholder`, the setup is refusing to run with a default value: edit `.env` as the message says.
+6. Open `https://<your domain>`. It should show a short neutral sentence (a live copy shows the studies list only after you enter the researcher token), and `https://<your domain>/health` should answer `ok`. If a command stops with `cannot start: ... is still the placeholder`, the setup is refusing to run with a default value: edit `.env` as the message says.
 7. Look at the logs if something is wrong: `docker compose -f docker-compose.prod.yml logs api`.
 
 The database and the web server's certificates live in Docker volumes, so `docker compose ... down` and `up` keep your data. `down -v` deletes the volumes and with them the data.
