@@ -51,7 +51,7 @@ Use this page when you are choosing a tool for a study, planning a pilot, or che
 - **One researcher token.** A live copy has no user accounts; anyone with the token sees the studies list and the data.
 - **Browser storage in frames.** When a study is embedded in another site, some browsers block storage for the framed page. The study still runs, but a reload may lose the session, and the server then refuses a second session for the same participant ID. Test in the browsers your participants use ([Embedding](embedding.md)).
 - **Your hosting provider may log addresses.** The app stores no IP addresses in its database and writes no per-request log, but the rate limiter holds each caller's address in memory for up to an hour. A provider or proxy in front of it may log addresses too. Check its retention.
-- **Free text can hold personal data.** The scratch pad and the recall question accept whatever a participant types, and the export includes it. Treat the export as personal data.
+- **Free text can hold personal data.** The scratch pad, the recall question and the final question (about help from outside the page, in the demo) accept whatever a participant types, and the export includes it. Treat the export as personal data.
 - **Data stays until you delete it.** On a live copy the app never deletes study data, and there is no tool to delete one participant's data: it takes work in the database. Retention and deletion requests are your responsibility.
 
 ## Not covered by the template

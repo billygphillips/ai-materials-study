@@ -12,6 +12,9 @@ async function closeTour(page) {
   await expect(end).toBeVisible()
   await end.click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  // The tour hands focus back to the page in a timer after it closes; wait for that, or it can
+  // take the focus from a control the test has just focused.
+  await expect(page.locator('#main')).toBeFocused()
 }
 
 test('Design: 18 cells and the balance report from the engine', async ({ page }) => {
@@ -170,6 +173,22 @@ test('phone: the arm pages do not scroll sideways, and the arm charts have short
   await page.getByRole('button', { name: 'Generate' }).click()
   await expect(page.locator('.js-plotly-plot')).toHaveCount(2)
   expect(await over()).toBe(0)
+  // The comparison table is stacked: its box does not scroll sideways and each cell carries its label.
+  const comparisons = page.getByTestId('arms-comparisons')
+  await expect(comparisons).toBeVisible()
+  expect(await comparisons.locator('xpath=..').evaluate((n) => n.scrollWidth - n.clientWidth)).toBe(
+    0,
+  )
+  const labelled = await comparisons
+    .locator('tbody td')
+    .evaluateAll((cells) => cells.map((c) => c.getAttribute('data-label')))
+  expect(labelled.length).toBeGreaterThan(0)
+  expect(labelled.every((label) => label && label.length > 0)).toBe(true)
+  expect(new Set(labelled).size).toBe(5)
+  await expect(comparisons.locator('tbody tr').first().locator('td').first()).toHaveCSS(
+    'display',
+    'flex',
+  )
   // The chart labels are the arms' short names, two lines for a comparison, all different.
   const labels = await page
     .locator('.js-plotly-plot')

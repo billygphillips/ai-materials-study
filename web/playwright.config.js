@@ -26,6 +26,14 @@ const REDIRECT_WEB_URL = `http://127.0.0.1:${REDIRECT_WEB_PORT}`
 const REDIRECT_DB_FILE = join(tmpdir(), `studyrig-e2e-${REDIRECT_API_PORT}.db`)
 const REDIRECT_DIST = join(tmpdir(), `studyrig-e2e-dist-${REDIRECT_WEB_PORT}`)
 
+// Session seeds for the test API (e2e/seeded_app.py). Fixed locally so a failure repeats; in CI
+// each run gets its own base (from the run number) to keep exploring attention-item placements.
+// Set E2E_SEED_BASE to repeat a CI run. Printed once so a failing run can be reproduced.
+const SEED_BASE =
+  process.env.E2E_SEED_BASE ??
+  (process.env.GITHUB_RUN_NUMBER ? String(Number(process.env.GITHUB_RUN_NUMBER) * 1000) : '1000')
+if (!process.env.TEST_WORKER_INDEX) console.log(`E2E_SEED_BASE=${SEED_BASE}`)
+
 export default defineConfig({
   testDir: './e2e',
   // One worker: the tests share one API and one database, and each session is a long walk.
@@ -37,7 +45,15 @@ export default defineConfig({
   // loaded CI runner); a slow answer is not a failure.
   expect: { timeout: 15_000 },
   reporter: [['list']],
-  use: { baseURL: WEB_URL, trace: 'retain-on-failure' },
+  use: {
+    baseURL: WEB_URL,
+    trace: 'retain-on-failure',
+    // The iframe test frames the local app from a made-up public-looking origin; Chromium 141 and
+    // later block that as a public page reaching a local address. A real embedder and server
+    // are both public, so the check is switched off for this test run only (see
+    // docs-site/docs/embedding.md, "Chrome and local addresses").
+    launchOptions: { args: ['--disable-features=LocalNetworkAccessChecks'] },
+  },
   webServer: [
     {
       // The API with the three demo studies and a new, empty database. Its session seeds repeat from run
@@ -53,6 +69,10 @@ export default defineConfig({
         DATABASE_URL: `sqlite:///${DB_FILE}`,
         STUDY_CONFIGS: 'config/strategy_demo.yaml,config/hints_demo.yaml,config/arms_demo.yaml',
         CORS_ORIGINS: WEB_URL,
+        E2E_SEED_BASE: SEED_BASE,
+        // The tests share one address, so the per-address read limit (30 an hour by default)
+        // would be reached across tests; a real copy keeps the default.
+        READS_PER_HOUR: '100000',
       },
     },
     {

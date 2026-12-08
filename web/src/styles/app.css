@@ -111,6 +111,9 @@ code,
 .appname {
   font-weight: 500;
   font-size: 16px;
+  /* Room for the focus ring inside the bar; the negative margin keeps the text where it was. */
+  padding: 6px 8px;
+  margin-left: calc(var(--space-2) * -1);
 }
 .appdesc {
   padding-left: var(--space-3);

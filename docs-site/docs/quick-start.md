@@ -44,7 +44,7 @@ A real study needs ethics approval, a consent text, a legal basis for the data y
 
 ## Participant
 
-A participant receives a link from the researcher, usually through a recruitment platform or inside a survey page. They never see the documentation or the dashboard. Following the link, they see in order the steps the study switches on: consent, instructions, practice puzzles, a comprehension check, blocks of puzzles (with an aid in some of them) and a short debrief. At the end they get a completion code to hand back to the researcher, or they are sent on to another page.
+A participant receives a link from the researcher, usually through a recruitment platform or inside a survey page. They never see the documentation or the dashboard. Following the link, they see in order the steps the study switches on: consent, instructions, practice puzzles, a comprehension check, blocks of puzzles (with an aid in some of them), the free-text questions the study asks (a recall question after a block, and a final question at the end) and a short debrief. At the end they get a completion code to hand back to the researcher, or they are sent on to another page.
 
 A participant takes the study once, on their own, in a browser, and may stop at any time by closing the page. What each step records is described in [What participants see](participant-view.md).
 

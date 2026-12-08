@@ -416,7 +416,7 @@ export const D = {
     'The command from the study’s config. Run it in the repository to compute the same curve again.',
   onDemandHeading: 'Run a small check',
   onDemandLead: (maxN, maxPoints, maxReps) =>
-    `Runs a rough power check on this server, a rough check only: it is not a basis for a sample size. Up to ${maxPoints} values of n from 20 to ${maxN}, up to ${maxReps} simulated studies per n, one run at a time, and a few runs per hour from one address. The largest run takes about 15 seconds. It is rough: read the intervals.`,
+    `Runs a power check on this server, a rough check only: it is not a basis for a sample size. Up to ${maxPoints} values of n from 20 to ${maxN}, up to ${maxReps} simulated studies per n, one run at a time, and a few runs per hour from one address. The largest run takes about 15 seconds. Read the intervals before trusting any point.`,
   fieldPowerEffect: 'True aid effect (points)',
   fieldPowerNs: 'Values of n (separated by commas)',
   fieldPowerReps: 'Simulated studies per n',

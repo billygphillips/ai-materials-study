@@ -6,12 +6,12 @@ export const S = {
   submit: 'Submit answer',
   sending: 'Sending…',
   sendingStatus: 'Sending your answer…',
-  chooseAnswer: 'Select one answer to continue.',
+  chooseAnswer: 'Choose an answer to continue.',
   answerAll: 'Answer every question to continue.',
   writeAnswer: 'Write an answer to continue.',
   sendFailed:
-    'Your answer could not be sent. Check your connection, then press the button again. ' +
-    'Pressing it again is safe: an answer is only counted once.',
+    'Your answer was not sent. Check your connection and press the button again; ' +
+    'it will only be counted once.',
   notAccepted: (detail) => `Your answer was not accepted: ${detail}`,
   refreshed: 'The page was out of date, so it has been refreshed. Please check your answer.',
   resumeFailed: 'Could not load your session.',
@@ -143,7 +143,7 @@ export const S = {
 
   // A live copy: what a visitor without a study link sees, and the researcher token prompt.
   liveNeutral:
-    'This server hosts research studies. If you are taking part in one, please open the link you were given.',
+    'This is a study server. If you are taking part in a study, use the link you were given.',
   researcherAccess: 'Researcher access',
   tokenHelp:
     'The studies on this copy and their dashboards need the researcher token set by whoever runs it. ' +

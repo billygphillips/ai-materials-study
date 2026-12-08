@@ -4,8 +4,9 @@ A new session picks where its attention item falls, its block order and its item
 (`engine/select.py`). The real app draws that seed at random, so a test that depends on the
 placement passes on some runs and fails on others. Here the n-th session started since the
 server came up gets seed BASE + n, so two runs of the same specs build the same sessions and a
-failure can be repeated. Set E2E_SEED_BASE to try other placements. Test infrastructure only:
-the app itself is not changed (`create_app` already takes a seed source).
+failure can be repeated. Set E2E_SEED_BASE to try other placements
+(CI uses its run number; the config prints the base).
+Test infrastructure only: the app itself is not changed (`create_app` already takes a seed source).
 """
 
 import itertools

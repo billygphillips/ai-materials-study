@@ -232,12 +232,12 @@ test('a send that fails is retried with the same answer and counted once', async
   })
   const submit = page.getByRole('button', { name: 'Submit answer' })
   await expect(submit).toBeDisabled()
-  await expect(page.getByText('Select one answer to continue.')).toBeVisible()
+  await expect(page.getByText('Choose an answer to continue.')).toBeVisible()
   await page.getByRole('radio').nth(1).check()
   await page.locator('#scratch').fill('first thoughts')
   await submit.click()
   await expect(page.getByRole('button', { name: 'Sending…' })).toBeDisabled()
-  await expect(page.getByRole('alert')).toContainText('could not be sent', { timeout: 15_000 })
+  await expect(page.getByRole('alert')).toContainText('was not sent', { timeout: 15_000 })
   await expect(submit).toBeEnabled()
   // Something happens in the page between the attempts; the retry must not change.
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
@@ -443,7 +443,9 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
   // Walk on: the panel follows each step, never shows answers, and the record is only the
   // latest of the current kind of step.
   let sawRecord = false
+  let sawItem = false
   const itemLists = []
+  const named = (data) => data.recorded.filter((r) => r.step === 'attention')
   for (let guard = 0; guard < 60; guard += 1) {
     const step = await stepOf(page)
     if (step === 'complete' || step === 'screened_out') break
@@ -454,6 +456,11 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
     const decisions = await panel.locator('ul.decisions li').allTextContents()
     expect(decisions.length).toBeGreaterThan(0)
     expect(decisions.join(' ')).not.toMatch(/better|worse|improve/i)
+    if (step === 'item') sawItem = true
+    if (!sawItem && explained.length > 0) {
+      // No puzzle has been answered yet, so the attention item cannot have a record.
+      expect(named(explained[explained.length - 1])).toHaveLength(0)
+    }
     if (step === 'item') {
       // Every puzzle shows the same list, so the attention item cannot be picked out.
       itemLists.push(decisions.join('|'))
@@ -500,7 +507,6 @@ test('explain mode: the switch, the panel at each step, and nothing about answer
   // The attention item is named once it has been answered, wherever it fell: the last answer
   // the route gave holds exactly one such record, and no earlier answer held more than one.
   await expect.poll(() => explained.length).toBeGreaterThan(0)
-  const named = (data) => data.recorded.filter((r) => r.step === 'attention')
   for (const data of explained) expect(named(data).length).toBeLessThanOrEqual(1)
   await expect.poll(() => named(explained[explained.length - 1]).length).toBe(1)
   // An item screen shows an attention record only under the earlier-step label (checked in the

@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router'
 import { api } from '../api.js'
 import TokenPrompt from '../components/TokenPrompt.jsx'
 import { useInstance } from '../instance.jsx'
@@ -12,6 +13,14 @@ export default function RootPage() {
   const { status, mode } = useInstance()
   const [authed, setAuthed] = useState(api.hasResearcherToken())
   const [notice, setNotice] = useState('')
+  const { setBare } = useOutletContext()
+  const showList = mode === 'demo' || (mode === 'live' && authed)
+
+  // Someone without a study link gets a bare app bar (the name only): no docs or GitHub links.
+  useEffect(() => {
+    setBare(status !== 'loading' && !showList)
+    return () => setBare(false)
+  }, [setBare, status, showList])
 
   // A 401 means the token is missing or wrong: forget it and go back to the neutral page.
   const onUnauthorized = useCallback(() => {
@@ -27,7 +36,7 @@ export default function RootPage() {
       </main>
     )
   }
-  if (mode === 'demo' || (mode === 'live' && authed)) {
+  if (showList) {
     return <StudiesPage onUnauthorized={onUnauthorized} />
   }
   return (

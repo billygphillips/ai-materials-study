@@ -58,7 +58,8 @@ Commit and push work in progress on its branch (`wip:` commits are fine), and up
 ## Branches
 - `main` is always deployable. No direct commits to `main`: the "protect main" ruleset requires a pull request. Passing CI becomes a required status check once issue #8 (A7) is done.
 - Branch names: `feat/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `chore/<short-name>`, `test/<short-name>`.
-- Branch from an up-to-date `main`; keep branches short-lived (merge within a day).
+- Branch from `origin/main` (after `git fetch origin`), not from a local `main` that may be behind; keep branches short-lived (merge within a day).
+- Merge from the main checkout, or remove the branch's worktree first. `gh pr merge --delete-branch` run inside a worktree tries to switch to `main` and delete the branch that is checked out there, which fails or leaves the branch behind.
 
 ## Commits
 Conventional Commits, imperative mood, one logical change each:

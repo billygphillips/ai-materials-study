@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#96, web and docs items)
+- Done (branch `fix/web-docs-followups`): Playwright 1.65.2 (CI runner is Ubuntu 26.04; the iframe e2e test needs `--disable-features=LocalNetworkAccessChecks`); bare live root page; focus ring room on the app name; style-guide submit hint and failure line; stacked aid-arm comparison table on phones; Power intro tidied; e2e seed base per CI run (`GITHUB_RUN_NUMBER`) printed, attention record asserted absent before the first puzzle is answered; docs items (architecture, WORKFLOW Branches, agent skill, overview, participant view, quick start, limitations). Already done on main: the arms CI/Holm column note.
+- Not done: a by-type table at 390px still scrolls sideways; the API-level practice-row test (tests/).
+- Next: #96 stays open for the remaining items.
+
+### Earlier session (#139 and #96 backend)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#139, #96)
 - Done (branch `fix/backend-followups`): #139 and the #96 backend items (see CHANGELOG and the PR): arms records per arm, `/api/studies` cached libraries, setting names in startup errors, stable 409 code (small web change), live agent start limit, run lock over analysis and 503 refunds, Setup answer cached, live researcher reads exempt, one withheld constant, power 409 for a stale curve, redirect port 0, completion-codes refusal, demo-dataset refusal, `cli power` flags and help, quieter TestClient import, Caddy method and path in the error line, Postgres service in CI, docs deploy retry, models docstring, recovery and model_fields test fixes.
 - Not done: see the PR list of skipped items.

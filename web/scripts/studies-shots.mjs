@@ -56,7 +56,7 @@ for (const vp of VIEWPORTS) {
       : r.fulfill({ status: 401, json: { detail: 'A researcher token is needed.' } }),
   )
   await page.goto(options.base)
-  await page.getByText('This server hosts').waitFor()
+  await page.getByText('This is a study server').waitFor()
   await page.screenshot({ path: join(options.out, `live-neutral-${vp.name}.png`), fullPage: true })
   await page.getByRole('button', { name: 'Researcher access' }).click()
   await page.getByLabel('Researcher token').fill('nope')
