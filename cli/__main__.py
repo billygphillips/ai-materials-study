@@ -1,5 +1,6 @@
 """Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`,
-`demo-dataset`, `completion-codes`, `cleanup-demo`, `config-reference` and `design-tables`.
+`demo-dataset`, `completion-codes`, `cleanup-demo`, `config-reference`, `design-tables`,
+`llm-run`, `llm-import` and `llm-compare`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
@@ -21,6 +22,7 @@ from analysis.power import arms_power_curve, default_grid, power_curve
 from analysis.power_plan import PowerAssumptions, write_params
 from analysis.secondary import has_arms, secondary_analysis
 from analysis.simulate import SimParams, params_json, simulate_file
+from cli.llm import add_parsers as add_llm_parsers
 from engine.config import ConfigError, config_json_schema, load_config
 from engine.config_reference import PAGE_PATH, render_reference
 from engine.design_tables import PAGE_PATH as DESIGNS_PAGE_PATH
@@ -662,6 +664,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--check", action="store_true", help="write nothing; fail if the tables are out of date"
     )
     tables.set_defaults(func=_design_tables)
+    add_llm_parsers(sub)
     return parser
 
 

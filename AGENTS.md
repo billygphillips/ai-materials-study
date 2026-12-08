@@ -47,11 +47,14 @@ uv run python -m cli bots config/strategy_demo.yaml --n 20 # scripted bots throu
 uv run python -m cli demo-dataset --database-url sqlite:///demo_dataset.db  # shared demo dataset (simulated people + bot runs) into a NEW SQLite file; never the live database
 uv run python -m cli cleanup-demo --dry-run   # count (or, without --dry-run, delete) demo-visitor sessions older than 24 hours; never live data or the shared dataset
 uv run python -m cli config-reference            # regenerate docs-site/docs/config-reference.md after changing engine/config.py (CI runs it with --check)
+uv run python -m cli llm-run --study strategy_demo --dry-run --show-prompts  # language-model participants: prompts and counts, no call, no key (a real run needs a key, an API and Billy's OK to spend)
+uv run python -m cli llm-import --record tests/fixtures/llm_run_fake.json --config config/strategy_demo.yaml --database-url sqlite:///recorded.db  # replay a recorded run (the fixture is a FAKE model)
+uv run python -m cli llm-compare --study strategy_demo --database-url sqlite:///study.db  # people next to each model group, labelled, never pooled
 uv run python -m cli design-tables         # regenerate the balance tables in docs-site/docs/designs.md after changing engine/design.py or a demo config (CI runs it with --check)
 # Planned (not built yet):
 uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 ```
-(`validate`, `schema`, `simulate`, `analyze`, `power`, `bots`, `demo-dataset`, `cleanup-demo`, `config-reference` and `design-tables` exist; the commands under "Planned" are the target interface. Update this list if they change.)
+(`validate`, `schema`, `simulate`, `analyze`, `power`, `bots`, `demo-dataset`, `cleanup-demo`, `config-reference`, `design-tables`, `llm-run`, `llm-import` and `llm-compare` exist; the commands under "Planned" are the target interface. Update this list if they change.)
 
 ## How to create a new study (for researchers and agents)
 If you are setting up a study for a researcher, follow `.agents/skills/study-setup/SKILL.md` (rules, steps, which commands to run). It is also published on the docs site; the steps below are the short version.
