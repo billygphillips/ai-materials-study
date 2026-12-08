@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from api.cleanup import cleanup_loop
 from api.db import make_engine
+from api.demo_dataset import start_background_load
 from api.middleware import BodySizeLimitMiddleware
 from api.ratelimit import SlidingWindowLimiter
 from api.routes_agent import router as agent_router
@@ -40,10 +41,14 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Old demo data is deleted at startup and then periodically (api/cleanup.py).
         task = asyncio.create_task(cleanup_loop(app, settings.demo_cleanup_interval_minutes * 60))
+        # The shared demo dataset is loaded in the background, after the app accepts requests.
+        load_task = start_background_load(app)
         try:
             yield
         finally:
             task.cancel()
+            if load_task is not None:
+                load_task.cancel()
 
     app = FastAPI(title="StudyRig API", version=settings.app_version, lifespan=lifespan)
     engine = make_engine(settings.database_url)

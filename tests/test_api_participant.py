@@ -1010,3 +1010,41 @@ def test_explain_decisions_use_the_session_state_for_a_chosen_condition(api: Api
         text = " ".join(data["decisions_by_kind"]["instructions"])
         assert ("was chosen" in text) is expect_chosen
         assert ("not a choice made by the participant" in text) is not expect_chosen
+
+
+def _fill_with_shared(api: Api, study: str, n: int) -> None:
+    """Store `n` sessions of the shared demo dataset for the study (as the startup load does)."""
+    config, cells = load(study)
+    with api.db() as db, db.begin():
+        row = repo.create_study(db, config, root=ROOT, now=T0)
+        for i in range(n):
+            state = make_state(config, assign(cells, i, config=config).cell, i, root=ROOT, now=T0)
+            session, _token = repo.create_session(
+                db,
+                row,
+                state,
+                participant_id=f"shared-{i}",
+                experiment_id="e",
+                participant_type="simulated",
+                now=T0,
+            )
+            session.shared_dataset = True
+
+
+def test_a_demo_cap_ignores_the_shared_dataset(api: Api) -> None:
+    _fill_with_shared(api, "strategy_demo", 3)
+    set_caps(api, "strategy_demo", max_sessions=2)
+    assert api.start(participant_id="a").status_code == 201
+    assert api.start(participant_id="b").status_code == 201
+    assert api.start(participant_id="c").status_code == 409  # visitors fill the cap, not the data
+
+
+def test_a_live_cap_counts_every_session(api: Api) -> None:
+    _fill_with_shared(api, "strategy_demo", 2)
+    loaded = api.app.state.studies["strategy_demo"]
+    live = loaded.config.model_copy(
+        update={"mode": "live", "caps": Caps(max_sessions=2, starts_per_ip_per_hour=100)}
+    )
+    api.app.state.studies["strategy_demo"] = type(loaded)(live, loaded.cells, loaded.study_pk)
+    full = api.start(participant_id="a")
+    assert full.status_code == 409 and "full" in full.json()["detail"]

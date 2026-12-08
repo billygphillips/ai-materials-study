@@ -14,6 +14,7 @@ import os
 import random
 import secrets
 import sqlite3
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -53,35 +54,34 @@ class AllowAll:
 def _create_app(settings: Settings, clock, session_seed):  # noqa: ANN001, ANN202
     """`api.main.create_app`, imported without side effects on any real database.
 
-    Importing `api.main` builds the module-level `app` from the environment. If the shell
-    points DATABASE_URL (and STUDY_CONFIGS) at a deployed database, that import would register
-    studies in it. So the import happens with throwaway values, then they are put back."""
-    saved = {k: os.environ.get(k) for k in ("DATABASE_URL", "STUDY_CONFIGS")}
-    os.environ["DATABASE_URL"], os.environ["STUDY_CONFIGS"] = "sqlite://", ""
-    try:
-        from api.main import create_app
-    finally:
-        for key, value in saved.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
+    Importing `api.main` for the first time builds the module-level `app` from the environment.
+    If the shell points DATABASE_URL (and STUDY_CONFIGS) at a deployed database, that import
+    would register studies in it. So a first import (the command line) happens with throwaway
+    values, then they are put back. Inside the running API the module is already imported, so
+    nothing in the environment is touched (another thread could see it)."""
+    if "api.main" not in sys.modules:
+        saved = {k: os.environ.get(k) for k in ("DATABASE_URL", "STUDY_CONFIGS")}
+        os.environ["DATABASE_URL"], os.environ["STUDY_CONFIGS"] = "sqlite://", ""
+        try:
+            import api.main  # noqa: F401
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+    from api.main import create_app
+
     return create_app(settings, clock=clock, session_seed=session_seed)
 
 
 def migrate(database_url: str) -> None:
-    """Create or update the database schema with the real migrations."""
+    """Create or update the database schema with the real migrations. The URL is passed to
+    Alembic directly (api/migrations/env.py), not through the environment."""
     config = Config()
     config.set_main_option("script_location", str(ROOT / "api" / "migrations"))
-    previous = os.environ.get("DATABASE_URL")
-    os.environ["DATABASE_URL"] = database_url  # api/migrations/env.py reads it
-    try:
-        command.upgrade(config, "head")
-    finally:
-        if previous is None:
-            del os.environ["DATABASE_URL"]
-        else:
-            os.environ["DATABASE_URL"] = previous
+    config.attributes["database_url"] = database_url
+    command.upgrade(config, "head")
 
 
 @dataclass
@@ -118,6 +118,10 @@ def make_app(
         study_configs=",".join(configs),
         study_root=str(study_root),
         agent_token=token,
+        load_demo_dataset=False,  # the builder fills this database itself
+        # Not the deployment's mode: the bots have no proxy header, so `header` would log a
+        # warning and use up the one-warning-per-process flag real visitors rely on.
+        client_ip_mode="direct",
     )
     app = _create_app(settings, clock.now, session_seed)
     if unlimited_starts:
@@ -307,4 +311,5 @@ def build_demo_dataset(
         for report in session_reports(api, study_id):
             counts[report.participant_type] = counts.get(report.participant_type, 0) + 1
         summary[study_id] = counts
+    api.app.state.engine.dispose()  # type: ignore[attr-defined]  # close the file handle
     return summary

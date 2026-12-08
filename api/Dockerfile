@@ -26,6 +26,8 @@ COPY api ./api
 # `docker` CI job starts the image to catch a missing one.
 COPY engine ./engine
 COPY analysis ./analysis
+# The scripted bots and the demo dataset builder, which the API runs at startup (api/demo_dataset.py).
+COPY agents ./agents
 COPY config ./config
 COPY materials ./materials
 COPY aids ./aids

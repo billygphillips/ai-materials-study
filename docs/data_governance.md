@@ -30,7 +30,7 @@ The participant allowlist (`participants.allowlist` or `allowlist_file`) holds t
 Participants are told not to type personal details.
 
 All of it is in the database named by `DATABASE_URL` (managed Postgres on the Render deployment).
-The shared demo dataset is a separate SQLite file built by `cli demo-dataset`.
+The shared demo dataset (invented simulated people and labelled scripted bots, no real data) is built by the same code as `cli demo-dataset` and, on a demo copy, loaded into this database by the API when it starts (once per study version; `LOAD_DEMO_DATASET=false` turns it off; see `docs/deploy.md`). It is never loaded for a `mode: live` study.
 
 ## Retention
 
@@ -45,7 +45,8 @@ What is never deleted by this job:
 
 - sessions in a `live` study;
 - the shared demo dataset (simulated people and scripted-bot sessions, marked `shared_dataset`),
-  including the undeclared bots, which are stored as `human_demo` like a visitor;
+  including the undeclared bots, which are stored as `human_demo` like a visitor (it is loaded
+  by the API at startup and stays in the database, and does not count towards a demo's cap);
 - other participant types (`human`, `bot`, `llm_agent`, `simulated`) outside that dataset.
 
 The cleanup runs when the API starts and then every 15 minutes (`DEMO_CLEANUP_INTERVAL_MINUTES`),
