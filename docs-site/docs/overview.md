@@ -37,9 +37,9 @@ There are three levels.
 
 ## Can I test language models as well as people?
 
-Not yet. Running language models through a study is planned (issue #70 in the repository) and no runner exists today. What exists is the groundwork. Every session is stored with a participant type (`human`, `human_demo`, `simulated`, `bot` or `llm_agent`), results are split by type and never pooled, and there is a separate token-protected route for declared agents, which the scripted bots use. See [Testing language models as participants](llm-participants.md) for the plan.
+Yes, from your own machine. A local command (`python -m cli llm-run`) takes a study through the agent route with a model from Anthropic or from any provider that speaks the Chat Completions format (OpenAI, OpenRouter, or a local server such as Ollama). The model sees the same tasks and aids as text, the server scores its answers, and its sessions are labelled `llm_agent` with the model and settings, never pooled with people's. The public site never calls a model provider. A result describes that model and those settings, not people. See [Testing language models as participants](llm-participants.md) for providers, caps, costs, keys and limits.
 
-Today you can run people, and you can test the pipeline with simulated people and scripted bots. Those are not a substitute for real participants or for models.
+You can also run people, and you can test the pipeline with simulated people and scripted bots. Those are not a substitute for real participants or for models.
 
 ## Will it run my design?
 

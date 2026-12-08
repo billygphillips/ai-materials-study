@@ -122,6 +122,7 @@ SESSION_COLUMNS: tuple[Column, ...] = (
     _table("started_at", "timestamp (UTC)", "created_at"),
     _table("ended_at", "timestamp (UTC)"),
     _table("git_commit", "text"),
+    _table("agent_info", "JSON text"),
     _model("comprehension_attempts", "integer", SessionState),
     _model("scored_items", "integer", QualityReport),
     _text("correct_items", "integer", "Scored items answered correctly."),
@@ -364,6 +365,7 @@ def _session_row(judged: Judged) -> dict[str, Any]:
         "started_at": row.created_at,
         "ended_at": row.ended_at,
         "git_commit": row.git_commit,
+        "agent_info": json.dumps(row.agent_info, sort_keys=True) if row.agent_info else None,
     }
     if state is not None and verdict is not None:
         scored = [r for r in state.responses if r.step_kind == "item" and r.correct is not None]
@@ -591,6 +593,7 @@ def build_bundle(
     counts: dict[str, dict[str, int]] = {}
     hashes: set[str] = set()
     unverdicted = 0
+    llm_settings: set[str] = set()
 
     def session_rows() -> Iterator[dict[str, Any]]:
         nonlocal unverdicted
@@ -601,6 +604,8 @@ def build_bundle(
                 unverdicted += 1
             else:
                 hashes.add(judged.state.config_hash)
+            if judged.row.agent_info:
+                llm_settings.add(json.dumps(judged.row.agent_info, sort_keys=True))
             yield _session_row(judged)
 
     ids = select(StudySession.id).where(StudySession.study_id == study_id)
@@ -692,6 +697,9 @@ def build_bundle(
         "git_commit": git_commit,
         "engine_version": engine.__version__,
         "sessions_by_participant_type_and_status": counts,
+        # Each distinct provider/model/settings record of a language-model session; results
+        # describe these models and settings, not people. Never holds a key.
+        "language_model_settings": [json.loads(x) for x in sorted(llm_settings)],
         "sessions_without_a_quality_verdict": unverdicted,
         "file_sha256": dict(sorted(bundle.sha256.items())),
     }

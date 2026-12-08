@@ -26,6 +26,16 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - Not done: TLS (Caddy certificates) not tested, it needs a real domain; the nginx and Traefik settings come from their documentation, not a test with those proxies; no off-machine backup automation.
 - Next: the remaining docs pages (#66, ...), then #75.
 
+### Earlier session (#70)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#70)
+- Done (branch `feat/llm-participants`): language models as participants, everything except the real recorded run. Runner `agents/llm_participant.py` and `cli llm-run` (`--provider anthropic|openai_compatible`, `--model`, `--base-url`, `--api-key-env`, `--context session|item`, caps, `--dry-run`, `--record`), provider clients over httpx in `agents/llm_providers/` (no SDK, lockfile unchanged), prompts built from the public state (`agents/llm_prompts.py`, with a test against the web step components), agent starts may be `llm_agent` with `agent_info` provenance (migration 0010; `sessions.csv` `agent_info`, `provenance.json` `language_model_settings`), record files and `cli llm-import`, `cli llm-compare` (`analysis/compare.py`), a FAKE-model fixture `tests/fixtures/llm_run_fake.json`, tests with fake transports only, docs page `docs-site/docs/llm-participants.md`, decision in `docs/architecture.md`, learning note D5.
+- Review fixes (#133): hard token cap, retries with backoff and a clean finish after errors, key scrubbing before cutting and in replies, temperature only when given, comprehension retry shown as on screen with a two-way field test, `llm-compare` shows started/counted/screened-out/stopped per group (tests), an unreadable answer stops only that session, plain http refused off this machine, agent skill gains an optional `llm-run --dry-run` step.
+- Not done: the real recorded run (needs Billy's OK, a key and a small spend; procedure in the docs page, "Recording a real run"); no dashboard page for the comparison (CLI only); no browser-operating agent mode. No real model call was ever made.
+- Next: Billy's OK for the real run, then add it to the demo; #72, the other docs pages, follow-ups on #96.
+
+
+### Earlier session (#62 agent guide)
+
 ### Earlier session (#130)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#130)
 - Done (branch `fix/tour-deep-links`): `?tour=N` opens at step N from any section, fresh browser and reload (root cause: the first-visit rule in `DashboardLayout.jsx` fired when the tour moved to Results; a `?tour` link now marks the tour as seen). the fix no longer depends on storage (`tour.step === null` guard) and every storage access is safe (`web/src/storage.js`; a blocked `window.sessionStorage` used to blank the app). Results lead corrected (simulated participants only; collected sessions are in Data). e2e loops over all 11 steps in fresh contexts from all six sections, also with throwing storage; learning note E5.
