@@ -26,6 +26,12 @@ Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Doc
 - Not done: the planned comparisons are not computed on stored sessions in Data (only listed); `render.yaml` still does not list `arms_demo`; the docs-site has no dashboard walkthrough page; the secondary logistic model still pools arms (CLI only).
 - Next: #55, #72, the docs pages, follow-ups on #96.
 
+### Earlier session (#65)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#65)
+- Done (branch `docs/home-overview`): docs home page (`docs-site/src/pages/index.js`: description, note that language-model participants are planned, five cards with the demo card opening `strategy_demo`'s dashboard at `?tour=1`) and `docs-site/docs/overview.md` (the thirteen questions, each checked against the code; claims listed in the PR); CHANGELOG. Checked at 1440px and 390px in a local build, no sideways scroll. Docs only: no learning note.
+- Not done: pages linked from the Overview that are still stubs say nothing more than their titles; `arms_demo` is not on the public demo (`render.yaml`), and the Overview says so; no prices are quoted, the Overview points to `docs/deploy.md`.
+- Next: the remaining docs pages (#61, #66, ...).
+
 ### Earlier session (#60)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#60)
 - Done (branch `docs/config-reference`): the generated config reference (review round 1: arms rules corrected, live notes for the strict quality profile, session cap, API refusal and secrets, a behavioural test per note and rule, narrower tables). `engine/config_reference.py` renders `docs-site/docs/config-reference.md` (the existing stub and sidebar entry; links unchanged) from the Pydantic models and JSON Schema; `cli config-reference [--check]`; `--check` runs in the `python` CI job; tests in `tests/test_config_reference.py` (page current, every schema field documented, anchors, MDX escaping, live notes name real fields and match the launch guard); docs-site build passes and the page scrolls sideways at 390px; CHANGELOG; learning note F1. The live-mode notes and the "rules across fields" list are written by hand in the generator (the models cannot say them); a test checks the fields they name exist.
