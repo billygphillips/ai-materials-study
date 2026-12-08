@@ -233,14 +233,15 @@ def create_session(
     return row, token
 
 
-def count_sessions(db: Session, study_id: str) -> int:
-    """How many sessions exist for this study id, across all config versions (for the cap)."""
-    return (
-        db.scalar(
-            select(func.count()).select_from(StudySession).where(StudySession.study_id == study_id)
-        )
-        or 0
-    )
+def count_sessions(db: Session, study_id: str, *, exclude_shared: bool = False) -> int:
+    """How many sessions exist for this study id, across all config versions (for the cap).
+
+    A demo copy passes `exclude_shared`: the shared demo dataset stays for good, so counting it
+    would take room from the visitors the cap is for."""
+    query = select(func.count()).select_from(StudySession).where(StudySession.study_id == study_id)
+    if exclude_shared:
+        query = query.where(StudySession.shared_dataset.is_(False))
+    return db.scalar(query) or 0
 
 
 def load_session_by_token(db: Session, token: str) -> StudySession | None:

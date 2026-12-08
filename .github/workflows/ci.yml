@@ -110,16 +110,48 @@ jobs:
             ams-api
       - name: Health, database and a dashboard route answer
         run: |
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 2; done
+          # Stop early if the container exited (a crash on start), instead of waiting it out.
+          for i in $(seq 1 30); do
+            if [ "$(docker inspect -f '{{.State.Running}}' api)" != "true" ]; then
+              echo "the api container exited"; exit 1
+            fi
+            curl -fsS http://127.0.0.1:8000/health && break
+            sleep 2
+          done
           curl -fsS http://127.0.0.1:8000/health/db
           curl -fsS -o /dev/null http://127.0.0.1:8000/api/studies
           curl -fsS -o /dev/null http://127.0.0.1:8000/api/studies/strategy_demo/setup
+          curl -fsS -o /dev/null http://127.0.0.1:8000/api/studies/strategy_demo/design
+          curl -fsS -o /dev/null http://127.0.0.1:8000/api/studies/strategy_demo/data
           curl -fsS -o /dev/null http://127.0.0.1:8000/api/studies/strategy_demo/export
           curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' \
             -d '{"n":40,"seed":1,"aid_effect_pp":10}' \
             http://127.0.0.1:8000/api/studies/strategy_demo/simulation
           # The stored power curve must be in the image (analysis/power_results).
           curl -fsS http://127.0.0.1:8000/api/studies/strategy_demo/power | grep -q '"source":"precomputed"'
+      - name: The shared demo dataset is loaded in the background and the Data route shows it
+        run: |
+          # The API loads it after it starts (some seconds). It is waited for in the database,
+          # not through the Data route, which allows only 30 reads an hour from one address.
+          # health must stay up meanwhile. Stop early if the container exited.
+          loaded=0
+          for i in $(seq 1 90); do
+            if [ "$(docker inspect -f '{{.State.Running}}' api)" != "true" ]; then
+              echo "the api container exited"; exit 1
+            fi
+            curl -fsS -o /dev/null http://127.0.0.1:8000/health
+            loaded=$(docker run --rm --network host -e PGPASSWORD=ci postgres:16 \
+              psql -h 127.0.0.1 -U postgres -d ams -Atc \
+              "select count(distinct study_id) from sessions where shared_dataset" || echo 0)
+            [ "$loaded" = "2" ] && break
+            sleep 2
+          done
+          [ "$loaded" = "2" ] || { echo "the demo dataset was not loaded"; exit 1; }
+          for study in strategy_demo hints_demo; do
+            n=$(curl -fsS http://127.0.0.1:8000/api/studies/$study/data | jq '[.sessions[].total] | add // 0')
+            echo "$study: $n sessions in the Data route"
+            [ "$n" -gt 0 ]
+          done
       - name: Server log
         if: always()
         run: docker logs api
