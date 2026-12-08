@@ -553,6 +553,17 @@ def test_a_simulation_can_give_arms_different_true_effects_and_refuses_unknown_a
         SimParams(arm_effects_pp={NO_AID: 5})
 
 
+def test_arm_records_carry_the_effect_per_arm_and_no_pooled_default():
+    # Issue #139: unequal arm effects (12 and 4) used to print the default 10 as the pooled truth.
+    config = arms_config()
+    sim, frame = sim_frame(config, 20, 4, effects={"ai_strategy": 12.0, "generic_tip": 4.0})
+    for record in sim.records:
+        assert record.true_arm_effects_pp == {"ai_strategy": 12.0, "generic_tip": 4.0}
+        assert record.true_effect_pp is None
+    assert frame["true_effect_pp"].isna().all()
+    assert analyze(frame, n_boot=20)["true_effect_pp"].isna().all()
+
+
 # ---------------------------------------------------------------- power
 
 
