@@ -8,6 +8,8 @@
 // - Submitting an answer can be retried safely: the retry sends the same revision and payload,
 //   and the API answers a repeated submit with the same state (it is counted once).
 
+import { sessionStore } from './storage.js'
+
 const TOKEN_KEY_PREFIX = 'studyrig.token.'
 
 // Status codes that mean "the server or the network in between had a hiccup".
@@ -73,7 +75,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 export function createApiClient({
   baseUrl = import.meta.env?.VITE_API_URL,
   fetchFn = (...args) => globalThis.fetch(...args),
-  storage = globalThis.sessionStorage,
+  storage = sessionStore(),
   retryDelaysMs = [500, 1500],
 } = {}) {
   // A trailing slash is stripped because Render URLs may be pasted with one.
