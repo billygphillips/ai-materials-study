@@ -60,6 +60,10 @@ jobs:
           cache: npm
           cache-dependency-path: docs-site/package-lock.json
       - run: npm ci
+      # The agent skill page is generated from .agents/skills/study-setup/SKILL.md (the only copy). This fails if the
+      # source is missing or changed shape, or if the generated page does not hold the file's last line.
+      - run: node scripts/sync-skill.mjs
+      - run: grep -qF "$(tail -n 1 ../.agents/skills/study-setup/SKILL.md)" docs/study-setup-skill.md
       - run: npm run build
 
   # A browser walks a whole session in each demo study against a local API (about a minute).
