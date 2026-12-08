@@ -1,0 +1,8 @@
+{
+  "study": "arms_demo",
+  "cells": [
+    {"id": "c01", "blocks": [["truth_chain", "ai_strategy"], ["swap_tracking", "generic_tip"], ["order_deduction", "no_aid"]]},
+    {"id": "c02", "blocks": [["swap_tracking", "no_aid"], ["order_deduction", "ai_strategy"], ["truth_chain", "generic_tip"]]},
+    {"id": "c03", "blocks": [["order_deduction", "generic_tip"], ["truth_chain", "no_aid"], ["swap_tracking", "ai_strategy"]]}
+  ]
+}

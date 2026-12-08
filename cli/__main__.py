@@ -1,5 +1,5 @@
 """Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`,
-`demo-dataset`, `completion-codes`, `cleanup-demo` and `config-reference`.
+`demo-dataset`, `completion-codes`, `cleanup-demo`, `config-reference` and `design-tables`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
@@ -23,6 +23,8 @@ from analysis.secondary import has_arms, secondary_analysis
 from analysis.simulate import SimParams, params_json, simulate_file
 from engine.config import ConfigError, config_json_schema, load_config
 from engine.config_reference import PAGE_PATH, render_reference
+from engine.design_tables import PAGE_PATH as DESIGNS_PAGE_PATH
+from engine.design_tables import render_tables, splice
 from engine.state import StateError
 from engine.validate import validate_study
 
@@ -59,6 +61,24 @@ def _config_reference(args: argparse.Namespace) -> int:
         return 0
     page.write_text(text, encoding="utf-8")
     print(f"OK  config reference -> {page}")
+    return 0
+
+
+def _design_tables(args: argparse.Namespace) -> int:
+    page = Path(args.page)
+    current = page.read_text(encoding="utf-8")
+    text = splice(current, render_tables())
+    if args.check:
+        if current != text:
+            print(
+                f"ERROR  the balance tables in {page} are stale: run "
+                "`uv run python -m cli design-tables` and commit the result"
+            )
+            return 1
+        print(f"OK  the balance tables in {page} are current")
+        return 0
+    page.write_text(text, encoding="utf-8")
+    print(f"OK  balance tables -> {page}")
     return 0
 
 
@@ -629,6 +649,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--check", action="store_true", help="write nothing; fail if the page is out of date"
     )
     ref.set_defaults(func=_config_reference)
+    tables = sub.add_parser(
+        "design-tables",
+        help="write the balance tables of the demo configs into the designs page (or --check)",
+    )
+    tables.add_argument(
+        "--page",
+        default=DESIGNS_PAGE_PATH,
+        help=f"page holding the marker comments (default: {DESIGNS_PAGE_PATH})",
+    )
+    tables.add_argument(
+        "--check", action="store_true", help="write nothing; fail if the tables are out of date"
+    )
+    tables.set_defaults(func=_design_tables)
     return parser
 
 

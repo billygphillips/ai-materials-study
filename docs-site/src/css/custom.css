@@ -192,3 +192,75 @@
 .docs-doc-id-config-reference .markdown table th {
   white-space: nowrap;
 }
+
+/* Counterbalancing diagram (src/components/CounterbalanceDiagram.js). One colour set per
+   theme; the arm is also written in each box, so colour is never the only cue. */
+:root {
+  --cb-text: #111418;
+  --cb-ai-fill: #d6e8fa;
+  --cb-ai-stroke: #1565c0;
+  --cb-tip-fill: #fde6c8;
+  --cb-tip-stroke: #b45309;
+  --cb-none-fill: #f2f2f2;
+  --cb-none-stroke: #6b7280;
+}
+[data-theme='dark'] {
+  --cb-text: #e6e8eb;
+  --cb-ai-fill: #12365c;
+  --cb-ai-stroke: #64b5f6;
+  --cb-tip-fill: #4a2f0d;
+  --cb-tip-stroke: #ffb74d;
+  --cb-none-fill: #2a2d31;
+  --cb-none-stroke: #9aa0a6;
+}
+.cb-figure {
+  margin: 1.5rem 0;
+}
+.cb-svg {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+}
+.cb-text {
+  fill: var(--cb-text);
+  font-size: 13px;
+  font-family: var(--ifm-font-family-base);
+}
+.cb-head {
+  font-weight: 700;
+}
+.cb-arm {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12px;
+}
+.cb-box {
+  stroke-width: 1.5;
+}
+.cb-ai .cb-box {
+  fill: var(--cb-ai-fill);
+  stroke: var(--cb-ai-stroke);
+}
+.cb-tip .cb-box {
+  fill: var(--cb-tip-fill);
+  stroke: var(--cb-tip-stroke);
+}
+.cb-none .cb-box {
+  fill: var(--cb-none-fill);
+  stroke: var(--cb-none-stroke);
+  stroke-dasharray: 5 3;
+}
+.cb-figure figcaption {
+  font-size: 0.9rem;
+  color: var(--cb-text);
+  margin-top: 0.5rem;
+}
+
+/* On a phone, tables scroll sideways inside the page; a minimum column width keeps the text
+   from breaking into one word per line. */
+@media (max-width: 996px) {
+  .markdown table th,
+  .markdown table td {
+    min-width: 8.5rem;
+  }
+}

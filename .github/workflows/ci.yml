@@ -25,6 +25,8 @@ jobs:
       - run: uv run pytest
       # The docs page is generated from the config models; fail if the committed copy is stale.
       - run: uv run python -m cli config-reference --check
+      # The balance tables on the designs page are generated from the demo configs.
+      - run: uv run python -m cli design-tables --check
 
   # The job id `web` becomes a required status check; do not rename it.
   web:
