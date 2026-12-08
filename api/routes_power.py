@@ -66,6 +66,13 @@ RULE_ARMS = (
     "Power is the share of simulated studies that do."
 )
 
+# Drafted text, listed on tracking issue #69.
+STALE_CURVE = (
+    "The stored power curve has a comparison, '{name}', that this study's config no longer "
+    "plans. The curve is out of date: rerun the Reproduce command in the config and replace "
+    "the files in analysis/power_results."
+)
+
 router = APIRouter(
     prefix="/api/studies/{study_id}",
     tags=["researcher"],
@@ -336,10 +343,14 @@ def precomputed(loaded: LoadedStudy, root: str, notes: PowerNotes) -> PowerRespo
     out = []
     for name, group in by_contrast.groupby("contrast", sort=False):
         group = group.sort_values("n")
+        if str(name) not in kinds:
+            # The stored curve is older than the config's planned comparisons: say so (a guess
+            # at its kind would label a number wrongly) instead of failing with a 500.
+            raise HTTPException(status_code=409, detail=STALE_CURVE.format(name=name))
         out.append(
             _series(
                 str(name),
-                kinds[str(name)],  # a name the config does not plan is an error, not a guess
+                kinds[str(name)],
                 float(truth.get(str(name), group["true_pp"].iloc[0])),
                 _points(group, reps, powers=group["power"]),
                 planned,
