@@ -28,8 +28,8 @@ study should check its provider's log retention and set it to match the study's 
 
 On your own server (`docker-compose.prod.yml`, `docs/deploy.md` "Self-hosting with Docker"):
 the API's access log is off; the bundled Caddy writes no access log and its error log is
-filtered so no client address, URI or query string, cookie or other header is written (a failed
-proxy call logs only the error text, status and duration); Caddy's admin endpoint, which would
+filtered so no client address, query string, cookie or other header is written (a failed
+proxy call logs the error text, status, duration, and the request's method and path); Caddy's admin endpoint, which would
 log requests, is off. Docker keeps each service's log in a rotated file (10 MB times 3). What the
 stack cannot control: the operating system, firewall, SSH, any proxy or load balancer you put in
 front of it, and your institute's network, which may log addresses. Database backups hold the
