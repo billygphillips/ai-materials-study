@@ -587,29 +587,74 @@ test('Power at 390px: nothing scrolls the page sideways, the command scrolls on 
 // #130: ?tour=N must open at step N from any section, in a browser with no stored tour state,
 // and again after a reload. Each step gets a fresh context (so sessionStorage is empty).
 const TOUR_STEP_COUNT = 11
-for (const section of ['design', 'setup']) {
-  test(`?tour=N from /${section} opens at step N in a fresh browser, and after a reload`, async ({
-    browser,
-  }, testInfo) => {
-    const baseURL = testInfo.project.use.baseURL
-    for (let n = 1; n <= TOUR_STEP_COUNT; n += 1) {
-      const context = await browser.newContext({ baseURL })
-      const page = await context.newPage()
-      const label = `Guided tour · step ${n} of ${TOUR_STEP_COUNT}`
-      await page.goto(`/studies/strategy_demo/${section}?tour=${n}`)
-      await expect(page.getByText(label)).toBeVisible()
-      await expect(page).not.toHaveURL(/tour=/)
-      // Reloading the same link opens the same step (the tab now remembers the tour has run).
-      await page.goto(`/studies/strategy_demo/${section}?tour=${n}`)
-      await expect(page.getByText(label)).toBeVisible()
-      await page.reload()
-      await expect(page.getByText(label).or(page.getByRole('dialog'))).toHaveCount(0)
-      await context.close()
+const SECTIONS = ['setup', 'design', 'data', 'results', 'power', 'export']
+const EMPTY_DATA = {
+  sessions: [],
+  config_hashes: ['abcdef123456'],
+  config_hash: 'abcdef123456',
+  version: '1',
+  study_id: 'strategy_demo',
+  data: 'demo',
+  accuracy: [],
+  mode: 'demo',
+  unreadable: 0,
+  reasons: [],
+  arms: [],
+  comparisons: [],
+  arm_accuracy: [],
+}
+const blockedStorage = {
+  'working storage': null,
+  'storage that throws on read and write': () => {
+    const refuse = () => {
+      throw new Error('blocked')
     }
-  })
+    Storage.prototype.getItem = refuse
+    Storage.prototype.setItem = refuse
+  },
+  'storage that cannot even be reached': () => {
+    Object.defineProperty(window, 'sessionStorage', {
+      get() {
+        throw new Error('blocked')
+      },
+    })
+  },
+}
+for (const [kind, init] of Object.entries(blockedStorage)) {
+  const sections = init ? ['design', 'setup', 'results'] : SECTIONS
+  for (const section of sections) {
+    for (let n = 1; n <= TOUR_STEP_COUNT; n += 1) {
+      test(`?tour=${n} from /${section} opens at step ${n} with ${kind}`, async ({
+        browser,
+      }, testInfo) => {
+        // A fresh context each time, so nothing is stored from an earlier visit.
+        const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL })
+        if (init) await context.addInitScript(init)
+        // The Data route allows 30 reads an hour per address, and step 9 shows that page in
+        // many of these tests, so it is answered here with an empty dataset.
+        await context.route('**/api/studies/*/data', (route) => route.fulfill({ json: EMPTY_DATA }))
+        const page = await context.newPage()
+        const label = `Guided tour · step ${n} of ${TOUR_STEP_COUNT}`
+        await page.goto(`/studies/strategy_demo/${section}?tour=${n}`)
+        await expect(page.getByText(label)).toBeVisible()
+        await expect(page).not.toHaveURL(/tour=/)
+        // The same link again opens the same step.
+        await page.goto(`/studies/strategy_demo/${section}?tour=${n}`)
+        await expect(page.getByText(label)).toBeVisible()
+        // With working storage a plain reload does not reopen the tour (it has been seen). With
+        // blocked storage nothing remembers that, so Design and Results may open it: not checked.
+        if (!init) {
+          await page.reload()
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+          await expect(page.getByRole('dialog')).toHaveCount(0)
+        }
+        await context.close()
+      })
+    }
+  }
 }
 
-test('without ?tour the tour opens on the first visit only (no ?tour)', async ({
+test('the tour opens by itself on the first visit only, and not again after End tour', async ({
   browser,
 }, testInfo) => {
   const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL })
@@ -624,5 +669,20 @@ test('without ?tour the tour opens on the first visit only (no ?tour)', async ({
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Design', level: 1 })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await context.close()
+})
+
+test('with sessionStorage unreachable the studies list and a participant session still work', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL })
+  await context.addInitScript(blockedStorage['storage that cannot even be reached'])
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.locator('table.studies tbody tr')).toHaveCount(3)
+  await page.goto('/s/hints_demo')
+  await page.getByLabel('Participant id').fill(`blocked-${Date.now()}`)
+  await page.getByRole('button', { name: 'Begin' }).click()
+  await expect(page.locator('main[data-step="consent"]')).toBeVisible()
   await context.close()
 })
