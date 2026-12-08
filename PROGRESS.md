@@ -22,7 +22,7 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 
 ## Last session
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#139, #96)
-- Done (branch `fix/backend-followups`): #139 and the #96 backend items (see CHANGELOG and the PR): arms records per arm, `/api/studies` cached libraries, setting names in startup errors, stable 409 code (small web change), live agent start limit, run lock over analysis and 503 refunds, Setup read limit, live researcher reads exempt, one withheld constant, power 409 for a stale curve, redirect port 0, completion-codes refusal, demo-dataset refusal, `cli power` flags and help, quieter TestClient import, Caddy method and path in the error line, Postgres service in CI, docs deploy retry, models docstring, recovery and model_fields test fixes.
+- Done (branch `fix/backend-followups`): #139 and the #96 backend items (see CHANGELOG and the PR): arms records per arm, `/api/studies` cached libraries, setting names in startup errors, stable 409 code (small web change), live agent start limit, run lock over analysis and 503 refunds, Setup answer cached, live researcher reads exempt, one withheld constant, power 409 for a stale curve, redirect port 0, completion-codes refusal, demo-dataset refusal, `cli power` flags and help, quieter TestClient import, Caddy method and path in the error line, Postgres service in CI, docs deploy retry, models docstring, recovery and model_fields test fixes.
 - Not done: see the PR list of skipped items.
 - Next: review of this PR; the remaining docs pages, then #75.
 

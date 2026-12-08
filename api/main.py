@@ -90,6 +90,7 @@ def create_app(
     app.state.start_limiter = SlidingWindowLimiter(window_seconds=3600)
     app.state.simulation_limiter = SlidingWindowLimiter(window_seconds=3600)
     app.state.read_limiter = SlidingWindowLimiter(window_seconds=3600)
+    app.state.setup_cache = {}  # api/routes_dashboard.py: the Setup answer per config and files
 
     # Added before CORS so CORS is the outer layer and a 413 still gets CORS headers.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)

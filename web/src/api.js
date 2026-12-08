@@ -12,10 +12,10 @@ import { sessionStore } from './storage.js'
 
 const TOKEN_KEY_PREFIX = 'studyrig.token.'
 
-// Status codes that mean "the server or the network in between had a hiccup".
 // The API's stable code for a session frozen by an older version (api/routes_participant.py).
 export const OLDER_VERSION_CODE = 'session_from_older_version'
 
+// Status codes that mean "the server or the network in between had a hiccup".
 const RETRYABLE_STATUSES = [502, 503, 504]
 
 export class ApiError extends Error {

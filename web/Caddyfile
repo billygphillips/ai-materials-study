@@ -8,7 +8,10 @@
 # error log (levels and messages) and, of the request, only the method and the path (so an
 # operator can see which route failed). The query string is cut off the URI, and the client
 # address, host, cookies and every other header are deleted before anything is written. Same stance as
-# the API, which runs with --no-access-log. docs/data_governance.md says what is logged.
+# the API, which runs with --no-access-log.
+# When the Caddy version in web/Dockerfile changes, recheck the list of deleted request fields
+# below against that version's log output (a new field could carry an address or header);
+# scripts/smoke_prod_compose.sh step 6b does this. docs/data_governance.md says what is logged.
 {
 	# No admin endpoint: it logs every request it gets (with an address), and nothing here
 	# needs it. The container health check uses the internal listener below instead.

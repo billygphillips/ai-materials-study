@@ -110,6 +110,7 @@ def test_the_simulation_gives_each_arm_against_no_aid_and_the_declared_contrast(
     data = body.json()
     assert "arms_pooled" not in data
     assert data["estimates"] == [] and data["accuracy"] == []
+    assert data["true_effect_pp"] is None  # one truth per arm, not the default pooled 10
     arms = data["arms"]
     assert [(a["arm"]["name"], a["true_effect_pp"]) for a in arms["arms"]] == [
         ("ai_strategy", 20.0), ("generic_tip", 0.0), ("no_aid", 0.0)

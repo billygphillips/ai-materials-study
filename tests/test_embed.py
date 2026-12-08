@@ -579,3 +579,21 @@ def test_completion_codes_command_refuses_a_live_study_without_the_secret(
     assert "COMPLETION_SECRET" in out.out and "live-1" not in out.out
     monkeypatch.setenv("COMPLETION_SECRET", "a-long-enough-secret")
     assert cli_main(args) == 0
+
+
+def test_completion_codes_skips_unreadable_sessions_when_it_only_checks_the_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api = api_with(tmp_path, monkeypatch, {"completion": {"code_prefix": "RS"}})
+    finish(api, "ok-1")
+    half = api.start("strategy_demo", participant_id="old-1")
+    assert half.status_code == 201
+    with api.db() as db:  # an unreadable stored state on an unfinished session
+        row = db.scalars(select(StudySession).where(StudySession.participant_id == "old-1")).one()
+        row.state = {"nonsense": True}
+        db.commit()
+    monkeypatch.delenv("COMPLETION_SECRET", raising=False)
+    args = ["completion-codes", "--study", "strategy_demo", "--database-url", api.url]
+    assert cli_main(args) == 0
+    out = capsys.readouterr()
+    assert "1 session(s)" in out.err and "old-1,e1,human_demo,in_progress," in out.out

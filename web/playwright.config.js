@@ -53,9 +53,6 @@ export default defineConfig({
         DATABASE_URL: `sqlite:///${DB_FILE}`,
         STUDY_CONFIGS: 'config/strategy_demo.yaml,config/hints_demo.yaml,config/arms_demo.yaml',
         CORS_ORIGINS: WEB_URL,
-        // The tests load Setup, Data and Export far more often than a person would; the
-        // per-address read limit (30 an hour by default) would answer them with 429.
-        READS_PER_HOUR: '100000',
       },
     },
     {

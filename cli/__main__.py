@@ -435,17 +435,30 @@ def _completion_codes(args: argparse.Namespace) -> int:
         return 1
     secret = settings.completion_secret.get_secret_value() if settings.completion_secret else ""
     engine = make_engine(settings.database_url)
+    query = (
+        select(StudySession)
+        .where(StudySession.study_id == args.study)
+        .order_by(StudySession.created_at)
+        .execution_options(yield_per=200)  # stream: never all sessions in memory at once
+    )
     with Session(engine) as db:
-        rows = list(
-            db.scalars(
-                select(StudySession)
-                .where(StudySession.study_id == args.study)
-                .order_by(StudySession.created_at)
-            )
-        )
-        states = {row.id: repo.session_state(row) for row in rows}
         if not secret:
-            if any(state.config.mode == "live" for state in states.values()):
+            # Before any output: is this a live study? (one pass, nothing kept). A session that
+            # cannot be converted is skipped and counted; it cannot tell us the mode.
+            skipped = 0
+            live = False
+            for row in db.scalars(query):
+                try:
+                    live = live or repo.session_state(row).config.mode == "live"
+                except (repo.LegacySessionError, ValueError):
+                    skipped += 1
+            if skipped:
+                print(
+                    f"WARNING  {skipped} session(s) in an older stored format were skipped "
+                    "when checking whether this study is live",
+                    file=sys.stderr,
+                )
+            if live:
                 # A live copy cannot start without the secret, so a missing one here is a
                 # mistake: codes worked out without it would be wrong. Refuse.
                 print(
@@ -461,12 +474,23 @@ def _completion_codes(args: argparse.Namespace) -> int:
         writer = csv.writer(sys.stdout, lineterminator="\n")
         writer.writerow(["participant_id", "experiment_id", "participant_type", "status", "code"])
         count = 0
-        for row in rows:
+        for row in db.scalars(query):
             if args.complete_only and row.status != "complete":
                 continue
             code = ""
             if row.status == "complete":
-                code = session_code(row, states[row.id].config.participants.completion, secret)
+                # Only a complete session needs its stored state (for the code's settings); if
+                # it cannot be read the code cannot be worked out, so stop rather than skip.
+                try:
+                    config = repo.session_state(row).config.participants.completion
+                except (repo.LegacySessionError, ValueError):
+                    print(
+                        f"ERROR  the completed session {row.participant_id!r} is in an older "
+                        "stored format: its code cannot be worked out",
+                        file=sys.stderr,
+                    )
+                    return 1
+                code = session_code(row, config, secret)
             writer.writerow(
                 [row.participant_id, row.experiment_id, row.participant_type, row.status, code]
             )

@@ -289,7 +289,10 @@ class RunProvenance(BaseModel):
 class SimulationResponse(BaseModel):
     params: SimulationRequest = Field(description="What was run.")
     design: Literal["within", "between"] = Field(description="Within or between design.")
-    true_effect_pp: float = Field(description="The effect put into the simulated data.")
+    true_effect_pp: float | None = Field(
+        description="The effect put into the simulated data; null for a study with aid arms "
+        "(it has one true effect per arm, in `arms`)."
+    )
     estimates: list[EstimateRow] = Field(description="Without and with exclusions, per type.")
     accuracy: list[AccuracyRow] = Field(description="Accuracy by condition and task type.")
     provenance: RunProvenance = Field(description="What produced these numbers.")
@@ -439,7 +442,7 @@ def _simulate_and_analyse(
         return SimulationResponse(
             params=body,
             design=config.design.type,
-            true_effect_pp=params.aid_effect_pp,
+            true_effect_pp=None,
             estimates=[],
             accuracy=[],
             arms=_arms_result(config, params, frame, body),
@@ -721,21 +724,28 @@ def _task_counts(config: StudyConfig, root: str) -> tuple[list[TaskTypeCounts], 
     "/setup",
     response_model=SetupResponse,
     summary="The study's config summary",
-    responses={
-        429: {"description": "Too many data pages, exports or setup loads from this address."},
-        503: {"description": "Another data page, export or setup page is being prepared."},
-    },
 )
 def get_setup(study_id: str, request: Request) -> SetupResponse:
     loaded = _loaded(request, study_id)
-    # It reads the materials files and validates again on every load, so it shares the limit
-    # and the one-at-a-time lock of Data and Export (they are defined further down).
-    counted = _limit_reads(request)
-    _acquire_read_slot(request, counted)
-    try:
-        return _setup(loaded, request)
-    finally:
-        _read_lock.release()
+    # Validation and the task counts read the materials files, so the answer is worked out once
+    # per config hash and set of file digests (both fixed when the study was loaded at startup)
+    # and reused. It does not use the Data/Export read allowance and holds no lock.
+    cache: dict = request.app.state.setup_cache
+    key = _setup_key(loaded)
+    if key not in cache:
+        cache[key] = _setup(loaded, request)
+    return cache[key]
+
+
+def _setup_key(loaded: LoadedStudy) -> tuple:
+    """What the Setup answer depends on: the config and the digests of the files it read."""
+    m = loaded.materials
+    digests = (
+        (m.problems_sha256, tuple(sorted(m.library_hashes.items(), key=str)), m.examples_sha256)
+        if m is not None
+        else None
+    )
+    return (loaded.config.study_id, config_hash(loaded.config), digests)
 
 
 def _setup(loaded: LoadedStudy, request: Request) -> SetupResponse:
