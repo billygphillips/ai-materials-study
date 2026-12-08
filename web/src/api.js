@@ -167,8 +167,7 @@ export function createApiClient({
     } catch (error) {
       if (
         error instanceof ApiError &&
-        (error.status === 401 ||
-          (error.status === 409 && error.code === OLDER_VERSION_CODE))
+        (error.status === 401 || (error.status === 409 && error.code === OLDER_VERSION_CODE))
       ) {
         clearToken(studyId)
       }
