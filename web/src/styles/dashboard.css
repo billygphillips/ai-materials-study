@@ -355,3 +355,42 @@ table.results.wrap td,
 table.results.wrap th {
   white-space: normal;
 }
+
+/* On a phone the comparison table becomes one block per comparison, so it needs no sideways scroll. */
+@media (max-width: 600px) {
+  table.results.stack,
+  table.results.stack tbody,
+  table.results.stack tr,
+  table.results.stack th,
+  table.results.stack td {
+    display: block;
+  }
+  table.results.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  table.results.stack tr {
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table.results.stack th[scope='row'] {
+    padding: var(--space-1) 0;
+    font-weight: 500;
+  }
+  table.results.stack td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 2px 0;
+    border: 0;
+    text-align: right;
+  }
+  table.results.stack td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    text-align: left;
+  }
+}

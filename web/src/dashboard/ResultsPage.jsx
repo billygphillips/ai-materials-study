@@ -427,7 +427,10 @@ function ArmsEffectResult({ data }) {
   const spec = useMemo(() => armsEffectChart(rows), [rows])
   const table = (list, labelled) => (
     <div className="table-scroll">
-      <table className="plain results wrap" data-testid={labelled ? 'arms-comparisons' : undefined}>
+      <table
+        className="plain results wrap stack"
+        data-testid={labelled ? 'arms-comparisons' : undefined}
+      >
         <caption className="visually-hidden">{D.armsEffectHeading}</caption>
         <thead>
           <tr>
@@ -451,11 +454,19 @@ function ArmsEffectResult({ data }) {
           {list.map((row) => (
             <tr key={row.name}>
               <th scope="row">{comparisonName(row)}</th>
-              <td className="num">{signed(row.true_difference_pp)}</td>
-              <td className="num">{signed(row.estimate_pp)}</td>
-              <td className="num">{ciText(row.ci_low_pp, row.ci_high_pp)}</td>
-              <td className="num">{row.p_holm === null ? '-' : row.p_holm.toFixed(3)}</td>
-              <td>{armDecision(row)}</td>
+              <td className="num" data-label={D.colTrueDiff2}>
+                {signed(row.true_difference_pp)}
+              </td>
+              <td className="num" data-label={D.colEstimate}>
+                {signed(row.estimate_pp)}
+              </td>
+              <td className="num" data-label={D.colCiUnadjusted}>
+                {ciText(row.ci_low_pp, row.ci_high_pp)}
+              </td>
+              <td className="num" data-label={D.colHolmP}>
+                {row.p_holm === null ? '-' : row.p_holm.toFixed(3)}
+              </td>
+              <td data-label={D.colDecision}>{armDecision(row)}</td>
             </tr>
           ))}
         </tbody>
