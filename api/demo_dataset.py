@@ -26,14 +26,17 @@ from pathlib import Path
 
 from sqlalchemy import Engine, delete, insert, select
 from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from api.db import make_engine
 from api.models import ResponseRow, SharedDatasetLoad, Study, StudySession
+from api.startup import DatabaseUnavailableError, wait_for_database
 from engine.config import load_config
 
 logger = logging.getLogger(__name__)
 
+LOAD_TRIES = 3  # a load that loses the database is tried again after waiting for it
 _BATCH = 25  # sessions copied per insert: bounds memory (each holds its frozen state)
 
 
@@ -188,12 +191,35 @@ def start_background_load(app) -> asyncio.Task | None:  # noqa: ANN001
         return None
 
     async def run() -> None:
-        try:
-            counts = await asyncio.to_thread(load_demo_dataset, app)
-            if counts:
-                # A warning: the API's loggers show only warnings, and this must be in the log.
-                logger.warning("loaded the shared demo dataset (sessions per study): %s", counts)
-        except Exception:
-            logger.exception("loading the shared demo dataset failed")
+        # A database that goes away mid-load (a restart, a network blip) is waited for and the
+        # load tried again, a few times; the load is all or nothing, so a retry starts clean.
+        for attempt in range(1, LOAD_TRIES + 1):
+            try:
+                counts = await asyncio.to_thread(load_demo_dataset, app)
+                if counts:
+                    # A warning: the API's loggers show only warnings, and this must be in the log.
+                    logger.warning(
+                        "loaded the shared demo dataset (sessions per study): %s", counts
+                    )
+                return
+            except OperationalError:
+                logger.warning(
+                    "loading the shared demo dataset lost the database (try %d of %d)",
+                    attempt,
+                    LOAD_TRIES,
+                )
+                if attempt == LOAD_TRIES:
+                    logger.error("loading the shared demo dataset failed: database unavailable")
+                    return
+                try:
+                    await asyncio.to_thread(
+                        wait_for_database, app.state.engine, app.state.settings.db_wait_seconds
+                    )
+                except DatabaseUnavailableError:
+                    logger.error("loading the shared demo dataset failed: database unavailable")
+                    return
+            except Exception:
+                logger.exception("loading the shared demo dataset failed")
+                return
 
     return asyncio.create_task(run())

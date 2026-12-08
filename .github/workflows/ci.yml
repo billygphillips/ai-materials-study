@@ -150,6 +150,34 @@ jobs:
             echo "$study: $n sessions in the Data route"
             [ "$n" -gt 0 ]
           done
+      - name: The API started before its database waits for it (retry at startup)
+        run: |
+          # A second API on port 8001 whose database does not exist yet; Postgres is started
+          # after about 8 seconds. The container must wait (api/prestart.py), migrate, and serve.
+          docker run -d --name api2 --network host \
+            -e PORT=8001 \
+            -e DATABASE_URL=postgresql://postgres:ci@127.0.0.1:5433/ams \
+            -e STUDY_CONFIGS=config/strategy_demo.yaml \
+            -e LOAD_DEMO_DATASET=false \
+            ams-api
+          sleep 8
+          docker logs api2 2>&1 | grep -q "not reachable yet" || { docker logs api2; echo "no wait line"; exit 1; }
+          docker run -d --name db2 --network host -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=ams \
+            -e PGPORT=5433 postgres:16
+          up=0
+          for i in $(seq 1 45); do
+            if [ "$(docker inspect -f '{{.State.Running}}' api2)" != "true" ]; then
+              docker logs api2; echo "the api container exited"; exit 1
+            fi
+            curl -fsS http://127.0.0.1:8001/health/db && up=1 && break
+            sleep 2
+          done
+          [ "$up" = "1" ] || { docker logs api2; echo "the API never came up"; exit 1; }
+          docker logs api2 2>&1 | grep -q "reachable after" || { docker logs api2; exit 1; }
+          ! docker logs api2 2>&1 | grep -q "ci@127.0.0.1" || { echo "connection string in the log"; exit 1; }
+      - name: Server log of the delayed start
+        if: always()
+        run: docker logs api2 || true
       - name: Server log
         if: always()
         run: docker logs api

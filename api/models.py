@@ -153,6 +153,17 @@ class StudySession(Base):
             )
         },
     )
+    study_key: Mapped[str | None] = mapped_column(
+        String(200),
+        nullable=True,
+        info={
+            "description": (
+                "Study key from the study link, as given; empty if the link had none or the "
+                "session started before the key was stored. It is part of the link the "
+                "participant sees, so it is not a secret and is not used to let anyone in."
+            )
+        },
+    )
     participant_type: Mapped[str] = mapped_column(
         String(20),
         info={

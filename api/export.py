@@ -91,6 +91,7 @@ SESSION_COLUMNS: tuple[Column, ...] = (
     _table("session_id", "text", "id"),
     _table("participant_id", "text"),
     _table("experiment_id", "text"),
+    _table("study_key", "text"),
     _table("participant_type", "text"),
     _table("cell_id", "text"),
     _text(
@@ -338,6 +339,7 @@ def _session_row(judged: Judged) -> dict[str, Any]:
         "session_id": row.id,
         "participant_id": row.participant_id,
         "experiment_id": row.experiment_id,
+        "study_key": row.study_key,
         "participant_type": row.participant_type,
         "cell_id": row.cell_id,
         "status": row.status,
@@ -461,8 +463,8 @@ READ BEFORE ANALYSING
   of a study population.
 - Rows are not removed for exclusions. Use the excluded column and the analysis plan.
 - All files are UTF-8. Free text (value, scratch_text, honeypot) is what participants typed
-  and can contain personal information. A text cell (including participant_id and
-  experiment_id) that starts with = + - @ or a tab or carriage return has a leading
+  and can contain personal information. A text cell (including participant_id,
+  experiment_id and study_key) that starts with = + - @ or a tab or carriage return has a leading
   apostrophe added by the export, so a spreadsheet does not read it as a formula; remove the
   apostrophe if you need the original text.
 - participant_id is the id from the study link (for a live study usually a platform id).

@@ -21,6 +21,7 @@ from api.settings import Settings
 from engine.allowlist import read_allowlist
 from engine.config import StudyConfig, load_config
 from engine.design import Cell, build_cells
+from engine.study_materials import MaterialsCache, StudyMaterials, load_study_materials
 from engine.validate import validate_study
 
 logger = logging.getLogger(__name__)
@@ -38,6 +39,10 @@ class LoadedStudy:
     # The allowed participant ids (from the config or its allowlist file); None: open study.
     # A set, so a lookup takes about the same time for a short and a long list.
     allowed_ids: frozenset[str] | None = None
+    # The study's problems, aid libraries and worked examples, read and parsed once at startup
+    # (keyed by file hash), so a session start reads no file while it holds the counter lock.
+    # None only for a LoadedStudy built by hand without it (then `make_state` reads the files).
+    materials: StudyMaterials | None = None
 
 
 def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
@@ -70,10 +75,16 @@ def load_studies(settings: Settings, engine: Engine) -> dict[str, LoadedStudy]:
     # The launch guard (run by validate_study above) has already refused a `mode: live` study
     # that still uses the built-in consent or debrief text (#83).
     loaded: dict[str, LoadedStudy] = {}
+    cache = MaterialsCache()  # studies that share a file share its parsed copy
+    all_materials = {c.study_id: load_study_materials(c, root, cache) for c in configs}
     with Session(engine) as db, db.begin():
         for config in configs:
             row = repo.create_study(db, config, root=root, now=datetime.now(UTC))
             loaded[config.study_id] = LoadedStudy(
-                config, build_cells(config), row.id, read_allowlist(config, root)
+                config,
+                build_cells(config),
+                row.id,
+                read_allowlist(config, root),
+                all_materials[config.study_id],
             )
     return loaded
