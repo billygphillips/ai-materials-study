@@ -69,6 +69,9 @@ export default defineConfig({
         STUDY_CONFIGS: 'config/strategy_demo.yaml,config/hints_demo.yaml,config/arms_demo.yaml',
         CORS_ORIGINS: WEB_URL,
         E2E_SEED_BASE: SEED_BASE,
+        // The tests share one address, so the per-address read limit (30 an hour by default)
+        // would be reached across tests; a real copy keeps the default.
+        READS_PER_HOUR: '100000',
       },
     },
     {
