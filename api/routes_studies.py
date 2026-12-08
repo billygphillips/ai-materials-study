@@ -67,6 +67,36 @@ class ConditionInfo(BaseModel):
     label: str = Field(description="Readable label, for example 'AI-written strategy'.")
 
 
+class ArmInfo(BaseModel):
+    name: str = Field(
+        description="The arm's name in the config (`no_aid` for the arm without an aid)."
+    )
+    short_label: str = Field(
+        description="A short, distinct label for charts and tables: the arm's name with spaces "
+        "for underscores. Arm names are unique, so these labels are too."
+    )
+    label: str = Field(description="Readable label for researchers, e.g. 'AI-written strategy'.")
+    source: Literal["ai", "human", "generic", "none"] = Field(
+        description="Declared source of the arm's aids; none for the arm without an aid. "
+        "Researcher-facing only: participants never see it."
+    )
+    participant_label: str | None = Field(
+        description="What participants see the aid called in this arm (the arm's own label, "
+        "else the study's shared aid label); null for the arm without an aid."
+    )
+    aid_library: str | None = Field(description="The arm's aid library file; null for no aid.")
+
+
+class ComparisonInfo(BaseModel):
+    name: str = Field(description="'a vs b': the estimate is a minus b.")
+    kind: Literal["arm_vs_no_aid", "declared"] = Field(
+        description="arm_vs_no_aid: computed for every aid arm when the study has a no-aid arm. "
+        "declared: a pairwise comparison between aid arms written in the config in advance."
+    )
+    a: str = Field(description="Name of the first arm.")
+    b: str = Field(description="Name of the second arm.")
+
+
 class StudySummary(BaseModel):
     study_id: str = Field(description="The study's id from its config.")
     title: str = Field(description="Researcher-facing title (may state the hypothesis).")
@@ -76,6 +106,10 @@ class StudySummary(BaseModel):
     )
     design: Literal["within", "between"] = Field(description="Within or between design.")
     conditions: list[ConditionInfo] = Field(description="Conditions, labelled by aid source.")
+    arms: list[ArmInfo] = Field(
+        default_factory=list,
+        description="The aid arms with their sources and labels; empty for a study without arms.",
+    )
     mode: Literal["demo", "live"] = Field(description="The study's mode.")
     sessions: dict[str, int] = Field(
         description="Session counts by participant type (human, human_demo, bot, llm_agent), "
@@ -171,6 +205,57 @@ def study_conditions(config: StudyConfig, root: str) -> list[ConditionInfo]:
     ]
 
 
+def short_arm_label(name: str) -> str:
+    """The arm's name as words: distinct because arm names are unique."""
+    return name.replace("_", " ")
+
+
+def study_arms(config: StudyConfig) -> list[ArmInfo]:
+    """The study's arms, aid arms in config order then no_aid; empty without arms."""
+    if config.arms is None:
+        return []
+    noun = _AID_NOUN[config.materials.aid_kind]
+    arms = [
+        ArmInfo(
+            name=arm.name,
+            short_label=short_arm_label(arm.name),
+            label=f"{_SOURCE_WORDING[arm.source]} {noun}",
+            source=arm.source,
+            participant_label=arm.label or config.materials.aid_label,
+            aid_library=arm.aid_library,
+        )
+        for arm in config.arms.aid_arms
+    ]
+    if config.arms.include_no_aid:
+        arms.append(
+            ArmInfo(
+                name=NO_AID,
+                short_label=short_arm_label(NO_AID),
+                label="No aid",
+                source="none",
+                participant_label=None,
+                aid_library=None,
+            )
+        )
+    return arms
+
+
+def study_comparisons(config: StudyConfig) -> list[ComparisonInfo]:
+    """Every planned comparison of an arm study: each aid arm against no aid, then the
+    contrasts declared in the config. Empty without arms."""
+    if config.arms is None:
+        return []
+    return [
+        ComparisonInfo(
+            name=f"{a} vs {b}",
+            kind=kind,  # type: ignore[arg-type]
+            a=a,
+            b=b,
+        )
+        for kind, a, b in config.arms.planned_contrasts()
+    ]
+
+
 def _session_counts(db: Session) -> dict[str, dict[str, int]]:
     rows = db.execute(
         select(StudySession.study_id, StudySession.participant_type, func.count()).group_by(
@@ -203,6 +288,7 @@ def list_studies(request: Request) -> StudiesResponse:
                 research_question=loaded.config.public_description,
                 design=loaded.config.design.type,
                 conditions=study_conditions(loaded.config, root),
+                arms=study_arms(loaded.config),
                 mode=loaded.config.mode,
                 sessions={t: counts.get(study_id, {}).get(t, 0) for t in PARTICIPANT_TYPES},
             )

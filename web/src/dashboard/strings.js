@@ -63,6 +63,44 @@ export const D = {
   balancedBetween: 'Balanced: every condition has the same number of cells.',
   notBalancedBetween: 'Not exactly balanced: the conditions have different numbers of cells.',
 
+  // Aid arms (Setup, Design, Data, Results)
+  armsHeading: 'Aid arms',
+  armsLead:
+    'This study compares several aids. Each arm has its own aid library and a declared source. Participants see every aid under one label and are never told the arm or the source.',
+  armsColArm: 'Arm',
+  armsColLabel: 'Label',
+  armsColSource: 'Declared source',
+  armsColSeen: 'Participants see it called',
+  armsColLibrary: 'Aid library',
+  armsNoAidSeen: 'no aid shown',
+  armsNoLibrary: 'none',
+  sourceWords: { ai: 'AI', human: 'human', generic: 'generic', none: 'none' },
+  comparisonsHeading: 'Planned comparisons',
+  comparisonsLead: (n) =>
+    `${n} comparisons, fixed before any data are collected. Each is the first arm minus the second, in percentage points of accuracy. Nothing else is compared, and Holm’s correction covers all ${n} together.`,
+  comparisonKinds: {
+    arm_vs_no_aid: 'each aid arm against no aid',
+    declared: 'declared in the config',
+  },
+  armsRowAid: 'Aid labels',
+  armsRowArms: 'Aid arms',
+  armsSummary: (n) => `${n} (see below)`,
+  colPositionLabel: 'Block position',
+  colArmEachBlock: 'Arm of each block',
+  colArmCondition: 'Arm',
+  designArmsLead:
+    'In a within-subjects study each block uses one arm, and the arms rotate across task types and block positions. In a between-subjects study each participant is placed in one arm.',
+  armRotationHeading: 'Arm rotation',
+  armRotationLead:
+    'How often each task type is given each arm, and how often each arm comes in each block position, counted by the engine from the cells above.',
+  colTaskArmCells: (arm) => `${arm} (cells)`,
+  armBalanced:
+    'Balanced: every arm appears equally often for every task type and in every block position.',
+  armNotBalanced:
+    'Not exactly balanced: some counts differ. Differences matter most for small samples.',
+  armBalancedBetween: 'Balanced: every arm has the same number of cells.',
+  armNotBalancedBetween: 'Not exactly balanced: the arms have different numbers of cells.',
+
   // Results page
   resultsHeading: 'Results',
   resultsLead:
@@ -73,8 +111,8 @@ export const D = {
   simLiveNote:
     'This copy runs live studies. The simulation uses invented participants and is never study data.',
   fieldEffect: 'True aid effect (points)',
-  armsPooledNote:
-    'This study compares several aids. The numbers on this page treat all aid arms together as "aided" (pooled), so they are not the planned comparison. The per-arm analysis, with Holm-corrected comparisons, is in the command line: python -m cli analyze <file> --config <study config>.',
+  fieldArmEffect: (name) => `True effect of ${name} (points)`,
+  fieldArmEffectHelp: 'Each aid arm’s effect on accuracy compared with no aid. No aid is 0.',
   fieldN: 'Participants',
   fieldBots: 'Undeclared bots (%)',
   fieldSeed: 'Seed',
@@ -104,6 +142,40 @@ export const D = {
   effectCaptionNone: 'The data were too sparse for an interval.',
   effectChartAlt: (rows, truth) =>
     `Chart of the recovered aid effect in percentage points with 95% confidence intervals: ${rows}. The simulated true effect is ${truth}. The same numbers are in the table above.`,
+  armsEffectHeading: 'Each arm against no aid, and the declared contrasts',
+  armsEffectWithin:
+    'Each person’s accuracy in one arm minus their accuracy in the other, averaged, in percentage points. 95% bootstrap CI that resamples participants.',
+  armsEffectBetween:
+    'Accuracy in one arm minus accuracy in the other, between the two groups, in percentage points. 95% bootstrap CI that resamples participants within each group.',
+  armsHolmNote:
+    'The 95% interval is not adjusted for the number of comparisons. Whether a comparison is significant is decided by the Holm-adjusted p-value, which corrects for all of them together: a comparison is significant when that p-value is below 0.05. Its interval can exclude 0 without the comparison being significant after the correction.',
+  colComparison2: 'Comparison (1st minus 2nd)',
+  colTrueDiff2: 'True (points)',
+  colHolmP: 'Holm-adjusted p',
+  colDecision: 'Decision',
+  decisionSignificant: 'Significant after Holm',
+  decisionNot: 'Not significant after Holm',
+  colCiUnadjusted: '95% CI (unadjusted)',
+  armsWithoutExclusions: 'Show the same comparisons without exclusions',
+  armsChartAlt: (rows) =>
+    `Chart of each planned comparison in percentage points with unadjusted 95% confidence intervals: ${rows}. A filled point is significant after Holm’s correction; an open point is not. The same numbers are in the table above.`,
+  armsChartAltRow: (name, estimate, ci, decision) =>
+    `${name} ${estimate} (95% CI ${ci}), ${decision}`,
+  armsChartAxis: 'Difference (points, 95% CI)',
+  armsEffectCaption: (n, significant) =>
+    `After exclusions, ${significant} of ${n} planned comparisons are significant after Holm’s correction. A filled point is significant; an open point is not. The dashed marks are the differences that were simulated.`,
+  armsTypeLead:
+    'Each kind of participant is analysed on its own; the groups are never pooled. The same planned comparisons, after exclusions.',
+  armsTypeCaption:
+    'Only simulated people are analysed here. People and LLM agents will appear as their own rows once the Data section holds their sessions.',
+  armsAccuracyHeading: 'Accuracy by arm',
+  armsAccuracyLead:
+    'Simulated people, after exclusions, one row per arm. This describes each arm; compare arms with the planned comparisons above. In a within-subjects study every person meets each arm on only some task types.',
+  armsAccuracyAxis: 'Accuracy (%, 95% CI)',
+  armsAccuracyAlt: (rows) =>
+    `Chart of accuracy by arm with 95% confidence intervals: ${rows}. The same numbers are in the table below the chart.`,
+  armsAccuracyCaption: (best, label) =>
+    `The highest accuracy is in the arm “${label}” (${best}%). The intervals show how uncertain each figure is; they are not the comparisons.`,
   typeHeading: 'Results by participant type',
   typeLead:
     'Each kind of participant is analysed on its own; the groups are never pooled. Same planned analysis, after exclusions.',
@@ -226,6 +298,12 @@ export const D = {
     `${n} session(s) were stored in an older format and are left out of the counts that need their answers.`,
   otherVersions: (n) => `The sessions come from ${n} versions of the config.`,
 
+  // Data page, arms
+  dataArmsHeading: 'Accuracy by arm, from recorded sessions',
+  dataArmsLead:
+    'Recorded sessions that the exclusion rules keep, one row per participant type and arm. Types are never pooled and arms are never merged into “aided”.',
+  dataArmsEmpty: 'No scored answers from kept sessions yet.',
+
   // Export page
   exportHeading: 'Export',
   exportLead:
@@ -244,6 +322,8 @@ export const D = {
     ['provenance.json', 'what produced the bundle, counts and a hash for each file'],
     ['README.txt', 'what each file is, and what to check before analysing'],
   ],
+  exportArms:
+    'This study has aid arms. sessions.csv has arm (between-subjects) or arm_by_task (within-subjects), responses.csv has arm beside aid_source, and analysis_plan.md lists the arms, the planned comparisons and Holm’s correction.',
   exportNot:
     'Left out on purpose: session tokens, completion codes, the study-wide completion code and allowlist in the config, and the puzzles’ answer keys.',
   exportDownload: 'Download the export bundle',
@@ -369,19 +449,19 @@ export const D = {
     },
     {
       title: 'Counterbalancing cells',
-      body: 'Each participant is assigned one cell. A cell fixes the order of the task types and which condition each is shown in, so order and aid are spread evenly across participants instead of being chosen by hand.',
+      body: 'Each participant is assigned one cell. A cell fixes the order of the task types and which condition each is shown in, so order and aid are spread evenly across participants instead of being chosen by hand. In a study with aid arms, a cell also says which arm each block uses, and the arms rotate across the cells.',
     },
     {
       title: 'Balance report',
-      body: 'The engine counts how often each task type is aided and in which block position. Equal counts mean no task type is tied to the aid or to an early position. Unequal counts would bias the comparison, so check them before collecting data.',
+      body: 'The engine counts how often each task type is aided and in which block position. Equal counts mean no task type is tied to the aid or to an early position. Unequal counts would bias the comparison, so check them before collecting data. With aid arms the same is counted for each arm.',
     },
     {
       title: 'Check the analysis on simulated data',
-      body: 'Choose the size of the effect to put into simulated participants, then press Generate. The simulation is for planning and demos only: nothing is stored and the numbers say nothing about real people.',
+      body: 'Choose the size of the effect to put into simulated participants (one per aid arm in a study with arms), then press Generate. The simulation is for planning and demos only: nothing is stored and the numbers say nothing about real people.',
     },
     {
       title: 'Recovered effect',
-      body: 'The table and chart show what the planned analysis estimated, with a 95% confidence interval, with and without the study’s exclusion rules. The dashed line marks the effect that was put in. If the analysis is sound, the interval usually covers it.',
+      body: 'The table and chart show what the planned analysis estimated, with a 95% confidence interval, with and without the study’s exclusion rules. The dashed line marks the effect that was put in. If the analysis is sound, the interval usually covers it. With aid arms the table lists each arm against no aid and the contrasts declared in advance: the interval is not adjusted, and the decision uses the Holm-adjusted p-value.',
     },
     {
       title: 'Results by participant type',
@@ -389,15 +469,15 @@ export const D = {
     },
     {
       title: 'Accuracy by condition',
-      body: 'Accuracy for each task type with and without the aid, labelled by where the aid came from. Where the intervals overlap, the data do not show a difference. Next, the sections about the real study.',
+      body: 'Accuracy for each task type with and without the aid, labelled by where the aid came from (with aid arms: one row per arm). Where the intervals overlap, the data do not show a difference. Next, the sections about the real study.',
     },
     {
       title: 'Setup and validation',
-      body: 'The study as its config defines it. The validation panel runs the same checks as the command line tool just now, and the config hash identifies this exact config: every session records the hash it was started with.',
+      body: 'The study as its config defines it. The validation panel runs the same checks as the command line tool just now, and the config hash identifies this exact config: every session records the hash it was started with. With aid arms it lists each arm with its source, label and the planned comparisons.',
     },
     {
       title: 'Sessions by participant type',
-      body: 'Real sessions are counted by status for each kind of participant on its own: people, demo visitors, scripted bots and language-model agents are never pooled. The table shows how many each exclusion rule leaves out.',
+      body: 'Real sessions are counted by status for each kind of participant on its own: people, demo visitors, scripted bots and language-model agents are never pooled. The table shows how many each exclusion rule leaves out. With aid arms, accuracy is shown for each arm and type, never pooled.',
     },
     {
       title: 'Power curve',
@@ -405,7 +485,7 @@ export const D = {
     },
     {
       title: 'Export',
-      body: 'One zip with the sessions, responses and events as CSV files, a data dictionary, the config with its hash, the analysis plan and a README. Finish to close the tour; restart it from the sidebar.',
+      body: 'One zip with the sessions, responses and events as CSV files, a data dictionary, the config with its hash, the analysis plan (with the arms and the planned comparisons, when there are arms) and a README. Finish to close the tour; restart it from the sidebar.',
     },
   ],
 }

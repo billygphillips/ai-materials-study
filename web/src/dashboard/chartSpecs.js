@@ -1,7 +1,7 @@
 // Plotly specs for the two dashboard charts, following the style guide's chart template:
 // system font, light gridlines, no legend (direct labels), a dashed line for the true value,
 // no mode bar. Pure functions: they return {data, layout, config} and do not touch Plotly.
-import { ciText, plainNumber, signed } from './view.js'
+import { armDecision, ciText, comparisonName, plainNumber, signed } from './view.js'
 import { D } from './strings.js'
 
 export const COLORS = {
@@ -231,6 +231,158 @@ export function accuracyChart(groups) {
     },
   }
   return { data, layout, config: CONFIG }
+}
+
+// Planned arm comparisons: one row each (first arm minus second) with its unadjusted 95% CI,
+// a filled point when significant after Holm's correction and an open one when not (never colour
+// alone), and a dashed diamond at the difference that was simulated. The labels are short and
+// split over two lines so that they fit a phone.
+export function armsEffectChart(rows) {
+  const ys = rows.map((_, i) => rows.length - 1 - i)
+  const lows = rows.map((r) => r.ci_low_pp ?? r.estimate_pp ?? 0)
+  const highs = rows.map((r) => r.ci_high_pp ?? r.estimate_pp ?? 0)
+  const truths = rows.map((r) => r.true_difference_pp ?? 0)
+  const lo = Math.min(0, ...lows, ...truths)
+  const hi = Math.max(0, ...highs, ...truths)
+  const pad = Math.max((hi - lo) * 0.1, 2)
+  const data = []
+  rows.forEach((row, i) => {
+    if (row.estimate_pp === null) return
+    const color = row.significant ? COLORS.aid : COLORS.noAid
+    data.push({
+      type: 'scatter',
+      mode: 'markers',
+      name: plain(comparisonName(row)),
+      x: [row.estimate_pp],
+      y: [ys[i]],
+      error_x: {
+        type: 'data',
+        symmetric: false,
+        array: [(row.ci_high_pp ?? row.estimate_pp) - row.estimate_pp],
+        arrayminus: [row.estimate_pp - (row.ci_low_pp ?? row.estimate_pp)],
+        color,
+        thickness: 2,
+        width: 5,
+      },
+      marker: {
+        color: row.significant ? color : '#ffffff',
+        line: { color, width: 2 },
+        size: 11,
+      },
+      customdata: [[ciText(row.ci_low_pp, row.ci_high_pp), armDecision(row)]],
+      hovertemplate: `${plain(comparisonName(row))}<br>%{x:+.1f} points<br>95% CI %{customdata[0]} (unadjusted)<br>%{customdata[1]}<extra></extra>`,
+    })
+  })
+  data.push({
+    type: 'scatter',
+    mode: 'markers',
+    x: truths,
+    y: ys,
+    marker: { symbol: 'diamond-open', color: COLORS.trueValue, size: 12, line: { width: 2 } },
+    hoverinfo: 'skip',
+    showlegend: false,
+  })
+  const layout = {
+    ...baseLayout(110 + rows.length * 58),
+    margin: { l: 104, r: 16, t: 16, b: 64 },
+    xaxis: { ...axis(D.armsChartAxis), range: [lo - pad, hi + pad] },
+    yaxis: {
+      tickmode: 'array',
+      tickvals: ys,
+      ticktext: rows.map(
+        (r) => `${plain(shortWords(r.arm_a))}<br>vs ${plain(shortWords(r.arm_b))}`,
+      ),
+      range: [-0.6, rows.length - 0.4],
+      showgrid: false,
+      zeroline: false,
+      fixedrange: true,
+      tickfont: { size: 12, color: COLORS.text },
+    },
+    shapes: [
+      {
+        type: 'line',
+        xref: 'x',
+        yref: 'paper',
+        x0: 0,
+        x1: 0,
+        y0: 0,
+        y1: 1,
+        line: { color: COLORS.zero, width: 1 },
+      },
+    ],
+  }
+  return { data, layout, config: CONFIG }
+}
+
+const shortWords = (name) => String(name).replace(/_/g, ' ')
+
+export function armsEffectAlt(rows) {
+  const parts = rows
+    .map((r) =>
+      D.armsChartAltRow(
+        comparisonName(r),
+        signed(r.estimate_pp),
+        ciText(r.ci_low_pp, r.ci_high_pp),
+        armDecision(r).toLowerCase(),
+      ),
+    )
+    .join('; ')
+  return D.armsChartAlt(parts)
+}
+
+// Accuracy per arm: one point and 95% CI per arm, the arm's short label on the axis (no text
+// to the sides of the points, so it fits a phone).
+export function armsAccuracyChart(rows) {
+  const ys = rows.map((_, i) => rows.length - 1 - i)
+  const lows = rows.map((r) => r.ci_low_pp ?? r.accuracy_pp)
+  const lo = Math.min(100, ...lows)
+  const data = rows.map((row, i) => {
+    const color = row.arm === 'no_aid' ? COLORS.noAid : COLORS.aid
+    return {
+      type: 'scatter',
+      mode: 'markers',
+      name: plain(row.short_label),
+      x: [row.accuracy_pp],
+      y: [ys[i]],
+      error_x: {
+        type: 'data',
+        symmetric: false,
+        array: [(row.ci_high_pp ?? row.accuracy_pp) - row.accuracy_pp],
+        arrayminus: [row.accuracy_pp - (row.ci_low_pp ?? row.accuracy_pp)],
+        color,
+        thickness: 2,
+        width: 5,
+      },
+      marker: { color, size: 10 },
+      customdata: [[ciText(row.ci_low_pp, row.ci_high_pp), row.n]],
+      hovertemplate: `${plain(row.short_label)}<br>%{x:.1f}%<br>95% CI %{customdata[0]}<br>n = %{customdata[1]}<extra></extra>`,
+    }
+  })
+  const layout = {
+    ...baseLayout(100 + rows.length * 54),
+    margin: { l: 92, r: 16, t: 16, b: 64 },
+    xaxis: {
+      ...axis(D.armsAccuracyAxis),
+      range: [Math.max(Math.floor(lo / 5) * 5 - 10, 0), 100],
+    },
+    yaxis: {
+      tickmode: 'array',
+      tickvals: ys,
+      ticktext: rows.map((r) => plain(r.short_label)),
+      range: [-0.6, rows.length - 0.4],
+      showgrid: false,
+      zeroline: false,
+      fixedrange: true,
+      tickfont: { size: 12, color: COLORS.text },
+    },
+  }
+  return { data, layout, config: CONFIG }
+}
+
+export function armsAccuracyAlt(rows) {
+  return D.armsAccuracyAlt(
+    rows.map((r) => `${r.short_label} ${plainNumber(r.accuracy_pp)}%`).join(', '),
+  )
 }
 
 // A short text alternative for the chart (the numbers are also in a table next to it).

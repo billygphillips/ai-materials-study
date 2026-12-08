@@ -48,15 +48,20 @@ from analysis.analyze import (
     record_rows,
     sessions_to_frame,
 )
+from analysis.arms import ALPHA, accuracy_by_arm, analyze_arms
 from analysis.power import cached_yaml
-from analysis.simulate import SimParams, simulate
+from analysis.simulate import SimParams, arm_effects, simulate
 from api import export as export_bundle
 from api.clientip import client_ip
 from api.routes_studies import (
+    ArmInfo,
+    ComparisonInfo,
     ConditionInfo,
     any_live,
     require_researcher,
     study_aid_source,
+    study_arms,
+    study_comparisons,
     study_conditions,
 )
 from api.studies import LoadedStudy
@@ -75,7 +80,8 @@ MAX_SHARE = 0.5  # largest share of any one kind of problem participant
 BUSY = "A simulation is already running on this server. Try again in a moment."
 TOO_MANY = "Too many simulations from this address. Try again later."
 NOT_FOUND = "No study with that id."
-POOLED_LABEL = "All aid arms (pooled)"
+ARMS_UNKNOWN = "arm_effects_pp names {names}, which are not aid arms of this study ({arms})."
+ARMS_NOT_HERE = "arm_effects_pp is for studies with aid arms; this study has none."
 
 router = APIRouter(
     prefix="/api/studies/{study_id}",
@@ -96,6 +102,14 @@ class CellInfo(BaseModel):
     unaided: list[str] = Field(description="Task types shown without the aid in this cell.")
     condition: str | None = Field(description="Condition name (between designs); null for within.")
     first_block_aided: bool = Field(description="Whether the first block is aided.")
+    arm: str | None = Field(
+        default=None, description="Aid arm of the cell (between design with arms); else null."
+    )
+    arm_by_task: dict[str, str] | None = Field(
+        default=None,
+        description="Within design with arms: the arm of each task type's block, in block "
+        "order (`no_aid` for an unaided block); else null.",
+    )
 
 
 class DesignRules(BaseModel):
@@ -116,6 +130,14 @@ class DesignResponse(BaseModel):
     task_types: list[str] = Field(description="Task types, in config order.")
     conditions: list[ConditionInfo] = Field(description="Conditions, labelled by aid source.")
     rules: DesignRules = Field(description="The design settings that shape the cells.")
+    arms: list[ArmInfo] = Field(
+        default_factory=list, description="The aid arms (none for a study without arms)."
+    )
+    comparisons: list[ComparisonInfo] = Field(
+        default_factory=list,
+        description="The planned comparisons of an arm study: each aid arm against no aid and "
+        "the contrasts declared in the config. Holm's correction covers all of them.",
+    )
     cells: list[CellInfo] = Field(description="Every counterbalancing cell, in assignment order.")
     balance: BalanceReport = Field(description="The engine's balance report for the cells.")
 
@@ -129,6 +151,11 @@ class SimulationRequest(BaseModel):
     seed: int = Field(default=42, ge=0, le=2**31 - 1, description="Seed for everything random.")
     aid_effect_pp: float = Field(
         default=10.0, ge=-30, le=30, description="True aid effect, percentage points."
+    )
+    arm_effects_pp: dict[str, float] | None = Field(
+        default=None,
+        description="Studies with aid arms: the true effect of each aid arm in percentage "
+        "points, by arm name (an arm left out gets aid_effect_pp; no_aid is 0 by definition).",
     )
     undeclared_bot: float = Field(default=0.04, ge=0, le=MAX_SHARE, description="Share of bots.")
     inattentive: float = Field(default=0.0, ge=0, le=MAX_SHARE, description="Share inattentive.")
@@ -145,6 +172,11 @@ class SimulationRequest(BaseModel):
 
     @model_validator(mode="after")
     def _shares_fit(self) -> SimulationRequest:
+        if self.arm_effects_pp is not None:
+            if len(self.arm_effects_pp) > 20:
+                raise ValueError("arm_effects_pp names too many arms")
+            if any(not -30 <= v <= 30 for v in self.arm_effects_pp.values()):
+                raise ValueError("each arm effect must be between -30 and 30 points")
         if self.undeclared_bot + self.inattentive + self.too_fast + self.quitting > 1:
             raise ValueError("the shares of problem participants add up to more than 1")
         return self
@@ -177,6 +209,66 @@ class AccuracyRow(BaseModel):
     n_responses: int = Field(description="Scored responses in the row.")
 
 
+class ArmTruth(BaseModel):
+    arm: ArmInfo = Field(description="The arm.")
+    true_effect_pp: float = Field(
+        description="The effect put into the simulated data for this arm, against no aid "
+        "(0 for no_aid)."
+    )
+
+
+class ComparisonRow(BaseModel):
+    participant_type: str = Field(description="Who the row is about (simulated here).")
+    exclusions: Literal["without", "with"] = Field(
+        description="Whether the study's exclusion rules were applied."
+    )
+    kind: Literal["arm_vs_no_aid", "declared"] = Field(
+        description="Where the comparison comes from."
+    )
+    name: str = Field(description="'a vs b': the estimate is a minus b.")
+    arm_a: str = Field(description="Name of the first arm.")
+    arm_b: str = Field(description="Name of the second arm.")
+    true_difference_pp: float | None = Field(description="True a minus b put into the data.")
+    estimate_pp: float | None = Field(description="Estimated a minus b, percentage points.")
+    ci_low_pp: float | None = Field(
+        description="Lower end of the 95% bootstrap CI. Not adjusted for the number of "
+        "comparisons: significance is decided by p_holm."
+    )
+    ci_high_pp: float | None = Field(description="Upper end of the 95% bootstrap CI (unadjusted).")
+    p_holm: float | None = Field(
+        description="Holm-adjusted p-value over every planned comparison of this participant "
+        "type and exclusion setting."
+    )
+    significant: bool = Field(description="True when p_holm is below 0.05.")
+    n: int = Field(description="Participants used.")
+    n_excluded: int = Field(description="Participants the exclusion rules left out.")
+    note: str = Field(description="A warning about over-reading this row; empty if none.")
+
+
+class ArmAccuracyRow(BaseModel):
+    participant_type: str = Field(description="Who the row is about. Types are never pooled.")
+    arm: str = Field(description="Arm name (`no_aid` for no aid).")
+    short_label: str = Field(description="Short distinct label for charts.")
+    label: str = Field(description="Researcher-facing label, e.g. AI-written strategy.")
+    accuracy_pp: float = Field(description="Share of scored responses right, in percent.")
+    ci_low_pp: float | None = Field(description="Lower end of the 95% bootstrap CI.")
+    ci_high_pp: float | None = Field(description="Upper end of the 95% bootstrap CI.")
+    n: int = Field(description="Participants in the row (after exclusions).")
+    n_responses: int = Field(description="Scored responses in the row.")
+
+
+class ArmsResult(BaseModel):
+    arms: list[ArmTruth] = Field(description="Each arm with the true effect that was simulated.")
+    comparisons: list[ComparisonRow] = Field(
+        description="The planned comparisons only, per participant type and exclusion setting."
+    )
+    accuracy: list[ArmAccuracyRow] = Field(
+        description="Accuracy per arm after exclusions, per participant type."
+    )
+    family_size: int = Field(description="Number of planned comparisons Holm's correction covers.")
+    alpha: float = Field(description="Significance level applied to the Holm-adjusted p-values.")
+
+
 class RunProvenance(BaseModel):
     data: Literal["demo", "simulated"] = Field(
         description="demo when the study is a demo, otherwise simulated: never study data."
@@ -201,11 +293,10 @@ class SimulationResponse(BaseModel):
     estimates: list[EstimateRow] = Field(description="Without and with exclusions, per type.")
     accuracy: list[AccuracyRow] = Field(description="Accuracy by condition and task type.")
     provenance: RunProvenance = Field(description="What produced these numbers.")
-    arms_pooled: bool = Field(
-        default=False,
-        description="True for a study with aid arms: the estimates and the accuracy table treat "
-        "every aid arm together as 'aided' (pooled). The per-arm analysis is "
-        "`cli analyze --config` until the dashboard shows it.",
+    arms: ArmsResult | None = Field(
+        default=None,
+        description="Studies with aid arms: the per-arm results. Then `estimates` and `accuracy` "
+        "are empty, because pooling all aid arms into 'aided' would not be a planned analysis.",
     )
 
 
@@ -237,6 +328,8 @@ def get_design(study_id: str, request: Request) -> DesignResponse:
         config_hash=config_hash(config),
         task_types=list(design.task_types),
         conditions=study_conditions(config, root),
+        arms=study_arms(config),
+        comparisons=study_comparisons(config),
         rules=DesignRules(
             condition_assignment=design.condition_assignment,
             task_order=design.task_order,
@@ -257,6 +350,12 @@ def _cell_info(cell: Cell, task_types: tuple[str, ...]) -> CellInfo:
         unaided=[t for t in task_types if t not in cell.aided],
         condition=cell.condition,
         first_block_aided=cell.first_block_aided,
+        arm=cell.arm,
+        arm_by_task=(
+            {task: cell.arm_for(task) for task in cell.task_order}  # type: ignore[misc]
+            if cell.arm_by_task is not None
+            else None
+        ),
     )
 
 
@@ -270,15 +369,32 @@ def _one_run_at_a_time() -> Iterator[None]:
         _run_lock.release()
 
 
+def _check_arm_effects(config: StudyConfig, body: SimulationRequest) -> None:
+    """The arm effects must name aid arms of this study; refused before any work starts."""
+    if body.arm_effects_pp is None:
+        return
+    if config.arms is None:
+        raise HTTPException(status_code=422, detail=ARMS_NOT_HERE)
+    aid_arms = [a.name for a in config.arms.aid_arms]
+    unknown = sorted(set(body.arm_effects_pp) - set(aid_arms))
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail=ARMS_UNKNOWN.format(names=", ".join(unknown), arms=", ".join(aid_arms)),
+        )
+
+
 def run_simulation(
     loaded: LoadedStudy, body: SimulationRequest, root: str, git_commit: str
 ) -> SimulationResponse:
     """Simulate, analyse and reshape. The caller has checked the bounds and the rate limit."""
     config = loaded.config
+    _check_arm_effects(config, body)
     params = SimParams(
         n=body.n,
         seed=body.seed,
         aid_effect_pp=body.aid_effect_pp,
+        arm_effects_pp=body.arm_effects_pp,
         undeclared_bot=body.undeclared_bot,
         inattentive=body.inattentive,
         too_fast=body.too_fast,
@@ -287,13 +403,32 @@ def run_simulation(
     with _one_run_at_a_time(), cached_yaml():
         simulation = simulate(config, params, root=root)
     frame = sessions_to_frame(simulation.records)
+    provenance = RunProvenance(
+        data="demo" if config.mode == "demo" else "simulated",
+        participant_type="simulated",
+        n=params.n,
+        seed=params.seed,
+        study_id=config.study_id,
+        version=config.version,
+        config_hash=simulation.config_hash,
+        aid_source=study_aid_source(config, root),
+        git_commit=git_commit,
+        engine_version=engine.__version__,
+    )
+    if config.arms is not None:
+        return SimulationResponse(
+            params=body,
+            design=config.design.type,
+            true_effect_pp=params.aid_effect_pp,
+            estimates=[],
+            accuracy=[],
+            arms=_arms_result(config, params, frame, body),
+            provenance=provenance,
+        )
     results = analyze(frame, n_boot=body.bootstrap, seed=body.seed)
     accuracy = accuracy_by_condition(frame, n_boot=body.bootstrap, seed=body.seed)
     conditions = study_conditions(config, root)
     label = {c.aided: c.label for c in conditions}  # aided and unaided labels
-    if config.arms is not None:
-        # Several aids: every aid arm counts as "aided" here, so the label must say so.
-        label[True] = POOLED_LABEL
     order = {t: i for i, t in enumerate(config.design.task_types)}
     accuracy = accuracy.assign(order=accuracy["task_type"].map(order)).sort_values(
         ["participant_type", "order", "aided"], ascending=[True, True, True]
@@ -304,20 +439,71 @@ def run_simulation(
         true_effect_pp=params.aid_effect_pp,
         estimates=[_estimate_row(r) for r in results.itertuples(index=False)],
         accuracy=[_accuracy_row(r, label) for r in accuracy.itertuples(index=False)],
-        arms_pooled=config.arms is not None,
-        provenance=RunProvenance(
-            data="demo" if config.mode == "demo" else "simulated",
-            participant_type="simulated",
-            n=params.n,
-            seed=params.seed,
-            study_id=config.study_id,
-            version=config.version,
-            config_hash=simulation.config_hash,
-            aid_source=study_aid_source(config, root),
-            git_commit=git_commit,
-            engine_version=engine.__version__,
-        ),
+        provenance=provenance,
     )
+
+
+def _arms_result(
+    config: StudyConfig, params: SimParams, frame: pd.DataFrame, body: SimulationRequest
+) -> ArmsResult:
+    """The planned arm comparisons and the accuracy per arm for a simulated arm study."""
+    assert config.arms is not None
+    truth = {str(k): v for k, v in arm_effects(config, params).items()}
+    table = analyze_arms(
+        frame, config.arms, n_boot=body.bootstrap, seed=body.seed, true_effects_pp=truth
+    )
+    info = {a.name: a for a in study_arms(config)}
+    return ArmsResult(
+        arms=[ArmTruth(arm=a, true_effect_pp=truth.get(a.name, 0.0)) for a in info.values()],
+        comparisons=[_comparison_row(r) for r in table.itertuples(index=False)],
+        accuracy=_arm_accuracy_rows(
+            accuracy_by_arm(frame, n_boot=body.bootstrap, seed=body.seed), info
+        ),
+        family_size=len(config.arms.planned_contrasts()),
+        alpha=ALPHA,
+    )
+
+
+def _comparison_row(row: tuple) -> ComparisonRow:
+    d = row._asdict()
+    return ComparisonRow(
+        participant_type=d["participant_type"],
+        exclusions=d["exclusions"],
+        kind=d["kind"],
+        name=d["contrast"],
+        arm_a=d["arm_a"],
+        arm_b=d["arm_b"],
+        true_difference_pp=_number(d["true_contrast_pp"]),
+        estimate_pp=_number(d["estimate_pp"]),
+        ci_low_pp=_number(d["ci_low_pp"]),
+        ci_high_pp=_number(d["ci_high_pp"]),
+        p_holm=_number(d["p_holm"]),
+        significant=bool(d["significant"]),
+        n=int(d["n"]),
+        n_excluded=int(d["n_excluded"]),
+        note=str(d["note"]),
+    )
+
+
+def _arm_accuracy_rows(table: pd.DataFrame, info: dict[str, ArmInfo]) -> list[ArmAccuracyRow]:
+    """Rows in the study's arm order, per participant type."""
+    order = {name: i for i, name in enumerate(info)}
+    table = table.assign(order=table["arm"].map(order)).sort_values(["participant_type", "order"])
+    return [
+        ArmAccuracyRow(
+            participant_type=r.participant_type,
+            arm=r.arm,
+            short_label=info[r.arm].short_label,
+            label=info[r.arm].label,
+            accuracy_pp=float(r.accuracy_pp),
+            ci_low_pp=_number(r.ci_low_pp),
+            ci_high_pp=_number(r.ci_high_pp),
+            n=int(r.n),
+            n_responses=int(r.n_responses),
+        )
+        for r in table.itertuples(index=False)
+        if r.arm in info
+    ]
 
 
 def _estimate_row(row: tuple) -> EstimateRow:
@@ -412,6 +598,14 @@ class SetupResponse(BaseModel):
     config_hash: str = Field(description="SHA-256 of the normalised config.")
     design: Literal["within", "between"] = Field(description="Within or between design.")
     conditions: list[ConditionInfo] = Field(description="Conditions, labelled by aid source.")
+    arms: list[ArmInfo] = Field(
+        default_factory=list,
+        description="The aid arms with their declared sources and labels (empty without arms).",
+    )
+    comparisons: list[ComparisonInfo] = Field(
+        default_factory=list,
+        description="The planned comparisons of an arm study, fixed before data collection.",
+    )
     aid_label: str = Field(description="What participants see the aid called.")
     aid_display: str = Field(description="Where the aid is shown.")
     aid_selection: str = Field(description="How aids are chosen.")
@@ -520,6 +714,8 @@ def get_setup(study_id: str, request: Request) -> SetupResponse:
         config_hash=config_hash(config),
         design=config.design.type,
         conditions=study_conditions(config, root),
+        arms=study_arms(config),
+        comparisons=study_comparisons(config),
         aid_label=config.materials.aid_label,
         aid_display=config.materials.aid_display,
         aid_selection=config.materials.aid_selection,
@@ -571,7 +767,21 @@ class DataResponse(BaseModel):
     config_hashes: list[str] = Field(description="Config hashes the stored sessions carry.")
     sessions: list[TypeCounts] = Field(description="Sessions by status, per participant type.")
     reasons: list[ReasonRow] = Field(description="Exclusion rules and quality flags, per type.")
-    accuracy: list[AccuracyRow] = Field(description="Accuracy by condition, per type.")
+    accuracy: list[AccuracyRow] = Field(
+        description="Accuracy by condition, per type. Empty for a study with aid arms (see "
+        "arm_accuracy: all aid arms together would not be a condition)."
+    )
+    arms: list[ArmInfo] = Field(
+        default_factory=list, description="The aid arms (empty without arms)."
+    )
+    comparisons: list[ComparisonInfo] = Field(
+        default_factory=list, description="The planned comparisons of an arm study."
+    )
+    arm_accuracy: list[ArmAccuracyRow] = Field(
+        default_factory=list,
+        description="Accuracy per aid arm, per participant type, from recorded sessions the "
+        "exclusion rules keep. Never pooled across types or arms.",
+    )
     unreadable: int = Field(description="Sessions in an older stored format, not analysed.")
 
 
@@ -622,7 +832,7 @@ def _data(loaded: LoadedStudy, request: Request) -> DataResponse:
     hashes: set[str] = set()
     unreadable = 0
     # Only what the accuracy table needs, one small tuple per scored answer.
-    scored: list[tuple[str, str, str, bool, bool, bool]] = []
+    scored: list[tuple[str, str, str, bool, bool, bool, str | None]] = []
     with Session(request.app.state.engine) as db:
         for judged in export_bundle.iter_judged(
             db, config.study_id, shared_only=_shared_only(request)
@@ -648,6 +858,7 @@ def _data(loaded: LoadedStudy, request: Request) -> DataResponse:
                     r["aided"],
                     r["correct"],
                     r["excluded"],
+                    r["arm"],
                 )
                 for r in record_rows(record, verdict)
             )
@@ -671,6 +882,7 @@ def _data(loaded: LoadedStudy, request: Request) -> DataResponse:
         for (t, k, n), c in sorted(counts.items())
     ]
     accuracy: list[AccuracyRow] = []
+    arm_accuracy: list[ArmAccuracyRow] = []
     if scored:
         frame = pd.DataFrame(
             scored,
@@ -681,15 +893,22 @@ def _data(loaded: LoadedStudy, request: Request) -> DataResponse:
                 "aided",
                 "correct",
                 "excluded",
+                "arm",
             ],
         )
-        label = {c.aided: c.label for c in study_conditions(config, root)}
-        table = accuracy_by_condition(frame, n_boot=DATA_BOOTSTRAP, seed=0)
-        order = {t: i for i, t in enumerate(config.design.task_types)}
-        table = table.assign(order=table["task_type"].map(order)).sort_values(
-            ["participant_type", "order", "aided"]
-        )
-        accuracy = [_accuracy_row(r, label) for r in table.itertuples(index=False)]
+        if config.arms is not None:
+            info = {a.name: a for a in study_arms(config)}
+            arm_accuracy = _arm_accuracy_rows(
+                accuracy_by_arm(frame, n_boot=DATA_BOOTSTRAP, seed=0), info
+            )
+        else:
+            label = {c.aided: c.label for c in study_conditions(config, root)}
+            table = accuracy_by_condition(frame, n_boot=DATA_BOOTSTRAP, seed=0)
+            order = {t: i for i, t in enumerate(config.design.task_types)}
+            table = table.assign(order=table["task_type"].map(order)).sort_values(
+                ["participant_type", "order", "aided"]
+            )
+            accuracy = [_accuracy_row(r, label) for r in table.itertuples(index=False)]
     return DataResponse(
         study_id=config.study_id,
         version=config.version,
@@ -700,6 +919,9 @@ def _data(loaded: LoadedStudy, request: Request) -> DataResponse:
         sessions=sessions,
         reasons=reasons,
         accuracy=accuracy,
+        arms=study_arms(config),
+        comparisons=study_comparisons(config),
+        arm_accuracy=arm_accuracy,
         unreadable=unreadable,
     )
 

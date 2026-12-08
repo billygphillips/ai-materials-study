@@ -8,6 +8,14 @@ export function conditionsText(conditions) {
   return (conditions ?? []).map((c) => c.label).join(S.conditionsJoin)
 }
 
+// "ai strategy (AI), generic tip (generic), no aid": the arms of a study with aid arms.
+export function armsText(arms) {
+  const words = S.armSourceWords
+  return (arms ?? [])
+    .map((a) => (a.source === 'none' ? a.short_label : `${a.short_label} (${words[a.source]})`))
+    .join(', ')
+}
+
 export function designText(design) {
   return design === 'between' ? S.designBetween : S.designWithin
 }

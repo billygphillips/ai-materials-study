@@ -248,3 +248,55 @@ def smallest_declared_contrast(
             "give the arms different effects (there is nothing to detect)"
         )
     return smallest
+
+
+ARM_ACCURACY_COLUMNS = [
+    "participant_type",
+    "arm",
+    "accuracy_pp",
+    "ci_low_pp",
+    "ci_high_pp",
+    "n",
+    "n_responses",
+]
+
+
+def accuracy_by_arm(frame: pd.DataFrame, *, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
+    """Accuracy (% of scored responses correct) per participant type and aid arm, with a 95%
+    percentile bootstrap CI that resamples participants.
+
+    Uses the participants the study's exclusion rules keep, like `accuracy_by_condition`.
+    Participant types are never pooled and arms are never merged: one row per type and arm
+    (`no_aid` included). All task types of an arm are counted together, so in a within design
+    the arms are met on different task types by different people; the planned comparisons
+    (`analyze_arms`) are the fair contrasts, this table is a description. `n` is the number
+    of participants, `n_responses` the number of responses. Groups with fewer than two
+    participants have no CI. Seeded, so a run can be repeated."""
+    if frame.empty or "arm" not in frame.columns:
+        return pd.DataFrame(columns=ARM_ACCURACY_COLUMNS)
+    kept = frame[~frame["excluded"] & frame["arm"].notna()]
+    if kept.empty:
+        return pd.DataFrame(columns=ARM_ACCURACY_COLUMNS)
+    seeds = np.random.SeedSequence(seed)
+    rows: list[dict] = []
+    for (ptype, arm), data in kept.groupby(["participant_type", "arm"]):
+        per_person = data.groupby("participant_id")["correct"].agg(["sum", "count"])
+        correct = per_person["sum"].to_numpy(float)
+        total = per_person["count"].to_numpy(float)
+        low = high = np.nan
+        if len(per_person) >= 2:
+            rng = np.random.default_rng(seeds.spawn(1)[0])
+            idx = rng.integers(0, len(per_person), size=(n_boot, len(per_person)))
+            low, high = _percentile_ci(correct[idx].sum(axis=1) / total[idx].sum(axis=1), 0.95)
+        rows.append(
+            {
+                "participant_type": ptype,
+                "arm": arm,
+                "accuracy_pp": float(correct.sum() / total.sum() * 100),
+                "ci_low_pp": low * 100,
+                "ci_high_pp": high * 100,
+                "n": len(per_person),
+                "n_responses": int(total.sum()),
+            }
+        )
+    return pd.DataFrame(rows, columns=ARM_ACCURACY_COLUMNS)

@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #55 (robustness), #72 (production Doc
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#118)
+- Done (branch `feat/arms-dashboard`): aid arms in the dashboard, export and explain mode. Studies list, Setup, Design and Data show arms with sources, labels and the planned comparisons; Design shows arm per block and arm balance; Results simulates a true effect per aid arm and shows each comparison with the unadjusted CI, the Holm-adjusted p and the decision (`analysis.arms.accuracy_by_arm` is new; the pooled "aided" view is removed); Data shows accuracy per arm and type; `sessions.csv` has `arm` and `arm_by_task`, `analysis_plan.md` has the arms section; explain mode describes arms and no longer returns `aid_source` for arm studies (the leak). Tests: `tests/test_arms_dashboard.py`, engine and web unit, e2e (`dashboard.spec.js`, `session.spec.js`). Decision in `docs/architecture.md`; learning note E4.
+- Not done: the planned comparisons are not computed on stored sessions in Data (only listed); `render.yaml` still does not list `arms_demo`; the docs-site has no dashboard walkthrough page; the secondary logistic model still pools arms (CLI only).
+- Next: #55, #72, the docs pages, follow-ups on #96.
+
+### Earlier session (#115)
 - Date / role / who: 2026-12-07 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#115)
 - Done (branch `feat/dashboard-power`): the dashboard Power section. `GET /api/studies/{id}/power` (stored curve with Wilson intervals, planned n, assumptions read back from the config's `Reproduce:` command, per-comparison series and the smallest declared contrast for arm studies); `POST` for a small bounded check (4 values of n, 20 to 160, 12 runs per n, one at a time, `POWER_RUNS_PER_HOUR`); `analysis/power_plan.py`, `api/routes_power.py`, `PowerPage.jsx`, tour step 10 of 11; tests (`tests/test_api_power.py`, web unit, `dashboard.spec.js`); `docker` CI job calls the Power route. Measured at 0.5 CPU / 512 MB: largest check 11.4 s (within) and 12.8 s (arms), peak 151 MiB. Decision in `docs/architecture.md`; learning note E3.
 - Not done: the on-demand check always uses the demos' fixed assumptions (no baseline, person SD or problem-share fields); the stored curve and the config's comment are trusted to match each other (nothing re-computes them); the docs-site has no Power page.

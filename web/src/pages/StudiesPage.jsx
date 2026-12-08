@@ -5,7 +5,7 @@ import { DOCS_URL } from '../components/AppBar.jsx'
 import Tag from '../components/Tag.jsx'
 import { useInstance } from '../instance.jsx'
 import { S } from '../strings.js'
-import { conditionsText, designText, safeHttpUrl, sessionLines } from '../studiesView.js'
+import { armsText, conditionsText, designText, safeHttpUrl, sessionLines } from '../studiesView.js'
 
 // The list of studies on this copy. Every value comes from the API and is shown as plain text
 // (React escapes it; nothing here sets HTML).
@@ -148,7 +148,14 @@ function StudyRow({ study }) {
         <div className="q">{study.research_question}</div>
       </td>
       <td data-label={S.colDesign}>{designText(study.design)}</td>
-      <td data-label={S.colConditions}>{conditionsText(study.conditions)}</td>
+      <td data-label={S.colConditions}>
+        {conditionsText(study.conditions)}
+        {study.arms?.length > 0 && (
+          <div className="q">
+            {S.armsLabel} {armsText(study.arms)}
+          </div>
+        )}
+      </td>
       <td data-label={S.colStatus}>
         <Tag demo={demo}>{demo ? S.statusDemo : S.statusLive}</Tag>
       </td>
