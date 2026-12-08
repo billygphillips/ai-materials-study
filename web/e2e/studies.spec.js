@@ -85,7 +85,10 @@ test('live copy: a neutral sentence, then the token prompt, a 401, and the list'
   const seen = []
   await stubLive(page, seen)
   await page.goto('/')
-  await expect(page.getByText('This server hosts research studies.')).toBeVisible()
+  await expect(page.getByText('This is a study server.')).toBeVisible()
+  // The bar is bare: the name only, no docs or GitHub links, no demo wording.
+  await expect(page.getByRole('link', { name: 'Documentation' })).toHaveCount(0)
+  await expect(page.getByText('Experiment template')).toHaveCount(0)
   await expect(page.locator('table.studies')).toHaveCount(0)
   expect(seen).toEqual([]) // no token, so the list is not even requested
   await expect(page.getByText('This is a demo copy.')).toHaveCount(0)
@@ -111,5 +114,5 @@ test('live copy: a neutral sentence, then the token prompt, a 401, and the list'
     await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage })),
   ).not.toContain('good-token')
   await page.reload()
-  await expect(page.getByText('This server hosts research studies.')).toBeVisible()
+  await expect(page.getByText('This is a study server.')).toBeVisible()
 })
