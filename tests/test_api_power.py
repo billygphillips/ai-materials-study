@@ -242,3 +242,14 @@ def test_live_copy_needs_the_researcher_token(tmp_path: Path, monkeypatch: pytes
         assert getattr(api.client, method)(path, headers=HEADER, **kwargs).status_code == 200
     assert api.client.get("/api/studies/nope/power").status_code == 401  # token first
     assert api.client.get("/api/studies/nope/power", headers=HEADER).status_code == 404
+
+
+def test_a_stored_curve_with_a_comparison_the_config_no_longer_plans_is_a_clear_409(
+    arms_api: Api, monkeypatch: pytest.MonkeyPatch
+):
+    curve, by_contrast = read_curve(ROOT, "arms_demo")
+    stale = by_contrast.assign(contrast=by_contrast["contrast"] + " (old)")
+    monkeypatch.setattr(routes_power, "read_curve", lambda root, study_id: (curve, stale))
+    response = arms_api.client.get("/api/studies/arms_demo/power")
+    assert response.status_code == 409
+    assert "no longer plans" in response.json()["detail"] and "(old)" in response.json()["detail"]

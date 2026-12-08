@@ -232,7 +232,9 @@ def _simulate_one(
         participant_type=PARTICIPANT_TYPE,
         state=state,
         profile=profile,
-        true_effect_pp=params.aid_effect_pp,
+        # Arm studies have no single true effect: the records carry one per arm instead. A
+        # pooled number would depend on the design's arm mix, so it is left empty (issue #139).
+        true_effect_pp=None if config.arms is not None else params.aid_effect_pp,
         true_arm_effects_pp=effects if config.arms is not None else None,
     )
 

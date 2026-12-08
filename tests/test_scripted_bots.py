@@ -415,3 +415,32 @@ def test_cli_bots_prints_labels_and_flags(capsys) -> None:
     out = capsys.readouterr().out
     assert "attentive   bot" in out and "undeclared  human_demo" in out
     assert "honeypot_filled" in out
+
+
+def test_agent_start_limit_is_stricter_for_a_live_study_unless_set() -> None:
+    from api.settings import Settings
+
+    default = Settings(_env_file=None, database_url="sqlite://")
+    assert default.agent_start_limit("demo") == 500
+    assert default.agent_start_limit("live") == 60
+    set_by_hand = Settings(_env_file=None, database_url="sqlite://", agent_starts_per_hour=7)
+    assert set_by_hand.agent_start_limit("demo") == set_by_hand.agent_start_limit("live") == 7
+
+
+def test_a_live_study_uses_the_live_agent_limit(bots) -> None:
+    loaded = bots.app.state.studies["strategy_demo"]
+    object.__setattr__(loaded.config, "mode", "live")
+    seen: list[int] = []
+    allow = bots.app.state.start_limiter.allow
+    bots.app.state.start_limiter.allow = lambda key, limit: seen.append(limit) or allow(key, limit)
+    start(bots.client, H, participant_id="live-a")
+    assert seen == [60]
+
+
+def test_a_file_that_is_not_a_database_is_refused_and_left_alone(tmp_path: Path) -> None:
+    path = tmp_path / "notes.db"
+    path.write_text("this is a text file, not a database\n" * 20)
+    before = path.read_bytes()
+    with pytest.raises(DemoDatasetError, match="not an empty SQLite database"):
+        build_demo_dataset(f"sqlite:///{path}", n_simulated=2, bots_per_kind=1)
+    assert path.read_bytes() == before

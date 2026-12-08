@@ -15,6 +15,7 @@ import random
 import secrets
 import sqlite3
 import sys
+import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,7 +23,6 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -34,6 +34,12 @@ from api.models import Study, StudySession
 from api.settings import Settings
 from engine.config import load_config
 from engine.quality import apply_exclusions
+
+# Starlette warns (once, on import) that its TestClient will want `httpx2`. The bots only use it
+# as an in-process client, and the warning would fill the API log when the demo dataset loads.
+with warnings.catch_warnings():
+    warnings.filterwarnings("ignore", message=".*starlette.testclient.*")
+    from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO_CONFIGS = ("config/strategy_demo.yaml", "config/hints_demo.yaml")
@@ -215,7 +221,9 @@ DEMO_CLOCK_START = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)  # fixed, so two bui
 
 
 def _holds_sessions(database_url: str) -> bool:
-    """True if the SQLite file exists and has sessions. Read-only: never creates or changes it."""
+    """True if the SQLite file exists and has sessions. Read-only: never creates or changes it.
+
+    Raises `DemoDatasetError` for a file that is not a SQLite database at all."""
     name = make_url(database_url).database
     if not name or name == ":memory:" or not Path(name).exists():
         return False
@@ -226,7 +234,11 @@ def _holds_sessions(database_url: str) -> bool:
         ).fetchone()
         return bool(has_table and connection.execute("SELECT 1 FROM sessions LIMIT 1").fetchone())
     except sqlite3.DatabaseError:
-        return True  # not a database we understand: do not touch it
+        # Not a database we understand (a text file, a damaged file): do not touch it.
+        raise DemoDatasetError(
+            f"{name} is not an empty SQLite database (it cannot be read as one); "
+            "use a new, empty file"
+        ) from None
     finally:
         connection.close()
 

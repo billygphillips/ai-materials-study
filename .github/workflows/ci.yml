@@ -12,6 +12,22 @@ jobs:
   # The job id `python` becomes a required status check; do not rename it.
   python:
     runs-on: ubuntu-latest
+    # A throwaway Postgres so the concurrency test (tests/test_demo_dataset_load.py), which
+    # is skipped without TEST_POSTGRES_URL, runs here. The test resets its schema.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v7
       # uv reads Python 3.12 from .python-version during `uv sync`.

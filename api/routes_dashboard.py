@@ -289,7 +289,10 @@ class RunProvenance(BaseModel):
 class SimulationResponse(BaseModel):
     params: SimulationRequest = Field(description="What was run.")
     design: Literal["within", "between"] = Field(description="Within or between design.")
-    true_effect_pp: float = Field(description="The effect put into the simulated data.")
+    true_effect_pp: float | None = Field(
+        description="The effect put into the simulated data; null for a study with aid arms "
+        "(it has one true effect per arm, in `arms`)."
+    )
     estimates: list[EstimateRow] = Field(description="Without and with exclusions, per type.")
     accuracy: list[AccuracyRow] = Field(description="Accuracy by condition and task type.")
     provenance: RunProvenance = Field(description="What produced these numbers.")
@@ -359,10 +362,17 @@ def _cell_info(cell: Cell, task_types: tuple[str, ...]) -> CellInfo:
     )
 
 
+class BusyError(HTTPException):
+    """503: the server is already doing one run. Routes give the caller's allowance back."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(status_code=503, detail=detail, headers={"Retry-After": "5"})
+
+
 @contextmanager
 def _one_run_at_a_time() -> Iterator[None]:
     if not _run_lock.acquire(blocking=False):
-        raise HTTPException(status_code=503, detail=BUSY, headers={"Retry-After": "5"})
+        raise BusyError(BUSY)
     try:
         yield
     finally:
@@ -400,7 +410,20 @@ def run_simulation(
         too_fast=body.too_fast,
         quitting=body.quitting,
     )
-    with _one_run_at_a_time(), cached_yaml():
+    # The one-run lock covers the analysis too (bootstrap resampling is the heavier part), so a
+    # second request cannot start while the first is still being analysed.
+    with _one_run_at_a_time():
+        return _simulate_and_analyse(config, params, body, root, git_commit)
+
+
+def _simulate_and_analyse(
+    config: StudyConfig,
+    params: SimParams,
+    body: SimulationRequest,
+    root: str,
+    git_commit: str,
+) -> SimulationResponse:
+    with cached_yaml():
         simulation = simulate(config, params, root=root)
     frame = sessions_to_frame(simulation.records)
     provenance = RunProvenance(
@@ -419,7 +442,7 @@ def run_simulation(
         return SimulationResponse(
             params=body,
             design=config.design.type,
-            true_effect_pp=params.aid_effect_pp,
+            true_effect_pp=None,
             estimates=[],
             accuracy=[],
             arms=_arms_result(config, params, frame, body),
@@ -560,7 +583,11 @@ def post_simulation(study_id: str, body: SimulationRequest, request: Request) ->
     ):
         raise HTTPException(status_code=429, detail=TOO_MANY)
     settings = request.app.state.settings
-    return run_simulation(loaded, body, settings.study_root, settings.git_commit)
+    try:
+        return run_simulation(loaded, body, settings.study_root, settings.git_commit)
+    except BusyError:
+        request.app.state.simulation_limiter.refund(ip)  # a refused request costs no allowance
+        raise
 
 
 # ---------------------------------------------------------------- Setup
@@ -693,9 +720,35 @@ def _task_counts(config: StudyConfig, root: str) -> tuple[list[TaskTypeCounts], 
     return rows, fake
 
 
-@router.get("/setup", response_model=SetupResponse, summary="The study's config summary")
+@router.get(
+    "/setup",
+    response_model=SetupResponse,
+    summary="The study's config summary",
+)
 def get_setup(study_id: str, request: Request) -> SetupResponse:
     loaded = _loaded(request, study_id)
+    # Validation and the task counts read the materials files, so the answer is worked out once
+    # per config hash and set of file digests (both fixed when the study was loaded at startup)
+    # and reused. It does not use the Data/Export read allowance and holds no lock.
+    cache: dict = request.app.state.setup_cache
+    key = _setup_key(loaded)
+    if key not in cache:
+        cache[key] = _setup(loaded, request)
+    return cache[key]
+
+
+def _setup_key(loaded: LoadedStudy) -> tuple:
+    """What the Setup answer depends on: the config and the digests of the files it read."""
+    m = loaded.materials
+    digests = (
+        (m.problems_sha256, tuple(sorted(m.library_hashes.items(), key=str)), m.examples_sha256)
+        if m is not None
+        else None
+    )
+    return (loaded.config.study_id, config_hash(loaded.config), digests)
+
+
+def _setup(loaded: LoadedStudy, request: Request) -> SetupResponse:
     config, root = loaded.config, request.app.state.settings.study_root
     # The same checks as `cli validate`, run again now so a changed materials file shows up.
     report = validate_loaded_study(config, (), Path(root), config.study_id)
@@ -803,22 +856,32 @@ def _shared_only(request: Request) -> bool:
     return not any_live(request.app.state.studies)
 
 
-def _limit_reads(request: Request) -> None:
+def _limit_reads(request: Request) -> str | None:
+    """Count this read against the address's allowance; the key counted, or None when exempt.
+
+    On a live copy every request here has already passed the researcher-token check (the
+    router's dependency), so it is the researcher's own and is not limited per address: the
+    one-at-a-time lock below still applies. A demo copy is open to everyone and is limited."""
+    if not _shared_only(request):
+        return None
     ip = client_ip(request)
     if not request.app.state.read_limiter.allow(ip, request.app.state.settings.reads_per_hour):
         raise HTTPException(status_code=429, detail=READ_TOO_MANY)
+    return ip
 
 
-def _acquire_read_slot() -> None:
+def _acquire_read_slot(request: Request, counted: str | None) -> None:
     if not _read_lock.acquire(blocking=False):
-        raise HTTPException(status_code=503, detail=READ_BUSY, headers={"Retry-After": "5"})
+        if counted is not None:
+            request.app.state.read_limiter.refund(counted)  # a refused request costs nothing
+        raise BusyError(READ_BUSY)
 
 
 @router.get("/data", response_model=DataResponse, summary="Sessions, flags and accuracy")
 def get_data(study_id: str, request: Request) -> DataResponse:
     loaded = _loaded(request, study_id)
-    _limit_reads(request)
-    _acquire_read_slot()
+    counted = _limit_reads(request)
+    _acquire_read_slot(request, counted)
     try:
         return _data(loaded, request)
     finally:
@@ -950,9 +1013,9 @@ def _stream(file: object, chunk: int = 64 * 1024) -> Iterator[bytes]:
 )
 def get_export(study_id: str, request: Request) -> StreamingResponse:
     loaded = _loaded(request, study_id)
-    _limit_reads(request)
+    counted = _limit_reads(request)
     settings = request.app.state.settings
-    _acquire_read_slot()
+    _acquire_read_slot(request, counted)
     try:
         with Session(request.app.state.engine) as db:
             file, size = export_bundle.build_bundle(

@@ -156,7 +156,7 @@ def start_agent_session(
         )
     loaded = loaded_study(request, study_id)
     ip = client_ip(request)
-    limit = request.app.state.settings.agent_starts_per_hour
+    limit = request.app.state.settings.agent_start_limit(loaded.config.mode)
     if not request.app.state.start_limiter.allow(f"agent|{study_id}|{ip}", limit):
         raise HTTPException(
             status_code=429, detail="too many agent session starts from this address"

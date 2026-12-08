@@ -259,7 +259,9 @@ def test_parameter_recovery_clean_participants(name, n):
 
 
 def test_parameter_recovery_of_a_zero_effect():
-    rate, mean, ratio = coverage("hints_demo", runs=60, n=80, true_effect=0.0)
+    rate, mean, ratio = coverage(
+        "hints_demo", runs=100, n=80, true_effect=0.0
+    )  # 100 runs: small false-failure risk
     assert rate["without"] >= 0.85, rate
     assert abs(mean["without"]) < 2.0, mean
     assert 0.8 < ratio["without"] < 1.25, ratio

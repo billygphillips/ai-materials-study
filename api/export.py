@@ -56,7 +56,7 @@ from engine.config import StudyConfig, config_hash
 from engine.quality import ExclusionResult, QualityReport, apply_exclusions
 from engine.state import RecordedEvent, Response, SessionState
 
-WITHHELD = "[withheld from the export]"
+WITHHELD = repo.WITHHELD  # one marker for stored and exported configs (api/repository.py)
 SEP = " | "  # between the reasons of exclusion_reasons and the names of quality_flags
 CHUNK = 200  # sessions read from the database at a time
 SPOOL_BYTES = 8 * 1024 * 1024  # the zip stays in memory up to this size, then goes to disk

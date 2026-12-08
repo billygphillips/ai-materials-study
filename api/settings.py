@@ -6,11 +6,15 @@ from pydantic import AliasChoices, Field, SecretStr, ValidationInfo, field_valid
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_TOKEN_CHARS = 16
+DEMO_AGENT_STARTS_PER_HOUR = 500
+LIVE_AGENT_STARTS_PER_HOUR = 60
 
 
 class Settings(BaseSettings):
     # Unknown variables in .env are ignored so the file can hold other tools' settings.
-    # hide_input_in_errors: a refused (too short) token must not appear in the error text.
+    # hide_input_in_errors: a refused (too short) token must not appear in the error text. The
+    # error still names the setting; a database URL that cannot be parsed is reported by
+    # api/db.py (DATABASE_URL named, value left out).
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     # Required, with no default: if DATABASE_URL is missing the app fails at startup
@@ -48,8 +52,9 @@ class Settings(BaseSettings):
     # Unset: the agent routes refuse everyone (fail closed).
     agent_token: SecretStr | None = None
     # Session starts per hour from one address on the agent routes (a cap, section 12 of the
-    # design: agent routes are limited too). Generous, because one script starts many.
-    agent_starts_per_hour: int = Field(default=500, ge=1)
+    # design: agent routes are limited too). Unset: 500 for a demo study (one script starts
+    # many) and a stricter 60 for a live study; a value set here applies to both.
+    agent_starts_per_hour: int | None = Field(default=None, ge=1)
     # How often the demo cleanup runs while the API is up (it also runs once at startup).
     # Demo sessions are kept 24 hours (api/cleanup.py), so this is how late a deletion can be.
     demo_cleanup_interval_minutes: int = Field(default=15, ge=1)
@@ -104,6 +109,12 @@ class Settings(BaseSettings):
                 "(a long random value, see docs/deploy.md)"
             )
         return raw
+
+    def agent_start_limit(self, mode: str) -> int:
+        """Agent starts per hour per address: the setting, else the default for the mode."""
+        if self.agent_starts_per_hour is not None:
+            return self.agent_starts_per_hour
+        return LIVE_AGENT_STARTS_PER_HOUR if mode == "live" else DEMO_AGENT_STARTS_PER_HOUR
 
     @property
     def study_config_list(self) -> list[str]:

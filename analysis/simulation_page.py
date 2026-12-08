@@ -94,8 +94,8 @@ def render(root: str | Path, run_cli: RunCli) -> tuple[str, dict]:
                                   str(root / ARMS), "--seed", "0",
                                   "--out", str(tmp_dir / "arms_results.csv")])  # fmt: skip
         arms_ana = _drop_path_lines(arms_ana, "results ->", "arm comparisons ->")
-        # The pooled rows above the comparisons print the wrong true effect (issue #139): leave
-        # them out and show the comparisons only.
+        # The pooled rows above the comparisons are not the planned analysis (their true effect
+        # is empty for arms, #139): leave them out and show the comparisons only.
         arms_ana = arms_ana[arms_ana.index("Planned arm comparisons") :]
         arm_rows = pd.read_csv(tmp_dir / "arms_results.arms.csv")
 
@@ -187,7 +187,7 @@ uv run python -m cli analyze arms.csv --config {ARMS} --seed 0
 
 {_fence(arms_ana)}
 
-The first table that `analyze` prints for an arms study (all aid arms pooled) is left out here: it is not the planned analysis, and the true effect it prints is wrong until issue #139 is fixed. The planned comparisons are the table above, first arm minus second. Without exclusions they gave:
+The first table that `analyze` prints for an arms study (all aid arms pooled) is left out here: it is not the planned analysis, and its true effect is empty because an arms study has one true effect per arm, not one pooled value. The planned comparisons are the table above, first arm minus second. Without exclusions they gave:
 
 {chr(10).join(arm_lines)}
 

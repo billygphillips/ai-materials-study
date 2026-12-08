@@ -5,9 +5,13 @@
 # Logging: Caddy writes no access log (there is no `log` directive in the site block). Its
 # default ERROR log, though, records the request of a failed proxy call (for example a 502 while
 # the API restarts): visitor address, full URI and headers. The global block below keeps the
-# error log (levels and messages) but deletes those request fields before anything is written,
-# so no client address, query string, cookie or other header reaches the logs. Same stance as
-# the API, which runs with --no-access-log. docs/data_governance.md says what is logged.
+# error log (levels and messages) and, of the request, only the method and the path (so an
+# operator can see which route failed). The query string is cut off the URI, and the client
+# address, host, cookies and every other header are deleted before anything is written. Same stance as
+# the API, which runs with --no-access-log.
+# When the Caddy version in web/Dockerfile changes, recheck the list of deleted request fields
+# below against that version's log output (a new field could carry an address or header);
+# scripts/smoke_prod_compose.sh step 6b does this. docs/data_governance.md says what is logged.
 {
 	# No admin endpoint: it logs every request it gets (with an address), and nothing here
 	# needs it. The container health check uses the internal listener below instead.
@@ -17,7 +21,15 @@
 		format filter {
 			wrap console
 			fields {
-				request delete
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>proto delete
+				request>host delete
+				request>headers delete
+				request>tls delete
+				# Keep method and the path; drop everything from the first ? on.
+				request>uri regexp \?.*$ ""
 				resp_headers delete
 				user_id delete
 			}

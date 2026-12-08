@@ -233,3 +233,27 @@ def test_the_loader_stops_when_the_database_stays_away(
     with caplog.at_level(logging.INFO):
         run_load(fake_app())
     assert "database unavailable" in caplog.text
+
+
+@pytest.mark.parametrize("url", ["notaurl", "nosuchdialect://u:hunter2secret@h/db"])
+def test_a_bad_database_url_names_the_setting_and_hides_the_value(url: str) -> None:
+    from api.db import DatabaseUrlError, make_engine
+
+    with pytest.raises(DatabaseUrlError) as caught:
+        make_engine(url)
+    text = str(caught.value)
+    assert "DATABASE_URL" in text and "hunter2secret" not in text and url not in text
+    assert caught.value.__cause__ is None and caught.value.__suppress_context__
+
+
+def test_a_bad_study_configs_error_names_the_setting(tmp_path: Path) -> None:
+    from api.studies import StudyLoadError, load_studies
+
+    settings = Settings(
+        _env_file=None,
+        database_url="sqlite://",
+        study_configs="config/missing.yaml",
+        study_root=str(ROOT),
+    )
+    with pytest.raises(StudyLoadError, match="STUDY_CONFIGS"):
+        load_studies(settings, create_engine("sqlite://"))

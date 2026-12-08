@@ -116,3 +116,19 @@ def test_cli_power_writes_the_params_file_beside_its_curve(tmp_path: Path):
     assert written["effect_pp"] == 10.0 and written["n_boot"] == 100
     assert written["command"].endswith(f"--out {out}")
     assert len(pd.read_csv(out)) == 2 and config.study_id == written["study_id"]
+
+
+def test_power_command_exposes_the_slope_and_the_aid_effect_sd():
+    from analysis.power_plan import parse_power_command
+    from cli.__main__ import build_parser
+
+    command = (
+        "uv run python -m cli power config/x.yaml --difficulty-slope-pp 5 --aid-effect-sd-pp 4"
+    )
+    assumed = parse_power_command(command)
+    assert (assumed.difficulty_slope_pp, assumed.aid_effect_sd_pp) == (5.0, 4.0)
+    args = build_parser().parse_args(command.split()[5:])
+    assert (args.difficulty_slope_pp, args.aid_effect_sd_pp) == (5.0, 4.0)
+    # A command without them (every stored Reproduce line) means the simulator's defaults.
+    plain = parse_power_command("uv run python -m cli power config/x.yaml --effect-pp 10")
+    assert (plain.difficulty_slope_pp, plain.aid_effect_sd_pp) == (3.0, 0.0)
