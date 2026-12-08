@@ -173,6 +173,7 @@ def _simulate(args: argparse.Namespace) -> int:
         return 1
     frame = sessions_to_frame(simulation.records)
     out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)  # a missing output folder is created
     frame.to_csv(out, index=False)
     params_path = out.with_suffix(".params.json")
     params_path.write_text(params_json(simulation) + "\n", encoding="utf-8")
@@ -194,6 +195,7 @@ def _analyze(args: argparse.Namespace) -> int:
         return 1
     print(results.to_string(index=False, float_format=lambda x: f"{x:.1f}"))
     if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         results.to_csv(args.out, index=False)
         print(f"results -> {args.out}")
     if args.config:

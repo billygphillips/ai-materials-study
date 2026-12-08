@@ -26,6 +26,9 @@ web/dist/
 .vite/
 
 # Local data and outputs
+data/local/
+simulated.csv
+simulated.params.json
 *.db
 *.sqlite
 *.sqlite3

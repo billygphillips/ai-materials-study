@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#64)
+- Done (branch `docs/quickstart-limitations`): README rewritten for what is on main with a Quickstart tested from fresh clones (Docker app, uv CLI path); docs pages Quick start (by role) and Limitations. Self-hosting for #64 was delivered by #135 (merged). Review fixes: docs links under `/docs/`, quick start notes, small bugs (web docs links, `cli simulate` output folder, ignored output files).
+- Not done: nothing known; the pages stay drafts until Billy revises them.
+- Next: #64 closes on merge; the remaining docs pages, then #75.
+
+### Earlier session (#62 and #63)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#62, #63)
 - Done (branch `docs/embedding-simulation`): docs pages `embedding.md` and `simulation.md`. `cli simulation-example [--check]` (`analysis/simulation_page.py`) runs the shown `simulate` and `analyze` commands and writes their output, the stored power rows and the figure data (`ci_example.json`) into the page; `--check` runs in the `python` CI job; `CiDiagram.js` draws the figure (light and dark checked, 1440px and 390px, no sideways scroll). Tests `tests/test_simulation_example.py`. Claims listed in the PR.
 - Not done: no tested oTree or Qualtrics setup (platform syntax is linked, not written); the arms example is shown but not drawn; the live-mode list is from code reading, not a live run; pages keep `draft_by_agent`; no learning note (docs only).

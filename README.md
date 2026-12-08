@@ -1,33 +1,77 @@
 # StudyRig
 
-StudyRig is a reusable template for experiments that test people or language models on tasks with a correct answer, with or without an aid such as a strategy or a hint. A study is described in a config file.
-
-Built so far: the study config and its validation, invented demo puzzles and aids, balanced assignment to conditions, the session engine with scoring and quality flags, the participant API, and the generated participant instructions and step text. Planned, not built yet: the participant screens, the study dashboard, the analysis and simulation tools, and language models as participants. The demo studies use invented puzzles and are not real research.
-
-Real studies run on the researcher's own copy of this template, never on the demo site.
+StudyRig is a template for running experiments where people, or language models, answer multiple-choice puzzles and are scored against the right option. Some conditions show an aid beside the puzzles, written in advance by the researcher. It can be a strategy, a hint, or a solved example. You describe a study in a config file; the template balances the conditions, runs the sessions, records the data, flags sessions that look odd, runs the planned analysis on simulated participants before you launch, and exports the result. The tasks are multiple choice only, and it is not a general survey tool. The demo studies use invented puzzles and are not real research.
 
 Personal project, not an official tool of any institution.
+
+## What is built
+
+- Participant screens from consent to debrief, with an explain mode on demo copies that says what each step is for and what it records.
+- A study dashboard with six sections (Setup, Design, Data, Results, Power, Export) and a guided tour.
+- Config validation (`cli validate`) against a written schema, with a launch guard that stops a live study from using invented materials or the built-in consent text.
+- Balanced assignment to conditions for within and between designs, and studies with several aid arms.
+- Analysis, simulation and power curves for the planned analysis, including aid arms.
+- Scripted bots and a shared demo dataset, for pilots and tests.
+- Language models as participants, run from your own machine with `cli llm-run` (text only; the public demo never calls a model provider).
+- Embedding in another page or platform, with completion codes or a redirect.
+- An export bundle: sessions, responses and events as CSV, a data dictionary, the config with its hash, the analysis plan and a provenance file.
 
 ## Documentation and demo
 
 - Documentation: https://billygphillips.github.io/ai-materials-study/ (source in `docs-site/`; build it with `npm ci && npm run build` there)
-- Demo app: https://ams-web-rqvg.onrender.com (demo data only)
+- Demo app: https://ams-web-rqvg.onrender.com (invented materials and simulated or test data only)
 
 ## Quickstart
 
-You need Docker. From the repo root:
+What you need on your computer:
+
+- [Git](https://git-scm.com/).
+- [Docker](https://docs.docker.com/get-docker/) with Compose, to run the app (tested with Docker 29.10 and Compose 5.8).
+- [uv](https://docs.astral.sh/uv/), to run the command line tools without Docker (tested with uv 0.10). uv fetches the Python it needs (3.12) by itself. Node is not needed.
+- Ports 5173 and 8000 free.
+
+Get the code:
+
+```
+git clone https://github.com/billygphillips/ai-materials-study.git
+cd ai-materials-study
+```
+
+Run the app with its database, from the repo root:
 
 ```
 docker compose up --build
 ```
 
-Then open:
+The first start downloads images and installs the web packages, so it can take a few minutes. When the web container prints "ready", open:
 
-- Web app: http://localhost:5173 (shows "API: ok" when the API is reachable)
+- Web app: http://localhost:5173 (the list of the three demo studies; open a study for its dashboard, or use "Preview as participant" to try a session: the preview asks for a participant id, and any made-up one works, for example `test-1`. Explain mode is off by default; switch it on in the header of the participant page to see what each step is for)
 - API health: http://localhost:8000/health (and `/health/db` for the database)
+
+If you keep two clones with the same folder name, they share one Compose project name and so one database volume, and `docker compose down -v` in one deletes the other's database. Give each clone its own name with `COMPOSE_PROJECT_NAME=<name> docker compose up --build`, or `docker compose -p <name> ...`, and use the same name for `down`.
 
 Stop it with `docker compose down`. To also delete the local database, use `docker compose down -v`.
 
-## Licence
+Check and simulate a study without Docker, in a second terminal:
+
+```
+uv run python -m cli validate config/strategy_demo.yaml
+uv run python -m cli simulate config/strategy_demo.yaml --n 100 --aid-effect-pp 10 --out data/local/simulated.csv
+uv run python -m cli analyze data/local/simulated.csv --config config/strategy_demo.yaml
+```
+
+The first `uv run` takes about half a minute while it downloads Python and the packages. `validate` prints `OK`, the study id and the config's hash, or the field that is wrong and why. `simulate` and `analyze` run the planned analysis on simulated people, labelled as such, and `simulate` writes its files to `data/local/` (created if missing, ignored by Git); the other commands are listed by `uv run python -m cli --help`.
+
+To make a study of your own, copy a file from `config/`, edit it and validate it; the documentation's quick start by role and the setup guide for coding agents (`.agents/skills/study-setup/SKILL.md`) describe the steps.
+
+## Where real studies run
+
+On your own copy of this template, not on the demo site. A study set to `mode: live` refuses to start while it uses invented materials or the built-in consent and debrief text. Before real participants arrive you need ethics approval, consent and a data protection check.
+
+- [Self-hosting your own copy](https://billygphillips.github.io/ai-materials-study/docs/self-hosting)
+- [Data governance checklist](docs/data_governance.md)
+- [Limitations](https://billygphillips.github.io/ai-materials-study/docs/limitations)
+
+## Licence and citation
 
 MIT; see `LICENSE`. To cite this template, use `CITATION.cff` (GitHub shows a "Cite this repository" button).
