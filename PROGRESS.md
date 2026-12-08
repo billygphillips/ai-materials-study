@@ -21,6 +21,13 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#62, #63)
+- Done (branch `docs/embedding-simulation`): docs pages `embedding.md` and `simulation.md`. `cli simulation-example [--check]` (`analysis/simulation_page.py`) runs the shown `simulate` and `analyze` commands and writes their output, the stored power rows and the figure data (`ci_example.json`) into the page; `--check` runs in the `python` CI job; `CiDiagram.js` draws the figure (light and dark checked, 1440px and 390px, no sideways scroll). Tests `tests/test_simulation_example.py`. Claims listed in the PR.
+- Not done: no tested oTree or Qualtrics setup (platform syntax is linked, not written); the arms example is shown but not drawn; the live-mode list is from code reading, not a live run; pages keep `draft_by_agent`; no learning note (docs only).
+- Review round 1: pooled arms rows left out (#139), the arms decision flip explained, interval sentences computed (generator fails if false), oTree links on otree.org, coverage wording, power interval, caption counts.
+- Next: the remaining docs pages (#64, #71), then #72.
+
+### Earlier session (#71 and #137)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#71, #137)
 - Done (branch `docs/walkthroughs`): (A) #137: `DataPage.jsx` renders the tour box whatever the read's state; `useStudyFetch` also returns the HTTP status of a failed read; a 429 has its own message (`dataRateLimited`); e2e with the Data route answering 429 and 500. (B) #71: the pages `study-dashboard.md` and `participant-view.md` (a screenshot per section and per screen, `?tour=N` links, stored fields per step, explain mode, phone shots, what is simulated); screenshots by `web/scripts/docs-shots.mjs` (JPEG into `docs-site/static/img/walkthroughs/`). Claims listed in the PR; learning note E6.
 - Not done: the arms demo is not on the public demo, so it has only Design and Data screenshots and no tour link; tall pages are cut at 1500 px; the pages link to others that are still stubs.
@@ -39,8 +46,6 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - Not done: the real recorded run (needs Billy's OK, a key and a small spend; procedure in the docs page, "Recording a real run"); no dashboard page for the comparison (CLI only); no browser-operating agent mode. No real model call was ever made.
 - Next: Billy's OK for the real run, then add it to the demo; #72, the other docs pages, follow-ups on #96.
 
-
-### Earlier session (#62 agent guide)
 
 ### Earlier session (#130)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#130)

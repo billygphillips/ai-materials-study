@@ -27,6 +27,8 @@ jobs:
       - run: uv run python -m cli config-reference --check
       # The balance tables on the designs page are generated from the demo configs.
       - run: uv run python -m cli design-tables --check
+      # The worked example (commands, output, figure data) on the simulation page.
+      - run: uv run python -m cli simulation-example --check
 
   # The job id `web` becomes a required status check; do not rename it.
   web:

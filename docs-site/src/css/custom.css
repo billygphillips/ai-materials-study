@@ -254,3 +254,58 @@
     min-width: 8.5rem;
   }
 }
+
+/* Confidence-interval diagram (src/components/CiDiagram.js). Thin lines, one accent colour
+   for the estimates; the reference lines are neutral and the numbers are written as text. */
+:root {
+  --ci-text: #111418;
+  --ci-accent: #1565c0;
+  --ci-line: #6b7280;
+}
+[data-theme='dark'] {
+  --ci-text: #e6e8eb;
+  --ci-accent: #64b5f6;
+  --ci-line: #9aa0a6;
+}
+.ci-figure {
+  margin: 1.5rem 0;
+}
+.ci-svg {
+  display: block;
+  width: 100%;
+  max-width: 540px;
+  height: auto;
+}
+.ci-text {
+  fill: var(--ci-text);
+  font-size: 13px;
+  font-family: var(--ifm-font-family-base);
+}
+.ci-head {
+  font-weight: 700;
+}
+.ci-tick {
+  font-size: 12px;
+}
+.ci-bar {
+  stroke: var(--ci-accent);
+  stroke-width: 1.5;
+}
+.ci-dot {
+  fill: var(--ci-accent);
+}
+.ci-axis,
+.ci-zero {
+  stroke: var(--ci-line);
+  stroke-width: 1;
+}
+.ci-truth {
+  stroke: var(--ci-line);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.ci-figure figcaption {
+  font-size: 0.9rem;
+  color: var(--ci-text);
+  margin-top: 0.5rem;
+}

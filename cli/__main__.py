@@ -1,12 +1,14 @@
 """Command-line interface: `validate`, `schema`, `simulate`, `analyze`, `power`, `bots`,
 `demo-dataset`, `completion-codes`, `cleanup-demo`, `config-reference`, `design-tables`,
-`llm-run`, `llm-import` and `llm-compare`.
+`simulation-example`, `llm-run`, `llm-import` and `llm-compare`.
 
 Run `python -m cli <command> --help` for the options of each command."""
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import shlex
 import sys
@@ -22,6 +24,10 @@ from analysis.power import arms_power_curve, default_grid, power_curve
 from analysis.power_plan import PowerAssumptions, write_params
 from analysis.secondary import has_arms, secondary_analysis
 from analysis.simulate import SimParams, params_json, simulate_file
+from analysis.simulation_page import DIAGRAM_PATH, diagram_json
+from analysis.simulation_page import PAGE_PATH as SIMULATION_PAGE_PATH
+from analysis.simulation_page import render as render_example
+from analysis.simulation_page import splice as splice_example
 from cli.llm import add_parsers as add_llm_parsers
 from engine.config import ConfigError, config_json_schema, load_config
 from engine.config_reference import PAGE_PATH, render_reference
@@ -81,6 +87,36 @@ def _design_tables(args: argparse.Namespace) -> int:
         return 0
     page.write_text(text, encoding="utf-8")
     print(f"OK  balance tables -> {page}")
+    return 0
+
+
+def _run_quietly(argv: list[str]) -> tuple[int, str]:
+    """Run one command in this process and return its exit code and printed text."""
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        code = main(argv)
+    return code, buffer.getvalue()
+
+
+def _simulation_example(args: argparse.Namespace) -> int:
+    page, figure = Path(args.page), Path(args.diagram)
+    block, diagram = render_example(".", _run_quietly)
+    current = page.read_text(encoding="utf-8")
+    text = splice_example(current, block)
+    figure_text = diagram_json(diagram)
+    if args.check:
+        stale = current != text or not figure.exists() or figure.read_text() != figure_text
+        if stale:
+            print(
+                f"ERROR  the worked example in {page} or {figure} is stale: run "
+                "`uv run python -m cli simulation-example` and commit the result"
+            )
+            return 1
+        print(f"OK  the worked example in {page} and {figure} is current")
+        return 0
+    page.write_text(text, encoding="utf-8")
+    figure.write_text(figure_text, encoding="utf-8")
+    print(f"OK  worked example -> {page}, {figure}")
     return 0
 
 
@@ -664,6 +700,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--check", action="store_true", help="write nothing; fail if the tables are out of date"
     )
     tables.set_defaults(func=_design_tables)
+    example = sub.add_parser(
+        "simulation-example",
+        help="write the worked example into the simulation docs page and figure (or --check)",
+    )
+    example.add_argument("--page", default=SIMULATION_PAGE_PATH, help="page with the markers")
+    example.add_argument("--diagram", default=DIAGRAM_PATH, help="JSON for the figure")
+    example.add_argument(
+        "--check", action="store_true", help="write nothing; fail if the example is out of date"
+    )
+    example.set_defaults(func=_simulation_example)
     add_llm_parsers(sub)
     return parser
 
