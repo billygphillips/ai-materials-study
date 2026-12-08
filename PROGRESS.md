@@ -29,6 +29,14 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 
 
 ### Earlier session (#62 agent guide)
+
+### Earlier session (#130)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#130)
+- Done (branch `fix/tour-deep-links`): `?tour=N` opens at step N from any section, fresh browser and reload (root cause: the first-visit rule in `DashboardLayout.jsx` fired when the tour moved to Results; a `?tour` link now marks the tour as seen). the fix no longer depends on storage (`tour.step === null` guard) and every storage access is safe (`web/src/storage.js`; a blocked `window.sessionStorage` used to blank the app). Results lead corrected (simulated participants only; collected sessions are in Data). e2e loops over all 11 steps in fresh contexts from all six sections, also with throwing storage; learning note E5.
+- Not done: nothing known.
+- Next: #71 walkthrough links can use `?tour=N`.
+
+### Earlier session (#66)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#66)
 - Done (branch `docs/agent-guide`): the agent guide. Skill file `.agents/skills/study-setup/SKILL.md`; `AGENTS.md` points to it; docs page `coding-agent.md`; the skill is published as the generated page `study-setup-skill` (`docs-site/scripts/sync-skill.mjs`, hooked as `prebuild` and `prestart`, output git-ignored) with a check in the `docs` CI job. Tested by following the skill on `arms_demo` to make a between study with three fake aid arms (in a temp folder, not committed): validate, power and simulate/analyze all ran; one wrong step in the skill found and fixed (between needs `condition_assignment: balanced`). Claims listed in the PR.
 - Not done: the skill does not mention `cli llm-run` (PR #133 had not merged); the generated page shows the file as a code block, not rendered; one test only; the docs page and skill keep `draft_by_agent` for Billy to edit; no learning note (docs only).

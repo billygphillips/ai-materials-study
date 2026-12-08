@@ -11,6 +11,7 @@ import {
 import { api, ApiError } from '../api.js'
 import TokenPrompt from '../components/TokenPrompt.jsx'
 import { useInstance } from '../instance.jsx'
+import { sessionStore } from '../storage.js'
 import { S } from '../strings.js'
 import { TourBox, TourContext, useTargetClass } from './TourContext.jsx'
 import { D } from './strings.js'
@@ -23,14 +24,14 @@ const TOUR_SEEN_KEY = 'studyrig.tour.seen'
 const seen = {
   get() {
     try {
-      return sessionStorage.getItem(TOUR_SEEN_KEY) === '1'
+      return sessionStore()?.getItem(TOUR_SEEN_KEY) === '1'
     } catch {
       return false
     }
   },
   set() {
     try {
-      sessionStorage.setItem(TOUR_SEEN_KEY, '1')
+      sessionStore()?.setItem(TOUR_SEEN_KEY, '1')
     } catch {
       // A blocked store only means the tour may open again.
     }
@@ -184,13 +185,22 @@ function Dashboard({ id, onUnauthorized }) {
     if (wanted !== null) {
       params.delete('tour')
       setParams(params, { replace: true })
+      // A link counts as the tour's one automatic opening. Without this, arriving on the
+      // tour's own section (a step on Results, say) looked like a first visit and restarted
+      // the tour at that section's first step.
+      seen.set()
       start(wanted)
-    } else if ((section === 'design' || section === 'results') && !seen.get()) {
+    } else if (
+      tour.step === null &&
+      (section === 'design' || section === 'results') &&
+      !seen.get()
+    ) {
       seen.set()
       opener.current = null
       dispatch({ type: 'start', at: TOUR_STEPS.findIndex((s) => s.page === section) })
       moving.current = section
     }
+    // `tour.step === null`: never restart a tour that is already open, whatever storage says.
     // Runs when the design has loaded or the section changes, not on every render.
   }, [design.status, section])
 
