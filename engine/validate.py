@@ -24,6 +24,7 @@ from engine.design import DesignError, build_cells
 from engine.examples import WorkedExample, load_worked_examples
 from engine.materials import Item, MaterialsError, load_items
 from engine.step_text import DEMO_NOTE
+from engine.study_materials import StudyMaterials
 
 
 @dataclass(frozen=True)
@@ -66,8 +67,12 @@ def validate_loaded_study(
     warnings: tuple[str, ...],
     root_dir: Path,
     source: str,
+    materials: StudyMaterials | None = None,
 ) -> ValidationReport:
     """The checks of `validate_study` for a config that is already loaded.
+
+    `materials` (already read and parsed, see engine/study_materials.py) replaces reading the
+    files again; the checks are the same.
 
     The session state machine calls this at session start, so a study that does not
     validate (including a live study with fake materials) can never begin a session.
@@ -78,12 +83,20 @@ def validate_loaded_study(
         build_cells(config)
     except DesignError as exc:
         errors.append(f"{source}: design: {exc}")
-    items = _load_or_report(load_items, root_dir / config.materials.problems, errors)
+    items = (
+        materials.items
+        if materials is not None
+        else _load_or_report(load_items, root_dir / config.materials.problems, errors)
+    )
     # One aid library, or one per aid arm. `aids` is every library together (None if one
     # could not be read, which has been reported).
     libraries: dict[str | None, tuple[Aid, ...]] = {}
     for arm_name, path in aid_libraries(config):
-        loaded = _load_or_report(load_aids, root_dir / path, errors)
+        loaded = (
+            materials.libraries[arm_name][1]
+            if materials is not None
+            else _load_or_report(load_aids, root_dir / path, errors)
+        )
         if loaded is not None:
             libraries[arm_name] = loaded
     aids = (
@@ -107,8 +120,12 @@ def validate_loaded_study(
                 "(point it at a worked examples file, or set flow.worked_example to false)"
             )
         else:
-            examples = _load_or_report(
-                load_worked_examples, root_dir / config.materials.worked_examples, errors
+            examples = (
+                materials.examples
+                if materials is not None
+                else _load_or_report(
+                    load_worked_examples, root_dir / config.materials.worked_examples, errors
+                )
             )
             if examples is not None:
                 errors += _check_examples(config, examples, items, config.materials.worked_examples)

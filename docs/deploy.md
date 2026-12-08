@@ -74,7 +74,7 @@ A study can run on its own page or inside another site's page (a survey tool, a 
 |---|---|---|
 | Participant id (required) | `participant_id` | `participants.id_param` |
 | Experiment id (optional; the study id stands in) | `experiment_id` | `participants.experiment_param` |
-| Study key (optional, accepted, not stored yet, issue #55) | `study_key` | fixed |
+| Study key (optional; stored with the session and exported as `study_key`) | `study_key` | fixed |
 
 Ids are trimmed and must be 1 to 200 printable characters. A live copy whose link has no participant id shows a plain message and no form; a demo copy keeps the box to type an id, so visitors from the studies list can still try it. One session per participant id per study: opening the link again resumes the session in the same browser tab, and a second browser is refused.
 
@@ -185,6 +185,16 @@ Which form: the inline list is part of the config and so of its hash, which is a
 Running `cli validate` on your own machine with that config reports the file as unreadable, because `/etc/secrets/...` exists only on Render (the message says so). To validate locally, make a copy of the config that points at a local text file of made-up ids (outside the repository or git-ignored); the live copy is checked when the API starts.
 
 An empty list, an unreadable file or an id that is not 1 to 200 printable characters stops the app starting, and `cli validate` reports it (without repeating any id). Neither form is ever in the export bundle (both are replaced by a marker) or sent to the browser.
+
+## Starting before the database is ready
+On a fresh deploy or after a restart the API container can start a few seconds before the database accepts connections. The container command is `python -m api.prestart && uvicorn ...`: `api.prestart` waits for the database, applies the migrations (`alembic upgrade head`), and only then does uvicorn start; `create_app` waits again before it loads the studies (instant when the database is already up).
+- **The wait:** tries `SELECT 1`, pausing 1, 2, 4, 8 and then 10 seconds between tries, for at most `DB_WAIT_SECONDS` (default 60, at most 300; 0 tries once). Each try is one warning line in the log, for example `the database is not reachable yet (OperationalError), try 3: trying again in 4 s`. The lines name only the kind of error: the error text can hold the connection string, so it is never logged.
+- **If it never comes:** one error line (`cannot start: the database did not answer within 60 seconds (check DATABASE_URL and that the database is running ...)`), exit code 1, no traceback. Render then keeps the previous version serving (see "Check it"), and the line is in the deploy log. A wrong URL format or a missing driver is not waited for: it fails at once.
+- **Health checks:** uvicorn is not listening during the wait, so the platform's health check fails until the database answers; 60 seconds is inside what Render allows a starting service: it waits for the service to open its port and answer the health check path (`healthCheckPath: /health` in `render.yaml`) before it switches traffic and keeps the previous deploy serving meanwhile (https://render.com/docs/health-checks, https://render.com/docs/deploys). If your platform is stricter, lower `DB_WAIT_SECONDS`.
+- **Bounded:** each try uses a Postgres connect timeout (at most 10 s, never past the deadline), so an address that never answers cannot make the wait much longer than `DB_WAIT_SECONDS` (libpq rounds a timeout up to at least 2 s, so a few seconds over is possible).
+- **The demo dataset loader** (above) tolerates a database that goes away while it runs: it waits (same bound), then tries the whole load again, up to 3 tries; the load is all or nothing, so a retry starts clean.
+- **Memory and speed of the material cache:** each study's problems, aid libraries (every arm) and worked examples are read and parsed once at startup, keyed by the SHA-256 of each file, so a session start reads no file while it holds the counter lock. Measured for the three demos together: about 0.3 MiB held, and `make_state` takes about 0.3 ms instead of about 29 ms. Nothing changes in the hosting plan. The files are read at startup only: editing a materials file needs a restart (as editing a config always did).
+- Locally (`docker compose up`) the same wait applies, so starting the API before `db` is healthy no longer needs a restart.
 
 ## Deploying changes
 - **Automatic:** `autoDeployTrigger: checksPass` means each push to `main` deploys only after all its GitHub checks pass (Render skips the deploy if a check fails or none is found).

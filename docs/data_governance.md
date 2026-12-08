@@ -8,7 +8,7 @@ The public demo and a real study are very different here, so they are described 
 For each session (one participant in one study):
 
 - A row in `sessions`: a random session id, a hash of the session token (never the token), the
-  participant id and experiment id from the link, the participant type (`human`, `human_demo`,
+  participant id, experiment id and (optional) study key from the link (the study key is not a secret, but it can hold personal data if a platform puts some there, like the ids), the participant type (`human`, `human_demo`,
   `bot`, `llm_agent` or `simulated`), the counterbalancing cell, the random seed, status and
   timestamps, the git commit of the code, and the whole frozen session state as JSON. The state
   includes the study's answer keys, so it never leaves the server.

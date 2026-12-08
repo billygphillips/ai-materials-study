@@ -39,9 +39,9 @@ RUN (getent group 1000 >/dev/null || groupadd --gid 1000 secrets) && usermod -a 
 USER app
 
 EXPOSE 8000
-# Apply migrations, then serve. exec makes uvicorn PID 1 so it receives stop signals.
+# Wait for the database (up to DB_WAIT_SECONDS, with a clear log line), apply migrations, then serve. exec makes uvicorn PID 1 so it receives stop signals.
 # --no-access-log: no per-request log lines, so client IP addresses are not written by the app.
 # --no-proxy-headers: uvicorn must not rewrite the client address from X-Forwarded-For itself
 # (with FORWARDED_ALLOW_IPS=* it would take the left-most, client-supplied entry). The app finds
 # the client address in api/clientip.py, per CLIENT_IP_MODE (default: the socket peer).
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers --no-access-log"]
+CMD ["sh", "-c", "python -m api.prestart && exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers --no-access-log"]
