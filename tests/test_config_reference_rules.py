@@ -571,3 +571,32 @@ def test_warning_rule_is_real(key: str) -> None:
     assert any(WARNING_TEXT[key] in w for w in WARNING_CASES[key]())
     base = ARMS if key == "arm_labels" else STRATEGY
     assert not any(WARNING_TEXT[key] in w for w in validate_config(data_of(base))[1])
+
+
+def test_live_session_is_flagged_with_the_strict_profile(tmp_path: Path) -> None:
+    """A real live session (built from a real-materials live config) gets the strict profile
+    from its own mode, so one score threshold excludes it but not the same demo answers."""
+    from session_builders import T0
+
+    from engine.config import load_config
+    from engine.design import build_cells
+    from engine.state import make_state
+
+    root = copy_root(tmp_path)
+    go_live(root)
+    live_config, _ = load_config(root / STRATEGY)
+    demo_config, _ = load_config(ROOT / STRATEGY)
+    assert live_config.mode == "live"
+    rule = (BotFlagScoreAtLeast(bot_flag_score_at_least=1),)
+    live_config = live_config.model_copy(update={"exclusions": rule})
+    demo_config = demo_config.model_copy(update={"exclusions": rule})
+    seconds = [1.0, 1.0, 30.0, 45.0, 20.0, 38.0, 25.0]  # 2 of 6 answers too fast
+
+    live_state = make_state(live_config, build_cells(live_config)[0], 1, root=root, now=T0)
+    demo_state = make_state(demo_config, build_cells(demo_config)[0], 1, root=ROOT, now=T0)
+    live = play(live_config, build_cells(live_config)[0], seconds=seconds, state=live_state)
+    demo = play(demo_config, build_cells(demo_config)[0], seconds=seconds, state=demo_state)
+    assert live.mode == "live" and demo.mode == "demo"
+    assert assess(live).profile == "strict" and assess(demo).profile == "lenient"
+    assert apply_exclusions([live])[0].excluded is True
+    assert apply_exclusions([demo])[0].excluded is False
