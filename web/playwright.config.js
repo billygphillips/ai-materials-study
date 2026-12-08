@@ -45,7 +45,14 @@ export default defineConfig({
   // loaded CI runner); a slow answer is not a failure.
   expect: { timeout: 15_000 },
   reporter: [['list']],
-  use: { baseURL: WEB_URL, trace: 'retain-on-failure' },
+  use: {
+    baseURL: WEB_URL,
+    trace: 'retain-on-failure',
+    // The iframe test frames the local app from a made-up public-looking origin; Chromium 141 and
+    // later block that as a public page reaching a local address. A real embedder and server
+    // are both public, so the check is switched off for this test run only.
+    launchOptions: { args: ['--disable-features=LocalNetworkAccessChecks'] },
+  },
   webServer: [
     {
       // The API with the three demo studies and a new, empty database. Its session seeds repeat from run

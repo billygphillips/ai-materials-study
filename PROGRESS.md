@@ -22,7 +22,7 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 
 ## Last session
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#96, web and docs items)
-- Done (branch `fix/web-docs-followups`): Playwright 1.55.1; bare live root page; focus ring room on the app name; style-guide submit hint and failure line; stacked aid-arm comparison table on phones; Power intro tidied; e2e seed base per CI run (`GITHUB_RUN_NUMBER`) printed, attention record asserted absent before the first puzzle is answered; docs items (architecture, WORKFLOW Branches, agent skill, overview, participant view, quick start, limitations). Already done on main: the arms CI/Holm column note.
+- Done (branch `fix/web-docs-followups`): Playwright 1.65.2 (CI runner is Ubuntu 26.04; the iframe e2e test needs `--disable-features=LocalNetworkAccessChecks`); bare live root page; focus ring room on the app name; style-guide submit hint and failure line; stacked aid-arm comparison table on phones; Power intro tidied; e2e seed base per CI run (`GITHUB_RUN_NUMBER`) printed, attention record asserted absent before the first puzzle is answered; docs items (architecture, WORKFLOW Branches, agent skill, overview, participant view, quick start, limitations). Already done on main: the arms CI/Holm column note.
 - Not done: the `cli power` help still says "up to about 8 pp" (Python, other Engineer); a by-type table at 390px still scrolls sideways; the API-level practice-row test (tests/).
 - Next: #96 stays open for the remaining items.
 
