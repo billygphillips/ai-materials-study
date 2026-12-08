@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import sys
 import tempfile
 from pathlib import Path
@@ -17,6 +18,7 @@ from analysis.analyze import analyze as run_analysis
 from analysis.analyze import sessions_to_frame
 from analysis.arms import analyze_arms
 from analysis.power import arms_power_curve, default_grid, power_curve
+from analysis.power_plan import PowerAssumptions, write_params
 from analysis.secondary import has_arms, secondary_analysis
 from analysis.simulate import SimParams, params_json, simulate_file
 from engine.config import ConfigError, config_json_schema, load_config
@@ -170,6 +172,31 @@ def _analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def _write_power_params(args: argparse.Namespace, config, grid, params) -> None:
+    """The params file beside a curve written with --out: what the curve file does not say."""
+    assumptions = PowerAssumptions(
+        effect_pp=args.effect_pp,
+        arm_effects_pp=_arm_effects(args.arm_effect),
+        baseline=params.baseline,
+        person_sd_pp=params.person_sd_pp,
+        inattentive=params.inattentive,
+        too_fast=params.too_fast,
+        quitting=params.quitting,
+        undeclared_bot=params.undeclared_bot,
+        reps=args.reps,
+        n_boot=args.n_boot,
+        seed=args.seed,
+        target=args.target,
+        ns=tuple(sorted(set(grid))),
+        out=args.out,
+    )
+    command = shlex.join(["uv", "run", "python", "-m", "cli", *args.argv])
+    path = write_params(
+        Path(args.out).with_suffix(".params.json"), config, assumptions, command, [args.seed]
+    )
+    print(f"assumptions -> {path}")
+
+
 def _arms_power(args: argparse.Namespace, config, grid, params) -> int:
     effects = _arm_effects(args.arm_effect)
     if effects is None:
@@ -212,6 +239,7 @@ def _arms_power(args: argparse.Namespace, config, grid, params) -> int:
         by = Path(args.out).with_suffix(".by_contrast.csv")
         result.by_contrast.to_csv(by, index=False)
         print(f"every comparison -> {by}")
+        _write_power_params(args, config, grid, params)
     return 0
 
 
@@ -257,6 +285,7 @@ def _power(args: argparse.Namespace) -> int:
     if args.out:
         result.curve.to_csv(args.out, index=False)
         print(f"curve -> {args.out}")
+        _write_power_params(args, config, grid, params)
     return 0
 
 
@@ -605,6 +634,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    args.argv = list(sys.argv[1:] if argv is None else argv)  # for the params file's command
     return args.func(args)
 
 

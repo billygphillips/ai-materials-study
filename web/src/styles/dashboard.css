@@ -321,3 +321,27 @@ table.kv td,
 table.kv td code {
   overflow-wrap: anywhere;
 }
+
+/* Power */
+.plain-list {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-4);
+}
+.plain-list li {
+  margin-bottom: var(--space-1);
+}
+pre.command {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.box h3 {
+  margin: var(--space-4) 0 var(--space-2);
+}

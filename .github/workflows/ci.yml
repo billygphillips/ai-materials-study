@@ -118,6 +118,8 @@ jobs:
           curl -fsS -o /dev/null -X POST -H 'Content-Type: application/json' \
             -d '{"n":40,"seed":1,"aid_effect_pp":10}' \
             http://127.0.0.1:8000/api/studies/strategy_demo/simulation
+          # The stored power curve must be in the image (analysis/power_results).
+          curl -fsS http://127.0.0.1:8000/api/studies/strategy_demo/power | grep -q '"source":"precomputed"'
       - name: Server log
         if: always()
         run: docker logs api

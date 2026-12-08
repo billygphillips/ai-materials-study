@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { accuracyChart, effectChart, plain } from './chartSpecs.js'
+import { accuracyChart, effectChart, plain, powerChart } from './chartSpecs.js'
 import { D } from './strings.js'
 import {
   CLOSED,
@@ -16,7 +16,14 @@ import {
   accuracyCaption,
   balanceSentence,
   ciText,
+  assumptionRows,
   effectCaption,
+  mcMargin,
+  needsText,
+  powerAlt,
+  powerRequest,
+  powerSentences,
+  powerText,
   provenanceText,
   signed,
 } from './view.js'
@@ -165,8 +172,8 @@ test('labels from a config are shown as text, not markup', () => {
   assert.equal(spec.layout.yaxis.ticktext[0], '&lt;img src=x&gt;')
 })
 
-test('the tour has ten steps: Design, Results, then Setup, Data and Export', () => {
-  assert.equal(TOUR_LENGTH, 10)
+test('the tour has eleven steps: Design, Results, then Setup, Data, Power and Export', () => {
+  assert.equal(TOUR_LENGTH, 11)
   assert.deepEqual(
     TOUR_STEPS.map((s) => s.page),
     [
@@ -179,6 +186,7 @@ test('the tour has ten steps: Design, Results, then Setup, Data and Export', () 
       'results',
       'setup',
       'data',
+      'power',
       'export',
     ],
   )
@@ -222,7 +230,198 @@ test('keys: arrows move, Escape closes, form controls keep their arrows', () => 
 test('"?tour=N" starts at step N', () => {
   assert.equal(stepFromQuery('4'), 3)
   assert.equal(stepFromQuery('0'), null)
-  assert.equal(stepFromQuery('11'), null)
+  assert.equal(stepFromQuery('11'), 10)
+  assert.equal(stepFromQuery('12'), null)
   assert.equal(stepFromQuery('x'), null)
   assert.equal(stepFromQuery(null), null)
+})
+
+// ---- Power
+
+const point = (n, power, reps = 500) => {
+  const detections = Math.round(power * reps)
+  return { n, power, ci_low: power - 0.03, ci_high: power + 0.03, detections, reps }
+}
+const single = (planned = 140) => ({
+  planned_n: planned,
+  target: 0.8,
+  rule: 'A rule.',
+  source: 'precomputed',
+  series: [
+    {
+      name: 'aid vs no aid',
+      kind: 'single',
+      true_pp: 10,
+      smallest: false,
+      points: [point(100, 0.69), point(120, 0.77), point(140, 0.83), point(160, 0.9)],
+      n_for_target: 140,
+      at_planned: point(140, 0.83),
+    },
+  ],
+  assumptions: {
+    effect_pp: 10,
+    arm_effects_pp: null,
+    baseline: '0.6',
+    person_sd_pp: 8,
+    inattentive: 0.05,
+    too_fast: 0.03,
+    quitting: 0.05,
+    undeclared_bot: 0.02,
+    reps: 500,
+    runs_per_seed: 500,
+    seeds: [1],
+    n_boot: 1000,
+  },
+})
+
+test('power sentences give the planned n, the smallest n for the target and the error', () => {
+  const text = powerSentences(single()).join(' ')
+  assert.match(
+    text,
+    /planned n of 140, power for aid vs no aid is 83\.0% \(95% interval 80\.0% to 86\.0%/,
+  )
+  assert.match(text, /smallest n on this curve whose estimated power reaches 80% is 140/)
+  assert.match(text, /500 simulated studies, so it has simulation error/)
+  assert.doesNotMatch(text, /rough/)
+})
+
+test('power sentences are honest when the interval dips under the target or the curve is rough', () => {
+  const near = single()
+  near.series[0].at_planned = { ...point(140, 0.81), ci_low: 0.77 }
+  assert.match(
+    powerSentences(near).join(' '),
+    /lower end of the interval at the planned n is under 80%: power there could be as low as 77\.0%/,
+  )
+  const below = single()
+  below.series[0].at_planned = point(140, 0.7)
+  below.series[0].n_for_target = null
+  const text = powerSentences(below).join(' ')
+  assert.match(text, /planned n is below 80% estimated power/)
+  assert.match(text, /No n on this curve reaches an estimated 80% power/)
+  const rough = single()
+  rough.series[0].points = rough.series[0].points.map((p) => ({ ...p, reps: 8 }))
+  assert.match(
+    powerSentences(rough).join(' '),
+    /Only 8 simulated studies per n: this curve is rough/,
+  )
+  const off = single(150)
+  off.series[0].at_planned = null
+  assert.match(powerSentences(off).join(' '), /planned n of 150 is not one of the n values/)
+})
+
+test('the Monte Carlo margin shrinks with the number of runs', () => {
+  assert.equal(mcMargin(500), '3.5')
+  assert.equal(mcMargin(2400), '1.6')
+  assert.ok(Number(mcMargin(8)) > 20)
+})
+
+test('the power chart marks the planned n and the target, and labels come out as text', () => {
+  const power = single()
+  power.series[0].name = '<b>x</b>'
+  const spec = powerChart({ series: power.series, plannedN: 140, target: 0.8 })
+  const lines = spec.layout.shapes.filter((s) => s.type === 'line')
+  assert.ok(lines.some((s) => s.x0 === 140 && s.x1 === 140))
+  assert.ok(lines.some((s) => s.y0 === 80 && s.y1 === 80))
+  assert.ok(spec.data.some((t) => t.fill === 'tonexty')) // the interval band
+  assert.ok(spec.data.every((t) => !String(t.name ?? '').includes('<b>')))
+  assert.equal(spec.layout.yaxis.range[1], 100)
+  assert.ok(spec.layout.yaxis.range[0] < 0) // the 0% tick stays clear of the x labels
+  assert.match(
+    powerAlt(single()),
+    /69% at n 100 to 90% at n 160, 83% at the planned n.*The planned n is 140; the target is 80% power/,
+  )
+})
+
+test('with several comparisons the smallest declared contrast is drawn last, on top', () => {
+  const a = single().series[0]
+  const series = [
+    { ...a, name: 'b vs a', smallest: true, kind: 'declared' },
+    { ...a, name: 'a vs none', kind: 'arm_vs_no_aid' },
+  ]
+  const spec = powerChart({ series, plannedN: 140, target: 0.8 })
+  const named = spec.data.filter((t) => t.mode === 'lines+markers').map((t) => t.name)
+  assert.deepEqual(named, ['a vs none', 'b vs a'])
+})
+
+test('assumption rows list what the simulation put in', () => {
+  const rows = Object.fromEntries(assumptionRows(single().assumptions, single()))
+  assert.equal(rows[D.rowEffect], '+10 points')
+  assert.equal(rows[D.rowReps], '500')
+  assert.equal(rows[D.rowProblem], '5% inattentive, 3% too fast, 5% who quit, 2% undeclared bots')
+  const arms = single()
+  arms.assumptions = { ...arms.assumptions, effect_pp: null, arm_effects_pp: { a: 12, b: 4 } }
+  const armRows = Object.fromEntries(assumptionRows(arms.assumptions, arms))
+  assert.equal(armRows[D.rowArmEffects], 'a +12, b +4; no aid is 0 points')
+  assert.deepEqual(assumptionRows(null, arms), [])
+  assert.equal(powerText(point(100, 0.5)), '50.0% (47.0% to 53.0%)')
+})
+
+test('the small-check form is validated against the limits before anything is sent', () => {
+  const limits = { max_n: 160, min_n: 20, max_points: 4, max_reps: 12, n_boot: 1000, arms: [] }
+  const ok = { effect: '10', arms: {}, ns: '40, 80,120', reps: '8', seed: '1' }
+  assert.deepEqual(powerRequest(ok, limits).body, {
+    ns: [40, 80, 120],
+    reps: 8,
+    seed: 1,
+    effect_pp: 10,
+  })
+  for (const bad of [
+    { ns: '10' },
+    { ns: '40, 80, 120, 140, 160' },
+    { ns: '40;80' },
+    { ns: '' },
+    { reps: '13' },
+    { reps: '0' },
+    { seed: '-1' },
+    { seed: '99999999999' },
+    { effect: '31' },
+    { effect: '' },
+  ]) {
+    const { errors } = powerRequest({ ...ok, ...bad }, limits)
+    assert.ok(errors && Object.keys(errors).length === 1, JSON.stringify(bad))
+  }
+  const withArms = { ...limits, arms: ['a', 'b'] }
+  const armsForm = { ...ok, arms: { a: '12', b: '4' } }
+  assert.deepEqual(powerRequest(armsForm, withArms).body.arm_effects_pp, { a: 12, b: 4 })
+  assert.ok(powerRequest({ ...armsForm, arms: { a: '12' } }, withArms).errors['arm:b'])
+})
+
+test('a rough check never reads like a sample size', () => {
+  const rough = { ...single(), source: 'on_demand' }
+  rough.series[0].points = rough.series[0].points.map((p) => ({ ...p, reps: 12 }))
+  rough.series[0].at_planned = {
+    ...rough.series[0].at_planned,
+    reps: 12,
+    ci_low: 0.646,
+    ci_high: 0.985,
+  }
+  const text = powerSentences(rough).join(' ')
+  assert.doesNotMatch(text, /smallest n/)
+  assert.doesNotMatch(text, /a little/)
+  assert.match(text, /rough check only\. The planned n comes from the stored curve/)
+  assert.match(text, /95% interval 64\.6% to 98\.5%/)
+  assert.match(D.onDemandLead(160, 4, 12), /a rough check only/)
+  assert.doesNotMatch(D.onDemandLead(160, 4, 12), /for planning only/)
+})
+
+test('when the first n already reaches the target the page says "or fewer"', () => {
+  const first = single()
+  first.series[0].n_for_target = 100
+  first.series[0].points[0] = point(100, 0.85)
+  assert.match(
+    powerSentences(first).join(' '),
+    /already reaches 80% at 100, the smallest n on this curve, so 100 or fewer/,
+  )
+  assert.equal(needsText(first.series[0]), '100 or fewer')
+  assert.equal(needsText(single().series[0]), '140')
+  assert.equal(needsText({ n_for_target: null, points: [] }), D.neverReaches)
+})
+
+test('the seed row shows every seed that was added up', () => {
+  const arms = single()
+  arms.assumptions = { ...arms.assumptions, reps: 2400, runs_per_seed: 600, seeds: [1, 2, 3, 4] }
+  const rows = Object.fromEntries(assumptionRows(arms.assumptions, arms))
+  assert.equal(rows[D.rowSeed], '1 to 4 (600 simulated studies each)')
+  assert.equal(rows[D.rowReps], '2400')
+  assert.equal(Object.fromEntries(assumptionRows(single().assumptions, single()))[D.rowSeed], '1')
 })
