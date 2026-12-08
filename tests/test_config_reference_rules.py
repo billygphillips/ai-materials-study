@@ -495,6 +495,7 @@ BAD_URLS = [
     ("https://user:pw@example.com/done", "user name or password"),
     ("https://example.com/done#x", "fragment"),
     ("https://example.com:99999/done", "invalid port"),
+    ("https://example.com:0/done", "invalid port"),
     ("https://exämple.com/done", "ASCII"),
     ("https://exa mple.com/done", "spaces"),
     ("/done", "full URL with a host name"),

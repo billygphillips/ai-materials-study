@@ -25,7 +25,7 @@ Each section below has a link that opens the live demo with the guided tour at t
 
 ![The Setup section of the dashboard](@site/static/img/walkthroughs/dashboard/setup.jpg)
 
-Setup shows the study as its config defines it: version, mode (demo or live), the aid and how it is shown, the materials, the limits on sessions, the exclusion rules, the quality checks, the planned analysis, the number of items and aids per task type, and the participant flow in order. It also runs the same checks as the command line tool `cli validate`, each time the page is opened, and shows the config hash. Every session records the hash of the config it was started with, so the hash ties each row of data to an exact config.
+Setup shows the study as its config defines it: version, mode (demo or live), the aid and how it is shown, the materials, the limits on sessions, the exclusion rules, the quality checks, the planned analysis, the number of items and aids per task type, and the participant flow in order. It also shows the result of the same checks as the command line tool `cli validate`, worked out once for the config and the materials files the server loaded (not on every page load, and not counted against the read limit), and shows the config hash. Every session records the hash of the config it was started with, so the hash ties each row of data to an exact config.
 
 You need it before launch, to see that the checks pass and that the flow is what you meant, and later, to confirm which version of the config the data belong to. For a study with aid arms it also lists each arm with its source, its label and the planned comparisons.
 
@@ -50,7 +50,7 @@ Data counts the sessions collected so far, by kind of participant and by status 
 You need it while a study is running, to see how many usable sessions you have and which rules remove the most. Excluded sessions stay in the export.
 
 :::tip
-On the demo, this page and the export are limited to 30 reads an hour from one address (the default setting `reads_per_hour`). The limit is shared by the two, over a rolling hour. Past it the Data page says: "This dashboard has had too many data requests from your connection in the last hour. Try again later."
+On the demo, this page and the export are limited to 30 reads an hour from one address (the default setting `reads_per_hour`). The limit is shared by the two, over a rolling hour; the Setup page is not part of it. On a live copy, a request with a valid researcher token is not limited per address (only one data page or export is prepared at a time). Past it the Data page says: "This dashboard has had too many data requests from your connection in the last hour. Try again later."
 :::
 
 [Open Data in the demo with the tour (step 9)](https://ams-web-rqvg.onrender.com/studies/strategy_demo/data?tour=9)

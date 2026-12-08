@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.cleanup import cleanup_loop
 from api.db import make_engine
 from api.demo_dataset import start_background_load
+from api.errors import CodedHTTPException, coded_http_exception_handler
 from api.middleware import BodySizeLimitMiddleware
 from api.ratelimit import SlidingWindowLimiter
 from api.routes_agent import router as agent_router
@@ -52,6 +53,7 @@ def create_app(
                 load_task.cancel()
 
     app = FastAPI(title="StudyRig API", version=settings.app_version, lifespan=lifespan)
+    app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
     engine = make_engine(settings.database_url)
     # Shared with the routes through app.state. load_studies raises (so the app does not
     # start) if a configured study is invalid. The start rate limiter is per process.
@@ -88,6 +90,7 @@ def create_app(
     app.state.start_limiter = SlidingWindowLimiter(window_seconds=3600)
     app.state.simulation_limiter = SlidingWindowLimiter(window_seconds=3600)
     app.state.read_limiter = SlidingWindowLimiter(window_seconds=3600)
+    app.state.setup_cache = {}  # api/routes_dashboard.py: the Setup answer per config and files
 
     # Added before CORS so CORS is the outer layer and a 413 still gets CORS headers.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)

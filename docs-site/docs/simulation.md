@@ -78,7 +78,7 @@ participant_type exclusions          kind                   contrast  estimate_p
        simulated       with      declared ai_strategy vs generic_tip       10.185      5.159      15.079   0.001   0.003         True  252  252 252           0     
 ```
 
-The first table that `analyze` prints for an arms study (all aid arms pooled) is left out here: it is not the planned analysis, and the true effect it prints is wrong until issue #139 is fixed. The planned comparisons are the table above, first arm minus second. Without exclusions they gave:
+The first table that `analyze` prints for an arms study (all aid arms pooled) is left out here: it is not the planned analysis, and its true effect is empty because an arms study has one true effect per arm, not one pooled value. The planned comparisons are the table above, first arm minus second. Without exclusions they gave:
 
 - `ai_strategy vs no_aid`: estimate 15.2 pp, unadjusted 95% CI 10.8 to 19.6, Holm-adjusted p 0.003 (significant at the 0.05 level).
 - `generic_tip vs no_aid`: estimate 5.0 pp, unadjusted 95% CI 0.1 to 10.3, Holm-adjusted p 0.045 (significant at the 0.05 level).

@@ -174,7 +174,10 @@ test('a 409 about an older version forgets the token; other 409s keep it', async
     jsonResponse(409, { detail: 'stale revision' }),
     jsonResponse(409, {
       detail: 'this session was created by an older version; please start a new session',
+      code: 'session_from_older_version',
     }),
+    // The same wording without the code is not enough: the client goes by the code.
+    jsonResponse(409, { detail: 'this session was created by an older version' }),
   ])
   const client = createApiClient({ baseUrl: base, fetchFn, storage, retryDelaysMs: [] })
   await assert.rejects(client.advance('demo', 1, {}))
@@ -182,6 +185,9 @@ test('a 409 about an older version forgets the token; other 409s keep it', async
   await assert.rejects(client.getSession('demo'), /older version/)
   assert.equal(client.hasToken('demo'), false)
   assert.equal(storage.getItem('studyrig.token.demo'), null)
+  storage.setItem('studyrig.token.demo', 't')
+  await assert.rejects(client.getSession('demo'), /older version/)
+  assert.equal(client.hasToken('demo'), true)
 })
 
 test('the researcher token goes in a header, only when set, and can be forgotten', async () => {

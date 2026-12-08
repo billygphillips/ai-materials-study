@@ -44,6 +44,9 @@ class PowerAssumptions:
     n_boot: int
     seed: int
     target: float
+    # Rarely changed; the stored params files leave them out while they have these defaults.
+    difficulty_slope_pp: float = 3.0
+    aid_effect_sd_pp: float = 0.0
     ns: tuple[int, ...] = ()  # the n grid the command computes
     out: str | None = None  # the --out path, when given
 
@@ -73,6 +76,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--too-fast", type=float, default=0.0)
     p.add_argument("--quitting", type=float, default=0.0)
     p.add_argument("--undeclared-bot", type=float, default=0.0)
+    p.add_argument("--difficulty-slope-pp", type=float, default=3.0)
+    p.add_argument("--aid-effect-sd-pp", type=float, default=0.0)
     p.add_argument("--ns")
     p.add_argument("--n-max", type=int, default=120)
     p.add_argument("--step", type=int, default=20)
@@ -110,6 +115,8 @@ def parse_power_command(command: str) -> PowerAssumptions | None:
         too_fast=args.too_fast,
         quitting=args.quitting,
         undeclared_bot=args.undeclared_bot,
+        difficulty_slope_pp=args.difficulty_slope_pp,
+        aid_effect_sd_pp=args.aid_effect_sd_pp,
         reps=args.reps,
         n_boot=args.n_boot,
         seed=args.seed,
@@ -207,6 +214,13 @@ def build_params(config: StudyConfig, a: PowerAssumptions, command: str, seeds: 
         if config.arms.contrasts:
             first, second, _ = smallest_declared_contrast(config.arms, a.arm_effects_pp)
             smallest = f"{first} vs {second}"
+    # Written only when changed from the defaults, so the params files of the stored curves
+    # (made with the defaults) stay exactly as they are.
+    extra: dict = {}
+    if a.difficulty_slope_pp != PowerAssumptions.difficulty_slope_pp:
+        extra["difficulty_slope_pp"] = a.difficulty_slope_pp
+    if a.aid_effect_sd_pp != PowerAssumptions.aid_effect_sd_pp:
+        extra["aid_effect_sd_pp"] = a.aid_effect_sd_pp
     return {
         "study_id": config.study_id,
         "command": command,
@@ -218,6 +232,7 @@ def build_params(config: StudyConfig, a: PowerAssumptions, command: str, seeds: 
         "too_fast": a.too_fast,
         "quitting": a.quitting,
         "undeclared_bot": a.undeclared_bot,
+        **extra,
         "ns": list(a.ns),
         "runs_per_seed": a.reps,
         "seeds": seeds,

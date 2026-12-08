@@ -26,6 +26,13 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - Not done: the `cli power` help still says "up to about 8 pp" (Python, other Engineer); a by-type table at 390px still scrolls sideways; the API-level practice-row test (tests/).
 - Next: #96 stays open for the remaining items.
 
+### Earlier session (#139 and #96 backend)
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#139, #96)
+- Done (branch `fix/backend-followups`): #139 and the #96 backend items (see CHANGELOG and the PR): arms records per arm, `/api/studies` cached libraries, setting names in startup errors, stable 409 code (small web change), live agent start limit, run lock over analysis and 503 refunds, Setup answer cached, live researcher reads exempt, one withheld constant, power 409 for a stale curve, redirect port 0, completion-codes refusal, demo-dataset refusal, `cli power` flags and help, quieter TestClient import, Caddy method and path in the error line, Postgres service in CI, docs deploy retry, models docstring, recovery and model_fields test fixes.
+- Not done: see the PR list of skipped items.
+- Next: review of this PR; the remaining docs pages, then #75.
+
+
 ### Earlier session (#64)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#64)
 - Done (branch `docs/quickstart-limitations`): README rewritten for what is on main with a Quickstart tested from fresh clones (Docker app, uv CLI path); docs pages Quick start (by role) and Limitations. Self-hosting for #64 was delivered by #135 (merged). Review fixes: docs links under `/docs/`, quick start notes, small bugs (web docs links, `cli simulate` output folder, ignored output files).

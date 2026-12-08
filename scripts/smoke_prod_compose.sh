@@ -84,7 +84,7 @@ done
 echo "status codes:$codes"
 echo "$codes" | grep -q 429 || fail "no 429: forged addresses were trusted"
 
-step "6b. Caddy's logs hold no client address and no query string (API stopped: 502)"
+step "6b. Caddy's logs keep method and path, but no client address, query string or header (API stopped: 502)"
 dc "$ENVFILE" stop api
 for i in 1 2 3; do
   curl -s -o /dev/null -w '%{http_code} ' "$BASE/api/studies?secretquery=zz9plural&who=marker77" \
@@ -96,10 +96,12 @@ grep -q "502\|dial tcp\|no upstreams\|unhealthy\|lookup api" "$WORK/caddy.log" |
 for needle in 203.0.113.77 secretquery zz9plural marker77 sessionmarker headermarker42 remote_ip client_ip; do
   ! grep -q "$needle" "$WORK/caddy.log" || { cat "$WORK/caddy.log"; fail "Caddy's log contains $needle"; }
 done
+# The line still says which route failed: the method and the path, without the query string.
+grep -q '"method": "GET", "uri": "/api/studies"}' "$WORK/caddy.log" || { cat "$WORK/caddy.log"; fail "Caddy's error line lost the method and path (or kept the query string)"; }
 # The visitor here is the host as the container sees it (the Docker gateway): never in the log.
 gw=$(docker network inspect "${PROJECT}_default" -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}')
 ! grep -q "$gw" "$WORK/caddy.log" || fail "Caddy's log contains the visitor's address"
-echo "error logged, no address, query or header in it"
+echo "error logged with method and path; no address, query or header in it"
 dc "$ENVFILE" start api
 dc "$ENVFILE" up -d --wait --wait-timeout 300
 

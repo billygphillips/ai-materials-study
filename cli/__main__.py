@@ -243,6 +243,8 @@ def _write_power_params(args: argparse.Namespace, config, grid, params) -> None:
         too_fast=params.too_fast,
         quitting=params.quitting,
         undeclared_bot=params.undeclared_bot,
+        difficulty_slope_pp=params.difficulty_slope_pp,
+        aid_effect_sd_pp=params.aid_effect_sd_pp,
         reps=args.reps,
         n_boot=args.n_boot,
         seed=args.seed,
@@ -316,6 +318,8 @@ def _power(args: argparse.Namespace) -> int:
             too_fast=args.too_fast,
             quitting=args.quitting,
             undeclared_bot=args.undeclared_bot,
+            aid_effect_sd_pp=args.aid_effect_sd_pp,
+            difficulty_slope_pp=args.difficulty_slope_pp,
         )
         if config.arms is not None:
             return _arms_power(args, config, grid, params)
@@ -430,28 +434,62 @@ def _completion_codes(args: argparse.Namespace) -> int:
         print(f"ERROR  {exc}")
         return 1
     secret = settings.completion_secret.get_secret_value() if settings.completion_secret else ""
-    if not secret:
-        print(
-            "WARNING  COMPLETION_SECRET is not set here: codes are only right for a copy that "
-            "also had no secret",
-            file=sys.stderr,
-        )
     engine = make_engine(settings.database_url)
-    writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(["participant_id", "experiment_id", "participant_type", "status", "code"])
-    count = 0
+    query = (
+        select(StudySession)
+        .where(StudySession.study_id == args.study)
+        .order_by(StudySession.created_at)
+        .execution_options(yield_per=200)  # stream: never all sessions in memory at once
+    )
     with Session(engine) as db:
-        rows = db.scalars(
-            select(StudySession)
-            .where(StudySession.study_id == args.study)
-            .order_by(StudySession.created_at)
-        )
-        for row in rows:
+        if not secret:
+            # Before any output: is this a live study? (one pass, nothing kept). A session that
+            # cannot be converted is skipped and counted; it cannot tell us the mode.
+            skipped = 0
+            live = False
+            for row in db.scalars(query):
+                try:
+                    live = live or repo.session_state(row).config.mode == "live"
+                except (repo.LegacySessionError, ValueError):
+                    skipped += 1
+            if skipped:
+                print(
+                    f"WARNING  {skipped} session(s) in an older stored format were skipped "
+                    "when checking whether this study is live",
+                    file=sys.stderr,
+                )
+            if live:
+                # A live copy cannot start without the secret, so a missing one here is a
+                # mistake: codes worked out without it would be wrong. Refuse.
+                print(
+                    "ERROR  this study is live and COMPLETION_SECRET is not set here: set the "
+                    "same secret the API uses, or the codes would be wrong"
+                )
+                return 1
+            print(
+                "WARNING  COMPLETION_SECRET is not set here: codes are only right for a copy "
+                "that also had no secret",
+                file=sys.stderr,
+            )
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        writer.writerow(["participant_id", "experiment_id", "participant_type", "status", "code"])
+        count = 0
+        for row in db.scalars(query):
             if args.complete_only and row.status != "complete":
                 continue
             code = ""
             if row.status == "complete":
-                config = repo.session_state(row).config.participants.completion
+                # Only a complete session needs its stored state (for the code's settings); if
+                # it cannot be read the code cannot be worked out, so stop rather than skip.
+                try:
+                    config = repo.session_state(row).config.participants.completion
+                except (repo.LegacySessionError, ValueError):
+                    print(
+                        f"ERROR  the completed session {row.participant_id!r} is in an older "
+                        "stored format: its code cannot be worked out",
+                        file=sys.stderr,
+                    )
+                    return 1
                 code = session_code(row, config, secret)
             writer.writerow(
                 [row.participant_id, row.experiment_id, row.participant_type, row.status, code]
@@ -558,7 +596,7 @@ def build_parser() -> argparse.ArgumentParser:
         "analyze",
         help="run the planned analysis on a response table",
         description="Primary analysis for the study's design (within: mean per-person "
-        "difference; between: difference in proportions), with a 95%% percentile bootstrap CI "
+        "difference; between: difference in proportions), with a 95% percentile bootstrap CI "
         "resampling participants, without and with the study's exclusions, separately for each "
         "participant type. Effects are percentage points. Simulated data also report the "
         "effect they were generated with.",
@@ -584,10 +622,11 @@ def build_parser() -> argparse.ArgumentParser:
         "power",
         help="simulation-based power curve and the smallest n for 80%% power",
         description="Simulates the configured design through the real engine many times for "
-        "each n, runs the planned primary analysis, and reports the share of runs whose 95%% "
+        "each n, runs the planned primary analysis, and reports the share of runs whose 95% "
         "bootstrap CI excludes 0 in the direction of the true effect (for an effect of 0, on "
         "either side: the false-positive rate). Seeded and repeatable. The defaults are quick "
-        "(40 runs; power is then uncertain by up to about 8 pp); for a number to plan with "
+        "(40 runs: one standard error of a power estimate is up to about 8 pp, so a 95% band "
+        "is about +-16 pp); for a number to plan with "
         "try --reps 500, which takes minutes. Fewer bootstrap resamples than the default "
         "1000 (the default for the power curve) inflate the false-positive rate.",
     )
@@ -615,6 +654,15 @@ def build_parser() -> argparse.ArgumentParser:
     pw.add_argument("--too-fast", type=float, default=0.0, help="share too fast")
     pw.add_argument("--quitting", type=float, default=0.0, help="share who quit")
     pw.add_argument("--undeclared-bot", type=float, default=0.0, help="share of undeclared bots")
+    pw.add_argument(
+        "--aid-effect-sd-pp", type=float, default=0.0, help="between-person SD of the aid effect"
+    )
+    pw.add_argument(
+        "--difficulty-slope-pp",
+        type=float,
+        default=3.0,
+        help="accuracy lost per unit of item difficulty above the task average (pp)",
+    )
     pw.add_argument("--out", default=None, help="also write the curve to this CSV")
     pw.set_defaults(func=_power)
 

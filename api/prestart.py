@@ -14,7 +14,7 @@ import sys
 from alembic import command
 from alembic.config import Config
 
-from api.db import make_engine
+from api.db import DatabaseUrlError, make_engine
 from api.settings import Settings
 from api.startup import DatabaseUnavailableError, wait_for_database
 
@@ -24,7 +24,11 @@ logger = logging.getLogger("api.prestart")
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     settings = Settings()
-    engine = make_engine(settings.database_url)
+    try:
+        engine = make_engine(settings.database_url)
+    except DatabaseUrlError as exc:
+        logger.error("cannot start: %s", exc)
+        return 1
     try:
         wait_for_database(engine, settings.db_wait_seconds)
     except DatabaseUnavailableError as exc:
