@@ -53,7 +53,7 @@ export default function Home() {
         </p>
         <p className="docs-home__note">
           Language models as participants are planned and not available yet. The public demo is
-          invented data and is deleted after 24 hours.
+          invented data. Sessions that visitors start are deleted once they are more than 24 hours old; the shared demo dataset of simulated people and labelled bots stays.
         </p>
         <div className="docs-home__cards">
           {cards.map((c) => (

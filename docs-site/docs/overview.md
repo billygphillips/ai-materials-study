@@ -7,7 +7,7 @@ draft_by_agent: true
 
 StudyRig is a template for experiments where participants answer tasks that have a single correct answer, either alone or helped by an aid. An aid is text displayed beside the tasks: a strategy, a hint or a solved example. Every aid carries a source (AI-written, human-written or generic), and that source is stored with each answer, so a study can compare aids from different sources as well as aid against no aid.
 
-A study is defined by one config file. The template then balances the conditions, runs the participant sessions, records the data, flags sessions that look odd, runs the planned analysis and exports the data. The study dashboard has six sections (Setup, Design, Data, Results, Power and Export) and a guided tour of 11 steps. The sections below take the questions that come up first, one at a time. Language models as participants are planned and are not built yet; the third question says what that means today.
+A study is defined by one config file. The template then balances the conditions, runs the participant sessions, records the data, flags sessions that look odd, runs the planned analysis on simulated participants so you can test it before launch, summarises the sessions you collect and exports the data. The study dashboard has six sections (Setup, Design, Data, Results, Power and Export) and a guided tour of 11 steps. The sections below take the questions that come up first, one at a time. Language models as participants are planned and are not built yet; the third question says what that means today.
 
 :::note
 This is a draft written by an agent. Some pages linked from here are still short stubs.
@@ -15,9 +15,9 @@ This is a draft written by an agent. Some pages linked from here are still short
 
 ## Is this where I run my study?
 
-No. These pages explain the template. The app is a separate website, and the public copy at [ams-web-rqvg.onrender.com](https://ams-web-rqvg.onrender.com) runs in `mode: demo`. Its studies use invented puzzles and invented aids, its participants are simulated people and labelled scripted bots, and a session started by a visitor is deleted 24 hours after it started. The public copy has two studies, `strategy_demo` (a within design) and `hints_demo` (a between design). A third, `arms_demo`, which compares two aids and no aid, is in the repository but is not on the public copy.
+No. These pages explain the template. The app is a separate website, and the public copy at [ams-web-rqvg.onrender.com](https://ams-web-rqvg.onrender.com) runs in `mode: demo`. Its studies use invented puzzles and invented aids, its participants are simulated people and labelled scripted bots, and a session started by a visitor is deleted once it is more than 24 hours old (a cleanup runs every 15 minutes). The shared demo dataset of simulated people and labelled bots is not deleted. The public copy has two studies, `strategy_demo` (a within design) and `hints_demo` (a between design). A third, `arms_demo`, which compares two aids and no aid, is in the repository but is not on the public copy.
 
-To try the dashboard, open the [demo study's dashboard with its guided tour](https://ams-web-rqvg.onrender.com/studies/strategy_demo/design?tour=1). Adding `?tour=` and a step number from 1 to 11 to a dashboard address starts the tour at that step.
+To try the dashboard, open the [demo study's dashboard with its guided tour](https://ams-web-rqvg.onrender.com/studies/strategy_demo/design?tour=1).
 
 To run a real study you need your own copy of the app, set to `mode: live`. A live study refuses to start while it uses the built-in demo consent or debrief text or materials flagged as invented. See [Self-hosting your own copy](self-hosting.md) and the [Quick start](quick-start.md).
 
@@ -43,7 +43,7 @@ Today you can run people, and you can test the pipeline with simulated people an
 
 ## Will it run my design?
 
-It runs two designs. In a **within** design every participant solves one block per task type, and which task types get the aid is balanced across participants (the order of blocks follows a Latin square). In a **between** design each participant gets one condition. With **aid arms** one study compares several aids against each other and against no aid, with the comparisons you care about declared in the config before data collection. Before launch, the Design section lists the counterbalancing cells and reports how evenly they are filled.
+It runs two designs. In a **within** design every participant solves one block per task type, and which task types get the aid is balanced across participants (the order of blocks follows a Latin square). In a **between** design each participant gets one condition. With **aid arms** one study compares several aids against each other and against no aid, with the comparisons you care about declared in the config before data collection. Before launch, the Design section lists the counterbalancing cells and a balance report computed from the cells themselves (how often each task type is aided and where in the order). It does not describe how real sessions fill them.
 
 ```yaml
 design:
@@ -70,7 +70,7 @@ Scoring happens on the server. A session's answer keys are held there and never 
 
 Per session, the database holds the participant ID and experiment ID from the study link, the participant type, the counterbalancing cell, the random seed, status and timestamps, and the commit of the code that ran it. For each answered step it holds the chosen option, whether it was correct, the time taken, and the aid shown with its source and arm. It also holds the scratch-pad and recall text if the study records them, and the browser events the config lists under `checks.log_events` (paste, copy, tab switches). Nothing else about the browser is stored.
 
-The app does not store names, email addresses or IP addresses. It keeps the caller's address in memory for a short time to limit how often one address can start a session, and never writes it to the database. Your hosting provider may keep its own logs with addresses; check its retention. All of it lives in the database that your copy uses. On the public demo that is a managed Postgres database on Render in Frankfurt, and the data is invented. A live study's data is never deleted by the app: its retention is your responsibility. The full list is in [`docs/data_governance.md`](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md) in the repository, and the [Data governance](data-governance.md) page here is a stub.
+The app does not store names, email addresses or IP addresses. It keeps the caller's address in memory for a short time to limit how often one address can start a session, and never writes it to the database. Your hosting provider may keep its own logs with addresses; check its retention. The study data above is held in the database that your copy uses. On the public demo that is a managed Postgres database on Render in Frankfurt, and the data is invented. A live study's data is never deleted by the app: its retention is your responsibility. The full list is in [`docs/data_governance.md`](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md) in the repository, and the [Data governance](data-governance.md) page here is a stub.
 
 For preregistration, the config fixes the planned analysis and the exclusion rules. Each session keeps the hash of its config, and the hashes of the problem, aid and worked-example files, so a deposited config can be matched to the sessions that ran under it. The export includes the plan as `analysis_plan.md`. The template does not replace ethics approval: you supply the consent and debrief text, the legal basis, the retention period and a way for participants to ask for deletion.
 
@@ -90,7 +90,7 @@ A study stops at its session cap (`caps.max_sessions`) and limits how many sessi
 
 ## How do I know the data is good?
 
-Each session is checked for six things: a failed attention item, answers that are too fast, timing that is too uniform, a hidden field that was filled in, paste events and tab switches. The last two exist only if the config logs those events. The flags are added into a bot flag score. Nothing is blocked while the participant takes part. The exclusion rules in your config, set before data collection, decide who is left out of the analysis, and the Results section shows the estimate with and without them.
+Each session is checked for six things: a failed attention item, answers that are too fast, timing that is too uniform, a hidden field that was filled in, paste events and tab switches. The last two exist only if the config logs those events. Each flag adds its own weight to a bot flag score. Nothing is blocked while the participant takes part. The exclusion rules in your config, set before data collection, decide who is left out of the analysis. The Data section summarises the sessions you collect: how many are kept and excluded, the reasons, and the accuracy of the kept sessions. The Results section shows the planned analysis, with and without the exclusions, on simulated participants, as a check before launch.
 
 Bot detection is probabilistic. A flag is a hint, not proof: a determined bot can pass, and a real person can be flagged. The thresholds are defaults that have not been measured on real participants, so check them in a pilot. A live study uses a stricter set than the demo, which flags more sessions and also more people by mistake.
 
@@ -100,7 +100,7 @@ The Export section downloads one zip file: the sessions, responses and events as
 
 ## What will participants see?
 
-The steps your config switches on, in this order: consent, instructions, practice puzzles with feedback, a comprehension check, and then one block per task type. In an aided block the aid is shown before the block, beside each puzzle or both, as the config sets, and a worked example can follow it. The puzzles come with a scratch pad. Optional recall questions, feedback and final questions come after the blocks, and the session ends with a debrief and the completion code. In the demo, an **Explain mode** switch opens a panel that says what each step is for and what it records. It is always off in a live study. On the demo's list of studies, **Preview as participant** starts a session. See [What participants see](participant-view.md).
+The steps your config switches on, in this order: consent, instructions, practice puzzles with feedback, a comprehension check, and then one block per task type. In an aided block the aid is shown before the block, beside each puzzle or both, as the config sets, and a worked example can follow it. The puzzles come with a scratch pad, which the config can switch off. A recall question and feedback can come after each block, and final questions come at the end, and the session ends with a debrief and the completion code. In the demo, an **Explain mode** switch opens a panel that says what each step is for and what it records. It is always off in a live study. On the demo's list of studies, **Preview as participant** starts a session. See [What participants see](participant-view.md).
 
 ## What does it cost, and who runs it?
 
