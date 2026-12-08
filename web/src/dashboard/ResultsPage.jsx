@@ -427,7 +427,7 @@ function ArmsEffectResult({ data }) {
   const spec = useMemo(() => armsEffectChart(rows), [rows])
   const table = (list, labelled) => (
     <div className="table-scroll">
-      <table className="plain results" data-testid={labelled ? 'arms-comparisons' : undefined}>
+      <table className="plain results wrap" data-testid={labelled ? 'arms-comparisons' : undefined}>
         <caption className="visually-hidden">{D.armsEffectHeading}</caption>
         <thead>
           <tr>
@@ -450,9 +450,7 @@ function ArmsEffectResult({ data }) {
         <tbody>
           {list.map((row) => (
             <tr key={row.name}>
-              <th scope="row">
-                <code>{row.name}</code>
-              </th>
+              <th scope="row">{comparisonName(row)}</th>
               <td className="num">{signed(row.true_difference_pp)}</td>
               <td className="num">{signed(row.estimate_pp)}</td>
               <td className="num">{ciText(row.ci_low_pp, row.ci_high_pp)}</td>

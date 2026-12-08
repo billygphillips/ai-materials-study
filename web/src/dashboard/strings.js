@@ -69,7 +69,7 @@ export const D = {
     'This study compares several aids. Each arm has its own aid library and a declared source. Participants are never told the arm or the source.',
   armsLeadOneLabel: 'Participants see every aid under one label.',
   armsLeadManyLabels:
-    'The arms show participants different labels, which can tell them where an aid came from (the config check warns about this).',,
+    'The arms show participants different labels, which can tell them where an aid came from (the config check warns about this).',
   armsColArm: 'Arm',
   armsColLabel: 'Label',
   armsColSource: 'Declared source',

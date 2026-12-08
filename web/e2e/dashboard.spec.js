@@ -109,14 +109,20 @@ test('Results of a study with aid arms: a true effect per arm, each comparison w
   await expect(results).toContainText('not adjusted for the number of comparisons')
   const rows = page.getByTestId('arms-comparisons').locator('tbody tr')
   await expect(rows).toHaveCount(3)
-  await expect(rows.nth(0)).toContainText('ai_strategy vs no_aid')
-  await expect(rows.nth(2)).toContainText('ai_strategy vs generic_tip')
+  await expect(rows.nth(0)).toContainText('ai strategy vs no aid')
+  await expect(rows.nth(2)).toContainText('ai strategy vs generic tip')
   for (const column of ['95% CI (unadjusted)', 'Holm-adjusted p', 'Decision']) {
     await expect(results.getByRole('columnheader', { name: column })).toBeVisible()
   }
   // A difference of 13 points among 200 people is found; the zero one is not.
   await expect(rows.nth(0)).toContainText('Significant (Holm)')
   await expect(rows.nth(1)).toContainText('Not significant (Holm)')
+  // The comparison table fits at 1440px: its scroll box does not scroll.
+  expect(
+    await page
+      .getByTestId('arms-comparisons')
+      .evaluate((t) => t.parentElement.scrollWidth - t.parentElement.clientWidth),
+  ).toBe(0)
   // Both charts are drawn; nothing is pooled as "aided".
   await expect(page.locator('.js-plotly-plot')).toHaveCount(2)
   await expect(page.locator('main')).not.toContainText('All aid arms')

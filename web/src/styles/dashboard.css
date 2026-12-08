@@ -349,3 +349,9 @@ pre.command {
 .box h3 {
   margin: var(--space-4) 0 var(--space-2);
 }
+
+/* The arm comparison table sits in the narrower results column: let it wrap. */
+table.results.wrap td,
+table.results.wrap th {
+  white-space: normal;
+}
