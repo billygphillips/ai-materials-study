@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # Simulation runs per hour from one address on the dashboard's simulation route (the work
     # is real CPU time on a small server, so it is limited; see api/routes_dashboard.py).
     simulations_per_hour: int = Field(default=60, ge=1)
+    # Small on-demand power curves per hour from one address (the dashboard's Power section;
+    # each run is far heavier than a simulation, so the limit is tighter; api/routes_power.py).
+    power_runs_per_hour: int = Field(default=6, ge=1)
     # Data page loads and export downloads per hour from one address (they read every session
     # of a study, so they are limited too; see api/routes_dashboard.py).
     reads_per_hour: int = Field(default=30, ge=1)

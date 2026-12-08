@@ -5,7 +5,8 @@ import { InstanceProvider } from './instance.jsx'
 import DashboardLayout from './dashboard/DashboardLayout.jsx'
 import DataPage from './dashboard/DataPage.jsx'
 import DesignPage from './dashboard/DesignPage.jsx'
-import PlainSection, { DashboardNotFound } from './dashboard/PlainSection.jsx'
+import PowerPage from './dashboard/PowerPage.jsx'
+import { DashboardNotFound } from './dashboard/PlainSection.jsx'
 import ExportPage from './dashboard/ExportPage.jsx'
 import ResultsPage from './dashboard/ResultsPage.jsx'
 import SetupPage from './dashboard/SetupPage.jsx'
@@ -30,7 +31,7 @@ export default function App() {
               <Route path="design" element={<DesignPage />} />
               <Route path="data" element={<DataPage />} />
               <Route path="results" element={<ResultsPage />} />
-              <Route path="power" element={<PlainSection section="power" />} />
+              <Route path="power" element={<PowerPage />} />
               <Route path="export" element={<ExportPage />} />
               <Route path="*" element={<DashboardNotFound />} />
             </Route>

@@ -234,6 +234,19 @@ export function createApiClient({
       const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `${studyId}_export.zip`
       return { blob: await response.blob(), name }
     },
+    studyPower: (studyId, options) =>
+      requestWithRetry(`/api/studies/${encodeURIComponent(studyId)}/power`, {
+        ...options,
+        researcherToken,
+      }),
+    // A small power curve run on the server: real work, so sent once and never retried.
+    runPower: (studyId, params, options) =>
+      requestOnce(`/api/studies/${encodeURIComponent(studyId)}/power`, {
+        ...options,
+        method: 'POST',
+        body: params,
+        researcherToken,
+      }),
     simulate: (studyId, params, options) =>
       requestOnce(`/api/studies/${encodeURIComponent(studyId)}/simulation`, {
         ...options,
