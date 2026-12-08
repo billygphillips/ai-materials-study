@@ -274,6 +274,8 @@ export const D = {
   dataLead:
     'The sessions collected for this study. Each kind of participant is counted on its own; the groups are never pooled.',
   dataFailed: 'The data could not be loaded. Reload the page to try again.',
+  dataRateLimited:
+    'Too many requests were sent to the data page just now, so it is not showing. Wait a minute and reload the page.',
   dataEmpty: 'No sessions have been recorded for this study yet.',
   sessionsHeading: 'Sessions by participant type and status',
   colInProgress: 'In progress',

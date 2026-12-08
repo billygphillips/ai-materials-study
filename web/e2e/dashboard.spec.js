@@ -686,3 +686,29 @@ test('with sessionStorage unreachable the studies list and a participant session
   await expect(page.locator('main[data-step="consent"]')).toBeVisible()
   await context.close()
 })
+
+// #137: the Data step of the tour shows whether or not the Data read worked.
+for (const [status, message] of [
+  [429, /Too many requests were sent to the data page/],
+  [500, /The data could not be loaded/],
+]) {
+  test(`the tour shows the Data step when the Data route answers ${status}, and moves on`, async ({
+    browser,
+  }, testInfo) => {
+    const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL })
+    await context.route('**/api/studies/*/data', (route) =>
+      route.fulfill({ status, json: { detail: 'stubbed' } }),
+    )
+    const page = await context.newPage()
+    await page.goto('/studies/strategy_demo/data?tour=9')
+    await expect(page.getByText('Guided tour · step 9 of 11')).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveText(message)
+    await expect(page.locator('section[aria-labelledby="data-sessions"]')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByText('Guided tour · step 8 of 11')).toBeVisible()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByText('Guided tour · step 10 of 11')).toBeVisible()
+    await context.close()
+  })
+}
