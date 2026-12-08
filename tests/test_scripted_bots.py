@@ -435,3 +435,12 @@ def test_a_live_study_uses_the_live_agent_limit(bots) -> None:
     bots.app.state.start_limiter.allow = lambda key, limit: seen.append(limit) or allow(key, limit)
     start(bots.client, H, participant_id="live-a")
     assert seen == [60]
+
+
+def test_a_file_that_is_not_a_database_is_refused_and_left_alone(tmp_path: Path) -> None:
+    path = tmp_path / "notes.db"
+    path.write_text("this is a text file, not a database\n" * 20)
+    before = path.read_bytes()
+    with pytest.raises(DemoDatasetError, match="not an empty SQLite database"):
+        build_demo_dataset(f"sqlite:///{path}", n_simulated=2, bots_per_kind=1)
+    assert path.read_bytes() == before

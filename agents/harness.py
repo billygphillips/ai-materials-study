@@ -215,7 +215,9 @@ DEMO_CLOCK_START = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)  # fixed, so two bui
 
 
 def _holds_sessions(database_url: str) -> bool:
-    """True if the SQLite file exists and has sessions. Read-only: never creates or changes it."""
+    """True if the SQLite file exists and has sessions. Read-only: never creates or changes it.
+
+    Raises `DemoDatasetError` for a file that is not a SQLite database at all."""
     name = make_url(database_url).database
     if not name or name == ":memory:" or not Path(name).exists():
         return False
@@ -226,7 +228,11 @@ def _holds_sessions(database_url: str) -> bool:
         ).fetchone()
         return bool(has_table and connection.execute("SELECT 1 FROM sessions LIMIT 1").fetchone())
     except sqlite3.DatabaseError:
-        return True  # not a database we understand: do not touch it
+        # Not a database we understand (a text file, a damaged file): do not touch it.
+        raise DemoDatasetError(
+            f"{name} is not an empty SQLite database (it cannot be read as one); "
+            "use a new, empty file"
+        ) from None
     finally:
         connection.close()
 
