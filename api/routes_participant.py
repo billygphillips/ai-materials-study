@@ -336,7 +336,8 @@ def create_participant_session(
     # cap, build and store the session, commit.
     counter = repo.allocate_counter(db, study)
     # Caps are decided by counting sessions of the study, never by the counter.
-    if repo.count_sessions(db, loaded.config.study_id) >= config.caps.max_sessions:
+    taken = repo.count_sessions(db, loaded.config.study_id, exclude_shared=config.mode == "demo")
+    if taken >= config.caps.max_sessions:
         raise HTTPException(status_code=409, detail="the study is full: no more sessions allowed")
     try:
         assignment = assign(

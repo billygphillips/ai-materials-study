@@ -18,8 +18,10 @@ if config.config_file_name is not None:
 # The tables, for `alembic revision --autogenerate` (and the schema-matches-models test).
 target_metadata = Base.metadata
 
-# The database URL comes from the same settings as the app, not from alembic.ini.
-database_url = Settings().database_url
+# The database URL comes from the same settings as the app, not from alembic.ini, unless the
+# caller passes one in `config.attributes` (agents/harness.py does, so the process environment
+# is never changed while the API runs).
+database_url = config.attributes.get("database_url") or Settings().database_url
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

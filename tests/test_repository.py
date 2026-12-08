@@ -465,3 +465,13 @@ def test_failed_insert_message_has_no_state_or_answer_key(engine: Engine) -> Non
     assert "secret-token-hash" not in message
     assert state.items[0].prompt not in message
     assert "answer" not in message.lower().replace("answer_", "")  # no answer-key field
+
+
+def test_the_migrations_have_exactly_one_head(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two branches that each add the next migration would leave two heads, and
+    `alembic upgrade head` would refuse to run at startup. Merge main, renumber one."""
+    from alembic.script import ScriptDirectory
+
+    cfg = alembic_config("sqlite://", monkeypatch)
+    cfg.set_main_option("script_location", str(ROOT / "api" / "migrations"))
+    assert len(ScriptDirectory.from_config(cfg).get_heads()) == 1

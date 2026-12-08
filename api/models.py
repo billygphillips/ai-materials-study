@@ -95,6 +95,19 @@ class AssignmentCounter(Base):
     allocated: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class SharedDatasetLoad(Base):
+    """One row per study version whose shared demo dataset has been loaded (or is being loaded).
+
+    The primary key is the guard against loading it twice: a process claims a study by
+    inserting its row in the same transaction that inserts the dataset, so two processes
+    cannot both do it, and a failed load leaves no row (api/demo_dataset.py)."""
+
+    __tablename__ = "shared_dataset_loads"
+
+    study_pk: Mapped[int] = mapped_column(ForeignKey("studies.id"), primary_key=True)
+    loaded_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class StudySession(Base):
     __tablename__ = "sessions"
     __table_args__ = (
