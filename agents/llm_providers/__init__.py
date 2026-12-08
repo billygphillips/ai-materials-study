@@ -90,7 +90,9 @@ def redact(text: str, *secrets: str | None) -> str:
 def scrub(text: str, *secrets: str | None) -> str:
     """`text` with the given secrets, every secret-looking value in the environment (names
     containing key, token, secret or password) and anything shaped like an `sk-...` key
-    replaced. Run on the WHOLE text, before any cutting, so a key cannot survive in pieces."""
+    replaced. Run on the WHOLE text, before any cutting, so a key cannot survive in pieces.
+    It can over-redact (an `sk-` word that is not a key, or a short value in a variable whose
+    name mentions a token); losing a harmless word is the safe side of the trade."""
     env = [v for k, v in os.environ.items() if _SECRET_NAME.search(k) and len(v) >= 8]
     # Longest first, so a secret that contains another is removed whole.
     for secret in sorted({*(s for s in secrets if s), *env}, key=len, reverse=True):

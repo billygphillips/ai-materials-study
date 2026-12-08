@@ -57,6 +57,8 @@ uv run python -m cli export config/strategy_demo.yaml --out bundle.zip
 (`validate`, `schema`, `simulate`, `analyze`, `power`, `bots`, `demo-dataset`, `cleanup-demo`, `config-reference`, `design-tables`, `llm-run`, `llm-import` and `llm-compare` exist; the commands under "Planned" are the target interface. Update this list if they change.)
 
 ## How to create a new study (for researchers and agents)
+If you are setting up a study for a researcher, follow `.agents/skills/study-setup/SKILL.md` (rules, steps, which commands to run). It is also published on the docs site; the steps below are the short version.
+
 1. Copy a config from `config/` and edit it (design, task types, flow, checks, exclusions, analysis).
 2. Add problems to `materials/` and an aid library to `aids/` (or point to existing ones). Paths in the config (`materials.problems`, `materials.aid_library`, `materials.worked_examples`) are relative to the repo root, so run commands from the repo root (or pass `--root`).
 3. Run `uv run python -m cli validate config/<your_study>.yaml`; fix any errors it reports. It checks the config, that the materials and aid files exist and load, that every task type has scored items (and aids), that every hint's `item_id` exists, that each task type has a worked example when `flow.worked_example` is true, that an attention item exists (or `checks.attention_item: false`), and the launch guard.

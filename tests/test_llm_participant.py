@@ -1016,3 +1016,33 @@ def test_every_field_the_screens_read_is_in_the_prompt_or_left_out_on_purpose() 
             f"the screens read {key} but the prompt neither uses it nor says why not"
         )
     assert all(reason for reason in LEFT_OUT.values())
+
+
+def test_model_session_counts_and_the_compare_block_with_stop_reasons(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    from analysis.compare import model_session_counts
+
+    url = f"sqlite:///{tmp_path / 'n.db'}"
+    api = make_app(url, configs=[CONFIG], unlimited_starts=True)
+    good = FakeProvider(comprehension_answers())
+    bad = FakeProvider(comprehension_answers(), mode="garbled")
+    run(api, good, max_sessions=2)
+    report = run(api, bad, max_sessions=1)  # same model name: same group
+    record = tmp_path / "r.json"
+    write_record(record, report, bad, RunSettings(), study_id=STUDY, label="t", is_fake=True)
+    with Session(api.app.state.engine) as db:
+        counts = model_session_counts(db, STUDY)
+    assert len(counts) == 1
+    row = counts.iloc[0]
+    assert (row["started"], row["counted"], row["stopped"], row["screened_out"]) == (3, 2, 1, 0)
+    assert "fake/fake-model-1 @ fake.invalid" in row["model_group"]
+    api.app.state.engine.dispose()
+    base = ["llm-compare", "--study", STUDY, "--database-url", url, "--n-boot", "20"]
+    assert cli_main(base) == 0
+    out = capsys.readouterr().out
+    assert "started" in out and "counted" in out and "stopped" in out
+    assert "--record" in out  # tells how to see the reasons
+    assert cli_main([*base, "--record", str(record)]) == 0
+    out = capsys.readouterr().out
+    assert "unreadable answer" in out

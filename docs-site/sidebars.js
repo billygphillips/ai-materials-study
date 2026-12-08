@@ -31,7 +31,7 @@ const sidebars = {
       type: 'category',
       label: 'Agents',
       collapsible: false,
-      items: ['coding-agent', 'llm-participants'],
+      items: ['coding-agent', 'study-setup-skill', 'llm-participants'],
     },
     {
       type: 'category',
