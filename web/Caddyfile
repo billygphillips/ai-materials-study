@@ -1,0 +1,36 @@
+# Production web server (docker-compose.prod.yml).
+# SITE_ADDRESS is a domain name (Caddy then gets and renews a TLS certificate by itself; ports
+# 80 and 443 must reach this machine) or ":80" for plain HTTP (local tests, or TLS done by
+# something in front).
+# There is no `log` directive on purpose: Caddy writes no access log, so visitors' addresses
+# are not written down (same stance as the API, which runs with --no-access-log).
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# The API, same origin as the pages, so the browser needs no CORS. Caddy sets
+	# X-Forwarded-For to the address it saw and drops any copy the visitor sent (it trusts no
+	# other proxy unless you add `trusted_proxies`), so the API's forwarded_rightmost mode with
+	# TRUSTED_PROXIES=1 reads the real visitor address. See docs/deploy.md.
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle /health* {
+		reverse_proxy api:8000
+	}
+
+	# The single-page app: a file if it exists, otherwise index.html (history fallback).
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

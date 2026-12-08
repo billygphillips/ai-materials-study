@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#72)
+- Done (branch `feat/production-docker`): `docker-compose.prod.yml` (Caddy web, API, Postgres 16, one-shot `preflight`), `web/Dockerfile`, `web/Caddyfile`, `.env.production.example`, `api/production_check.py` with tests, `scripts/smoke_prod_compose.sh` and the `compose-prod` CI job, the "Self-hosting with Docker" section of `docs/deploy.md` (backups, updating, trusted-proxy settings for Caddy, nginx, Traefik, Render), the self-hosting docs page, a decision in `docs/architecture.md`. Tested end to end on local Docker (see the PR).
+- Not done: TLS (Caddy certificates) not tested, it needs a real domain; the nginx and Traefik settings come from their documentation, not a test with those proxies; no off-machine backup automation.
+- Next: the remaining docs pages (#66, ...), then #75.
+
+### Earlier session (#61)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#61)
 - Done (branch `docs/setup-designs`): the researcher guide pages `study-config.md` and `designs.md` (claims listed in the PR), `cli design-tables [--check]` (`engine/design_tables.py`) generating the balance tables of the three demo configs into the designs page between marker comments, `--check` in the `python` CI job, `tests/test_design_tables.py` (page current, CLI check, figure data against `build_cells`, anchors, what changes the config hash), the counterbalancing SVG (`docs-site/src/components/CounterbalanceDiagram.js`, colours in `custom.css`), a phone minimum column width for tables. Checked at 1440px and 390px in a local build, no sideways page scroll; the diagram looked at in light and dark.
 - Not done: the docs site has no dark palette (switch disabled), so the diagram's dark colours were checked only by setting `data-theme`; the study-config page has no screenshot of the dashboard Design section; the hash claims are tested on `strategy_demo` only. Pages keep `draft_by_agent: true`.

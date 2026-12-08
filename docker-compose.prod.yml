@@ -1,0 +1,107 @@
+# Production self-hosting. Use with a .env made from .env.production.example:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# docker-compose.yml (no suffix) is for local development and has throwaway credentials;
+# this file has none: every secret comes from .env and the stack refuses to start without them.
+# See docs/deploy.md ("Self-hosting with Docker") and the docs page "Self-hosting your own copy".
+
+x-api-build: &api-build
+  context: .
+  dockerfile: api/Dockerfile
+
+services:
+  # Runs first and exits: stops everything if .env still has placeholders or weak secrets.
+  # The database waits for it, because the database password is fixed when its volume is
+  # first created.
+  preflight:
+    build: *api-build
+    image: studyrig-api
+    command: ["python", "-m", "api.production_check"]
+    restart: "no"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      RESEARCHER_TOKEN: ${RESEARCHER_TOKEN:?set RESEARCHER_TOKEN in .env}
+      COMPLETION_SECRET: ${COMPLETION_SECRET:?set COMPLETION_SECRET in .env}
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: study
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: study
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # No published port: only the api container can reach the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U study -d study"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: *api-build
+    image: studyrig-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # postgresql+psycopg selects the psycopg 3 driver.
+      DATABASE_URL: postgresql+psycopg://study:${POSTGRES_PASSWORD}@db:5432/study
+      CORS_ORIGINS: ${PUBLIC_URL}
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+      STUDY_CONFIGS: ${STUDY_CONFIGS:-config/strategy_demo.yaml,config/hints_demo.yaml,config/arms_demo.yaml}
+      RESEARCHER_TOKEN: ${RESEARCHER_TOKEN}
+      COMPLETION_SECRET: ${COMPLETION_SECRET}
+      AGENT_TOKEN: ${AGENT_TOKEN:-}
+      LOAD_DEMO_DATASET: ${LOAD_DEMO_DATASET:-true}
+      # Only the web container (Caddy) can reach the API (no published port), and Caddy sets
+      # X-Forwarded-For itself, so one trusted proxy is right here. Do not publish the API's
+      # port with these settings: anyone reaching it directly could forge their address.
+      CLIENT_IP_MODE: ${CLIENT_IP_MODE:-forwarded_rightmost}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-1}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-CF-Connecting-IP}
+    # No --reload and no published port: api/Dockerfile runs prestart (wait, migrate) and uvicorn.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 90s
+
+  web:
+    build:
+      context: ./web
+      args:
+        VITE_API_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      # Certificates and Caddy's account: keep them, or Caddy asks for new ones on each start.
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      # Caddy's admin endpoint (inside the container only).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

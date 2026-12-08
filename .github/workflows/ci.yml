@@ -185,3 +185,13 @@ jobs:
       - name: Server log
         if: always()
         run: docker logs api
+
+  # The production Compose file (docker-compose.prod.yml) end to end: refusal with placeholders,
+  # build, session through the web server, restart, down and up, backup and restore.
+  # Plain HTTP on port 8080; TLS (Caddy's certificates) needs a real domain and is not tested.
+  compose-prod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/smoke_prod_compose.sh
