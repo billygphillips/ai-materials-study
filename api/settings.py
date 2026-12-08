@@ -10,7 +10,9 @@ MIN_TOKEN_CHARS = 16
 
 class Settings(BaseSettings):
     # Unknown variables in .env are ignored so the file can hold other tools' settings.
-    # hide_input_in_errors: a refused (too short) token must not appear in the error text.
+    # hide_input_in_errors: a refused (too short) token must not appear in the error text. The
+    # error still names the setting; a database URL that cannot be parsed is reported by
+    # api/db.py (DATABASE_URL named, value left out).
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     # Required, with no default: if DATABASE_URL is missing the app fails at startup
