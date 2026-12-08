@@ -21,6 +21,12 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#64)
+- Done (branch `docs/quickstart-limitations`): README rewritten for what is on main with a Quickstart tested from fresh clones (Docker app, uv CLI path); docs pages Quick start (by role) and Limitations. Self-hosting for #64 is delivered by #135.
+- Not done: nothing known; the pages stay drafts until Billy revises them.
+- Next: #64 closes on merge; the remaining docs pages, then #75.
+
+### Earlier session (#70)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#70)
 - Done (branch `feat/llm-participants`): language models as participants, everything except the real recorded run. Runner `agents/llm_participant.py` and `cli llm-run` (`--provider anthropic|openai_compatible`, `--model`, `--base-url`, `--api-key-env`, `--context session|item`, caps, `--dry-run`, `--record`), provider clients over httpx in `agents/llm_providers/` (no SDK, lockfile unchanged), prompts built from the public state (`agents/llm_prompts.py`, with a test against the web step components), agent starts may be `llm_agent` with `agent_info` provenance (migration 0010; `sessions.csv` `agent_info`, `provenance.json` `language_model_settings`), record files and `cli llm-import`, `cli llm-compare` (`analysis/compare.py`), a FAKE-model fixture `tests/fixtures/llm_run_fake.json`, tests with fake transports only, docs page `docs-site/docs/llm-participants.md`, decision in `docs/architecture.md`, learning note D5.
 - Review fixes (#133): hard token cap, retries with backoff and a clean finish after errors, key scrubbing before cutting and in replies, temperature only when given, comprehension retry shown as on screen with a two-way field test, `llm-compare` shows started/counted/screened-out/stopped per group (tests), an unreadable answer stops only that session, plain http refused off this machine, agent skill gains an optional `llm-run --dry-run` step.
