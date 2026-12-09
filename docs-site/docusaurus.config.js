@@ -12,7 +12,7 @@ import {themes as prismThemes} from 'prism-react-renderer';
 const SITE_NAME = 'StudyRig';
 const VERSION = 'v0.1.0';
 const DEMO_URL = 'https://ams-web-rqvg.onrender.com';
-const REPO_URL = 'https://github.com/billygphillips/ai-materials-study';
+const REPO_URL = 'https://github.com/billygphillips/studyrig';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -25,10 +25,10 @@ const config = {
   },
 
   url: 'https://billygphillips.github.io',
-  baseUrl: '/ai-materials-study/',
+  baseUrl: '/studyrig/',
 
   organizationName: 'billygphillips',
-  projectName: 'ai-materials-study',
+  projectName: 'studyrig',
 
   onBrokenLinks: 'throw',
 
@@ -64,6 +64,13 @@ const config = {
         defaultMode: 'light',
         disableSwitch: true,
         respectPrefersColorScheme: false,
+      },
+      announcementBar: {
+        id: 'work-in-progress-v0-1',
+        content: `StudyRig is a work in progress (v0.1). Feedback is welcome on <a target="_blank" rel="noopener noreferrer" href="${REPO_URL}/issues">GitHub</a>.`,
+        backgroundColor: '#e3f2fd',
+        textColor: '#111418',
+        isCloseable: true,
       },
       navbar: {
         title: SITE_NAME,

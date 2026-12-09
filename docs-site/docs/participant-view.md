@@ -2,14 +2,11 @@
 id: participant-view
 title: What participants see
 slug: /participant-view
-draft_by_agent: true
 ---
 
 This page follows one participant through a session of the demo study `strategy_demo`, screen by screen, and says what is stored at each point. The screens are real screenshots of the demo, taken by a script (`web/scripts/docs-shots.mjs`) from a local copy. Your own study will differ in its texts, task types and flow, which come from the [config file](study-config.md).
 
-:::note
-This is a draft written by an agent. The stored fields are checked against `engine/state.py` and `api/models.py`; the field names are the ones in the exported files (see the [data dictionary](data-dictionary.md)).
-:::
+The stored fields are taken from `engine/state.py` and `api/models.py`; the field names are the ones in the exported files (see the [data dictionary](data-dictionary.md)).
 
 :::caution
 This is a demonstration. The puzzles and the strategies are invented, and nothing a visitor enters on the demo is used in research. Demo sessions are deleted after 24 hours.

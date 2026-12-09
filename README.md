@@ -2,7 +2,7 @@
 
 StudyRig is a template for running experiments where people, or language models, answer multiple-choice puzzles and are scored against the right option. Some conditions show an aid beside the puzzles, written in advance by the researcher. It can be a strategy, a hint, or a solved example. You describe a study in a config file; the template balances the conditions, runs the sessions, records the data, flags sessions that look odd, runs the planned analysis on simulated participants before you launch, and exports the result. The tasks are multiple choice only, and it is not a general survey tool. The demo studies use invented puzzles and are not real research.
 
-Personal project, not an official tool of any institution.
+Personal project of Billy Phillips, not an official tool of any institution. Built with AI coding assistants; the author directed and reviewed the work.
 
 ## What is built
 
@@ -18,7 +18,7 @@ Personal project, not an official tool of any institution.
 
 ## Documentation and demo
 
-- Documentation: https://billygphillips.github.io/ai-materials-study/ (source in `docs-site/`; build it with `npm ci && npm run build` there)
+- Documentation: https://billygphillips.github.io/studyrig/ (source in `docs-site/`; build it with `npm ci && npm run build` there)
 - Demo app: https://ams-web-rqvg.onrender.com (invented materials and simulated or test data only)
 
 ## Quickstart
@@ -30,11 +30,11 @@ What you need on your computer:
 - [uv](https://docs.astral.sh/uv/), to run the command line tools without Docker (tested with uv 0.10). uv fetches the Python it needs (3.12) by itself. Node is not needed.
 - Ports 5173 and 8000 free.
 
-Get the code. To start your own study, make your own copy (a repository from "Use this template", or a downloaded release) as described under [Get your own copy](https://billygphillips.github.io/ai-materials-study/docs/quick-start#get-your-own-copy); the [latest release](https://github.com/billygphillips/ai-materials-study/releases/latest) is the stable version. Until v0.1.0 is published, the `main` branch is the development version. To just try it unchanged, clone it:
+Get the code. To start your own study, make your own copy (a repository from "Use this template", or a downloaded release) as described under [Get your own copy](https://billygphillips.github.io/studyrig/docs/quick-start#get-your-own-copy); the [latest release](https://github.com/billygphillips/studyrig/releases/latest) is the stable version. Until v0.1.0 is published, the `main` branch is the development version. To just try it unchanged, clone it:
 
 ```
-git clone https://github.com/billygphillips/ai-materials-study.git
-cd ai-materials-study
+git clone https://github.com/billygphillips/studyrig.git
+cd studyrig
 ```
 
 Run the app with its database, from the repo root:
@@ -68,9 +68,9 @@ To make a study of your own, copy a file from `config/`, edit it and validate it
 
 On your own copy of this template, not on the demo site. A study set to `mode: live` refuses to start while it uses invented materials or the built-in consent and debrief text. Before real participants arrive you need ethics approval, consent and a data protection check.
 
-- [Self-hosting your own copy](https://billygphillips.github.io/ai-materials-study/docs/self-hosting)
+- [Self-hosting your own copy](https://billygphillips.github.io/studyrig/docs/self-hosting)
 - [Data governance checklist](docs/data_governance.md)
-- [Limitations](https://billygphillips.github.io/ai-materials-study/docs/limitations)
+- [Limitations](https://billygphillips.github.io/studyrig/docs/limitations)
 
 ## For maintainers
 

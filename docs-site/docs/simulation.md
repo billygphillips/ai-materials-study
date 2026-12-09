@@ -2,16 +2,13 @@
 id: simulation
 title: Testing the analysis on simulated data
 slug: /simulation
-draft_by_agent: true
 ---
 
 import CiDiagram from '@site/src/components/CiDiagram';
 
 Before you collect data, you can run your planned analysis on simulated participants whose true effect you chose yourself. If the analysis hands back an estimate close to the effect you put in, with a confidence interval that contains it, you know the pipeline works on your design. This page walks through one seeded example, explains parameter recovery and the power curve, and says what a simulation cannot tell you.
 
-:::note
-This is a draft written by an agent. The commands, output, numbers and the figure on this page are produced by the commands shown (see "Where the numbers come from" at the end); the explanations are checked against the code.
-:::
+The commands, output, numbers and the figure on this page are produced by the commands shown (see "Where the numbers come from" at the end).
 
 ## When to use this
 

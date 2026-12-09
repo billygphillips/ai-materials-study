@@ -45,7 +45,7 @@ for (const vp of VIEWPORTS) {
         version: '0.1.0',
         mode: 'live',
         data_policy: 'Live copy.',
-        source_url: 'https://github.com/billygphillips/ai-materials-study',
+        source_url: 'https://github.com/billygphillips/studyrig',
         engine_commit: 'abc',
       },
     }),

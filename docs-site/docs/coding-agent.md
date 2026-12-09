@@ -2,7 +2,6 @@
 id: coding-agent
 title: Setting up a study with a coding agent
 slug: /coding-agent
-draft_by_agent: true
 ---
 
 A coding agent is a program such as Claude Code or Codex that reads and edits the files in a project when you ask it to, and runs commands for you. This repository includes written instructions for such an agent, so that it can help you turn a demo config into a study of your own. The agent edits files in your copy of the repository; you read what it did and decide.
@@ -50,7 +49,7 @@ The skill file tells the agent to:
 4. Read the config schema with `cli schema` when it is unsure of a field.
 5. Run `cli validate`, show you the output and repeat until it says `OK`.
 6. Choose the sample size with a full-size `cli power` run that includes dropouts and exclusions (500 or more repetitions), report its uncertainty, say which effect size, baseline and other assumptions it used, round up to a whole number of cells, and write them next to `planned_n` in the config. It also checks recovery with `cli simulate` and `cli analyze`.
-7. Explain how to run the study and how to embed it: the study link, the Prolific-style link and completion setting, and the iframe snippet from the [deploy guide](https://github.com/billygphillips/ai-materials-study/blob/main/docs/deploy.md).
+7. Explain how to run the study and how to embed it: the study link, the Prolific-style link and completion setting, and the iframe snippet from the [deploy guide](https://github.com/billygphillips/studyrig/blob/main/docs/deploy.md).
 8. Tell you at the end what it changed and what is still yours to do.
 
 ## What the agent will not do

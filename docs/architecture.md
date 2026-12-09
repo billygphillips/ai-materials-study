@@ -22,6 +22,7 @@ An overview of the app's architecture will be added as it is built (phase G). Th
 
 ### 2026-12-06: Name: StudyRig
 - **Decision:** the template is called StudyRig: in the docs site, the README, the citation file and the API's title now, and in the app's visible text when that text is drafted (#68). The repository keeps its name `ai-materials-study` for now, so existing links, the docs address and the hosting setup stay unchanged.
+- **Update 9 Dec 2026:** the repository was renamed to `studyrig`, so the repo, the docs address and the template name now match. The old repo URL redirects; the old docs address (`/ai-materials-study/`) does not, and is now https://billygphillips.github.io/studyrig/.
 - **Why:** a rig is a set-up a lab builds once and runs many studies on, which is what the template is; the name is plain and claims nothing. No existing project, PyPI or npm package with that name was found on 6 December 2026.
 - **Alternatives:** EasyBench (taken by several projects, and "easy" is a claim), TrialBed ("trial" also suggests clinical trials or a free trial), AidBench (the placeholder).
 

@@ -21,6 +21,11 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-09 / Engineer / Claude (Sonnet 5.5), subagent (#144, branch `docs/rename-studyrig`)
+- Done: followed the repo rename to `studyrig` in links, docs `baseUrl`, pyproject and uv.lock; removed agent-draft notes and `draft_by_agent`; announcement bar; AI-assistance sentence in README and Overview; Overview and docs home refreshed (language models are built). Not done: `docs/data_governance.md` still says "Drafted by an agent" (outside the docs site); Billy must check that Pages is enabled at the new address and that Render and the old docs links are updated.
+- Next: as below.
+
+### Earlier session (#75 preparation)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#75, preparation only)
 - Done (branch `docs/release-prep`): README "For maintainers" (files stay where they are), docs quick start "Get your own copy" (template button, release, `main` is the development version until v0.1.0), self-hosting "Updating a copy to a newer release" with rollback (Docker and Render), `docs/releasing.md`, CHANGELOG line. The v0.1.0 release notes draft is in the PR body.
 - Not done (Billy, after review): tag v0.1.0 and `gh release create`, turn on "Template repository", remove the "until v0.1.0" sentences, close #75.

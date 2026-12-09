@@ -2,7 +2,6 @@
 id: limitations
 title: Limitations
 slug: /limitations
-draft_by_agent: true
 ---
 
 This page lists what the template does not do and where its results need caution. Read it before you decide whether the template fits your study, and again before you rely on its numbers.
@@ -56,4 +55,4 @@ Use this page when you are choosing a tool for a study, planning a pilot, or che
 
 ## Not covered by the template
 
-Ethics approval, consent and debrief wording, the legal basis for the data you keep, recruitment and payment are yours to arrange. See [Self-hosting your own copy](self-hosting.md) and the [data governance page](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md).
+Ethics approval, consent and debrief wording, the legal basis for the data you keep, recruitment and payment are yours to arrange. See [Self-hosting your own copy](self-hosting.md) and the [data governance page](https://github.com/billygphillips/studyrig/blob/main/docs/data_governance.md).

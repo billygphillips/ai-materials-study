@@ -9,7 +9,7 @@ Precondition: the PR that adds `render.yaml` is merged, so `main` contains it.
 
 1. Sign up at https://render.com and use a **Hobby** workspace (workspace fee $0; you pay only for compute).
 2. Billing: add a card (Account Settings, Billing).
-3. Connect GitHub: authorise the Render GitHub app for **only** `billygphillips/ai-materials-study`.
+3. Connect GitHub: authorise the Render GitHub app for **only** `billygphillips/studyrig`.
 4. Dashboard: **New, Blueprint**, pick the repo and branch `main`.
 5. Review the plan before applying. It must list exactly: `ams-api` (web service, 0.5c-512mb), `ams-db` (Postgres, 0.1c-256mb, **1 GB storage**) and `ams-web` (static site). Confirm the database shows 1 GB of storage (it cannot be reduced later). After applying, confirm the cost under Billing.
 6. Render asks for two values (`sync: false` in the file). The real URLs do not exist yet, so type any placeholder such as `https://example.com`: `CORS_ORIGINS` (on `ams-api`) and `VITE_API_URL` (on `ams-web`).

@@ -2,13 +2,11 @@
 id: study-config
 title: Setting up a study from a config file
 slug: /study-config
-draft_by_agent: true
 ---
 
 A study is one YAML file. It says what the participants do, which puzzles and aids they get, how the conditions are balanced, which sessions count and which analysis is planned. The template reads the file when the app starts, checks it together with the files it points to, and refuses to start if anything is wrong. This page walks through the file, the material files beside it, the check you run on your own computer and the hash that identifies each version of a config.
 
-:::note
-This is a draft written by an agent. Every field is listed on the [config reference](config-reference.md); this page explains how the parts fit together and does not repeat the tables.
+Every field is listed on the [config reference](config-reference.md); this page explains how the parts fit together and does not repeat the tables.
 :::
 
 ## When to use this

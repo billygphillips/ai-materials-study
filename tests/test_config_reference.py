@@ -93,7 +93,7 @@ def test_sections_have_anchors_and_links_resolve() -> None:
 def test_page_front_matter_matches_the_sidebar() -> None:
     page = render_reference()
     assert page.startswith("---\nid: config-reference\n")
-    assert "slug: /config-reference" in page and "draft_by_agent: true" in page
+    assert "slug: /config-reference" in page and "draft_by_agent" not in page
     sidebar = (REPO / "docs-site/sidebars.js").read_text(encoding="utf-8")
     assert "'config-reference'" in sidebar
 

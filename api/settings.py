@@ -88,7 +88,7 @@ class Settings(BaseSettings):
     # logged). Changing it changes every code, so set it once before the study starts.
     completion_secret: SecretStr | None = None
     # Where the code of this copy lives, shown in "About this copy".
-    source_url: str = "https://github.com/billygphillips/ai-materials-study"
+    source_url: str = "https://github.com/billygphillips/studyrig"
 
     @field_validator("researcher_token", "agent_token", "completion_secret", mode="before")
     @classmethod

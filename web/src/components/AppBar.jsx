@@ -3,9 +3,9 @@ import { useInstance } from '../instance.jsx'
 import Tag from './Tag.jsx'
 
 // The documentation site (GitHub Pages) and the code. Not secrets; fixed for this project.
-export const DOCS_URL = 'https://billygphillips.github.io/ai-materials-study/'
+export const DOCS_URL = 'https://billygphillips.github.io/studyrig/'
 export const DOCS_PAGES_URL = `${DOCS_URL}docs/`
-export const GITHUB_URL = 'https://github.com/billygphillips/ai-materials-study'
+export const GITHUB_URL = 'https://github.com/billygphillips/studyrig'
 
 // The researcher-side bar. Participant pages use ParticipantHeader instead.
 export default function AppBar({ bare = false }) {

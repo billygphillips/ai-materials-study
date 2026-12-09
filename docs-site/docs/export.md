@@ -2,7 +2,6 @@
 id: export
 title: Exporting data and analysis
 slug: /export
-draft_by_agent: true
 ---
 
 The Export section of the study dashboard downloads one zip file with everything needed to analyse and archive a study. On a live copy it needs the researcher token and covers every session of the study. On a demo copy it is open to everyone, so it contains only the shared demo dataset (simulated people and labelled bots), never other visitors' sessions.

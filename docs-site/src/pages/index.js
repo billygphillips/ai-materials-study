@@ -52,7 +52,7 @@ export default function Home() {
           study needs no programming, and a coding agent can help with the setup.
         </p>
         <p className="docs-home__note">
-          Language models as participants are planned and not available yet. The public demo is
+          Language models can take part from your own machine; the public demo never calls one. The public demo is
           invented data. Sessions that visitors start are deleted once they are more than 24 hours old; the shared demo dataset of simulated people and labelled bots stays.
         </p>
         <div className="docs-home__cards">
