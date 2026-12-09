@@ -2,7 +2,6 @@
 id: quick-start
 title: Quick start
 slug: /quick-start
-draft_by_agent: true
 ---
 
 This page says where to start, depending on who you are: a researcher who wants to run a study, a participant who was sent a link, or an AI agent (a coding agent or a language model) working on a copy of the repository. Each part is short and points to the page that has the detail.
@@ -15,8 +14,8 @@ Use it as the first page to read. The [Overview](overview.md) answers the questi
 
 You can start from this repository in two ways. Either way you end up with your own files, which you can edit freely. Pick the one that suits you.
 
-1. **Use this template on GitHub.** On the [repository page](https://github.com/billygphillips/ai-materials-study), the green "Use this template" button creates a new repository in your account with the current files and none of this repository's history. It appears once the maintainer has switched on the "Template repository" setting; until then, use route 2 or fork the repository. A copy made this way is easy to keep private and to push your own work to. To bring in later changes, see "Updating a copy" on the [self-hosting page](self-hosting.md#updating-a-copy-to-a-newer-release).
-2. **Download a release.** Each release is a tagged, tested state of the template with notes on what changed. Download the source from the [latest release](https://github.com/billygphillips/ai-materials-study/releases/latest) (the "Source code" zip or tar.gz), unpack it, and run `git init` in the folder if you want your own history.
+1. **Use this template on GitHub.** On the [repository page](https://github.com/billygphillips/studyrig), the green "Use this template" button creates a new repository in your account with the current files and none of this repository's history. It appears once the maintainer has switched on the "Template repository" setting; until then, use route 2 or fork the repository. A copy made this way is easy to keep private and to push your own work to. To bring in later changes, see "Updating a copy" on the [self-hosting page](self-hosting.md#updating-a-copy-to-a-newer-release).
+2. **Download a release.** Each release is a tagged, tested state of the template with notes on what changed. Download the source from the [latest release](https://github.com/billygphillips/studyrig/releases/latest) (the "Source code" zip or tar.gz), unpack it, and run `git init` in the folder if you want your own history.
 
 Until the first release (v0.1.0) is published, the releases page is empty: the `main` branch is the development version. It is checked by CI before each merge but changes often and has no release notes, so for a real study wait for a release and note which one you started from.
 
@@ -28,8 +27,8 @@ The path from curiosity to a real study has six steps. The first four cost nothi
 2. **Get your own copy** (see "Get your own copy" above) and run it on your computer. You need Git, Docker, and uv for the command line tools. The README's Quickstart lists the exact commands and the versions it was tested with.
 
    ```text
-   git clone https://github.com/billygphillips/ai-materials-study.git
-   cd ai-materials-study
+   git clone https://github.com/billygphillips/studyrig.git
+   cd studyrig
    docker compose up --build
    ```
 
@@ -48,7 +47,7 @@ The path from curiosity to a real study has six steps. The first four cost nothi
 6. **Self-host for a real study.** Real participants must never use the demo site or your laptop. Deploy your own copy, set `mode: live`, replace the invented materials and the built-in consent and debrief text, and work through the checklist. See [Self-hosting your own copy](self-hosting.md).
 
 :::caution
-A real study needs ethics approval, a consent text, a legal basis for the data you keep, a retention period and a way for participants to ask for deletion. The template does not supply these. See [`docs/data_governance.md`](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md).
+A real study needs ethics approval, a consent text, a legal basis for the data you keep, a retention period and a way for participants to ask for deletion. The template does not supply these. See [`docs/data_governance.md`](https://github.com/billygphillips/studyrig/blob/main/docs/data_governance.md).
 :::
 
 ## Participant

@@ -21,6 +21,11 @@ Next, in order (as in "Next steps" below): #70 (language models as participants,
 - `CORS_ORIGINS` on `ams-api` and `VITE_API_URL` on `ams-web` are set by hand in the Render dashboard (see `docs/deploy.md`).
 
 ## Last session
+- Date / role / who: 2026-12-09 / Engineer / Claude (Sonnet 5.5), subagent (#144, branch `docs/rename-studyrig`)
+- Done: followed the repo rename to `studyrig` in links, docs `baseUrl`, pyproject and uv.lock; removed agent-draft notes and `draft_by_agent`; announcement bar; AI-assistance sentence in README and Overview; Overview and docs home refreshed (language models are built). Also reworded `docs/data_governance.md` and the docs footer. Not done: Billy must check that Pages is enabled at the new address and that Render and the old docs links are updated.
+- Next: as below.
+
+### Earlier session (#75 preparation)
 - Date / role / who: 2026-12-08 / Engineer / Claude (Sonnet 5.5), subagent of the Architect (#75, preparation only)
 - Done (branch `docs/release-prep`): README "For maintainers" (files stay where they are), docs quick start "Get your own copy" (template button, release, `main` is the development version until v0.1.0), self-hosting "Updating a copy to a newer release" with rollback (Docker and Render), `docs/releasing.md`, CHANGELOG line. The v0.1.0 release notes draft is in the PR body.
 - Not done (Billy, after review): tag v0.1.0 and `gh release create`, turn on "Template repository", remove the "until v0.1.0" sentences, close #75.
@@ -356,7 +361,7 @@ Work that touches different folders runs in parallel (for example web/ and analy
 - Agents draft all text; Billy edits later (Billy, 2026-12-06).
 - Agent guide with a skill file; participant instructions built from the config (2026-12-06).
 - Docs site instead of a landing page: Docusaurus in `docs-site/`, GitHub Pages, minimal app start page; docs run as a parallel, capped track (Billy, 2026-12-06).
-- Agents draft factual docs pages flagged `draft_by_agent: true`; Billy writes Overview and The demo study; docs PRs get no learning note (Billy, 2026-12-06).
+- Agents draft factual docs pages flagged `draft_by_agent: true`; Billy writes Overview and The demo study; docs PRs get no learning note (Billy, 2026-12-06). Reversed 2026-12-09: docs pages carry no `draft_by_agent` flag and no agent-draft note; app and config strings an agent wrote still go on tracking issue #69.
 - Aid `source` field (ai, human, generic, none) replaces `author_type`; `mixed` dropped (Billy, 2026-12-06).
 - Mockups: the start page and docs were mocked up after all (round 1b, approved); round 2 covers the puzzle page and explain mode (Billy, 2026-12-06).
 - Comprehension feedback (Billy, 2026-12-06, option 3: decided): with as many attempts as options, a guesser passes by elimination when wrong question ids are shown. Fix (issue #41): a `show_wrong_questions` config switch defaulting to hidden, and demo configs with 4 options and 2 attempts.

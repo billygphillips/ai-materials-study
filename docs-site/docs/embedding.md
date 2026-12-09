@@ -2,14 +2,11 @@
 id: embedding
 title: Embedding in oTree, Qualtrics or another page
 slug: /embedding
-draft_by_agent: true
 ---
 
 A study can open on its own page or sit inside another page: a survey tool, a lab website, a recruitment platform. Either way the participant arrives through a link that carries their ids, and when they finish they get a completion code, or the page sends them on to another address with the code attached. This page explains the link, the iframe, the two ways to finish, how to check a code, and what changes when a study is `live`.
 
-:::note
-This is a draft written by an agent. The facts are checked against the code (`api/completion.py`, `api/routes_participant.py`, `engine/config.py`) and against the deployment notes in `docs/deploy.md` in the repository. How a platform passes values into a link is the platform's business: each platform section links its own documentation.
-:::
+The facts on this page come from the code (`api/completion.py`, `api/routes_participant.py`, `engine/config.py`) and the deployment notes in `docs/deploy.md` in the repository. How a platform passes values into a link is the platform's business: each platform section links its own documentation.
 
 ## When to use this
 

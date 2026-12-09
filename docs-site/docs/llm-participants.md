@@ -2,7 +2,6 @@
 id: llm-participants
 title: Testing language models as participants
 slug: /llm-participants
-draft_by_agent: true
 ---
 
 A study in this template can be taken by a language model as well as by people. The model goes through the same steps, sees the same puzzles, aids and instructions as text, and its answers are scored by the server in the same way. Its sessions are labelled `llm_agent`, with the provider, the model and the settings stored beside them.

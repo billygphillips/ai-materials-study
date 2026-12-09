@@ -2,14 +2,11 @@
 id: study-dashboard
 title: Using the study dashboard
 slug: /study-dashboard
-draft_by_agent: true
 ---
 
 The study dashboard is the researcher's view of one study. It has six sections in a sidebar: Setup, Design, Data, Results, Power and Export. This page goes through them in the order a study is usually prepared: check the setup, look at the design, plan the sample size, try the analysis on simulated data, watch the data come in, and export it.
 
-:::note
-This is a draft written by an agent. The descriptions are checked against the dashboard's code; the screenshots are taken by a script (`web/scripts/docs-shots.mjs`) from the demo study `strategy_demo` running on a local copy.
-:::
+The descriptions are checked against the dashboard's code. The screenshots are taken by a script (`web/scripts/docs-shots.mjs`) from the demo study `strategy_demo` running on a local copy.
 
 :::caution
 Everything in the screenshots is a demonstration. The puzzles and strategies are invented. The sessions in the Data section are simulated people and scripted bots from the shared demo dataset, plus any demo visitors; no real person took part. The Results numbers are simulated on request and say nothing about real people.

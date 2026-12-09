@@ -34,7 +34,7 @@ Work on a branch from `origin/main` and open a pull request, as for any change (
 
    Mark a first or unstable version `--prerelease` only if you mean it: "latest release" ignores prereleases, and the docs link to `releases/latest`.
 7. **Once only: turn on the template setting.** Repository Settings, General, tick "Template repository". "Use this template" then creates a new repository without this one's history. Check by opening the repository page logged out or from another account.
-8. Check the links. `https://github.com/billygphillips/ai-materials-study/releases/latest` opens the new release, the docs "Get your own copy" section is accurate, and the README no longer says that `main` is the only version to start from (remove that sentence after the first release).
+8. Check the links. `https://github.com/billygphillips/studyrig/releases/latest` opens the new release, the docs "Get your own copy" section is accurate, and the README no longer says that `main` is the only version to start from (remove that sentence after the first release).
 9. Close the release issue and record the release in `PROGRESS.md`.
 
 ## Rules

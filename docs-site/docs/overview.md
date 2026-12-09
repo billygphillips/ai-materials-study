@@ -2,16 +2,13 @@
 id: overview
 title: Overview
 slug: /overview
-draft_by_agent: true
 ---
 
 StudyRig is a template for experiments where participants answer tasks that have a single correct answer, either alone or helped by an aid. An aid is text displayed beside the tasks: a strategy, a hint or a solved example. Every aid carries a source (AI-written, human-written or generic), and that source is stored with each answer, so a study can compare aids from different sources as well as aid against no aid.
 
-A study is defined by one config file. The template then balances the conditions, runs the participant sessions, records the data, flags sessions that look odd, runs the planned analysis on simulated participants so you can test it before launch, summarises the sessions you collect and exports the data. The study dashboard has six sections (Setup, Design, Data, Results, Power and Export) and a guided tour of 11 steps. The sections below take the questions that come up first, one at a time. Language models as participants are planned and are not built yet; the third question says what that means today.
+A study is defined by one config file. The template then balances the conditions, runs the participant sessions, records the data, flags sessions that look odd, runs the planned analysis on simulated participants so you can test it before launch, summarises the sessions you collect and exports the data. The study dashboard has six sections (Setup, Design, Data, Results, Power and Export) and a guided tour of 11 steps. The sections below take the questions that come up first, one at a time. Language models can take part as well as people; the third question says how.
 
-:::note
-This is a draft written by an agent. Some pages linked from here are still short stubs.
-:::
+Built with AI coding assistants; the author directed and reviewed the work.
 
 ## Is this where I run my study?
 
@@ -37,7 +34,7 @@ There are three levels.
 
 ## Can I test language models as well as people?
 
-Yes, from your own machine. A local command (`python -m cli llm-run`) takes a study through the agent route with a model from Anthropic or from any provider that speaks the Chat Completions format (OpenAI, OpenRouter, or a local server such as Ollama). The model sees the same tasks and aids as text, the server scores its answers, and its sessions are labelled `llm_agent` with the model and settings, never pooled with people's. The public site never calls a model provider. A result describes that model and those settings, not people. See [Testing language models as participants](llm-participants.md) for providers, caps, costs, keys and limits.
+Yes, from your own machine. A local command (`python -m cli llm-run`) takes a study through the agent route with a model from Anthropic or from any provider that speaks the Chat Completions format (OpenAI, OpenRouter, or a local server such as Ollama). The model sees the same tasks and aids as text, the server scores its answers, and its sessions are labelled `llm_agent` with the model and settings, never pooled with people's. `llm-import` replays a recorded run into a private SQLite database file (use a new one; it refuses other databases and live studies), and `llm-compare` shows people next to each model group, labelled and never pooled. The public site never calls a model provider. A result describes that model and those settings, not people. See [Testing language models as participants](llm-participants.md) for providers, caps, costs, keys and limits.
 
 You can also run people, and you can test the pipeline with simulated people and scripted bots. Those are not a substitute for real participants or for models.
 
@@ -70,7 +67,7 @@ Scoring happens on the server. A session's answer keys are held there and never 
 
 Per session, the database holds the participant ID and experiment ID from the study link, the participant type, the counterbalancing cell, the random seed, status and timestamps, and the commit of the code that ran it. For each answered step it holds the chosen option, whether it was correct, the time taken, and the aid shown with its source and arm. It also holds the scratch-pad and recall text if the study records them, and the browser events the config lists under `checks.log_events` (paste, copy, tab switches). Nothing else about the browser is stored.
 
-The app does not store names, email addresses or IP addresses. It keeps the caller's address in memory for a short time to limit how often one address can start a session, and never writes it to the database. Your hosting provider may keep its own logs with addresses; check its retention. The study data above is held in the database that your copy uses. On the public demo that is a managed Postgres database on Render in Frankfurt, and the data is invented. A live study's data is never deleted by the app: its retention is your responsibility. The full list is in [`docs/data_governance.md`](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md) in the repository, and the [Data governance](data-governance.md) page here is a stub.
+The app does not store names, email addresses or IP addresses. It keeps the caller's address in memory for a short time to limit how often one address can start a session, and never writes it to the database. Your hosting provider may keep its own logs with addresses; check its retention. The study data above is held in the database that your copy uses. On the public demo that is a managed Postgres database on Render in Frankfurt, and the data is invented. A live study's data is never deleted by the app: its retention is your responsibility. The full list is in [`docs/data_governance.md`](https://github.com/billygphillips/studyrig/blob/main/docs/data_governance.md) in the repository, and the [Data governance](data-governance.md) page here is a stub.
 
 For preregistration, the config fixes the planned analysis and the exclusion rules. Each session keeps the hash of its config, and the hashes of the problem, aid and worked-example files, so a deposited config can be matched to the sessions that ran under it. The export includes the plan as `analysis_plan.md`. The template does not replace ethics approval: you supply the consent and debrief text, the legal basis, the retention period and a way for participants to ask for deletion.
 
@@ -104,4 +101,4 @@ The steps your config switches on, in this order: consent, instructions, practic
 
 ## What does it cost, and who runs it?
 
-The code is free to copy and comes under the MIT licence. Running it on your own computer costs nothing beyond the computer. On Render the setup in `render.yaml` is a paid web service for the API, a paid Postgres database and a free static site; Render sets and changes its prices, so check its pricing page. [`docs/deploy.md`](https://github.com/billygphillips/ai-materials-study/blob/main/docs/deploy.md) lists the plans and the setup steps. An institute server has no hosting fee and needs someone to maintain it. Participant payments, for example on a recruitment platform, are separate. The party that hosts a copy operates it and holds its data.
+The code is free to copy and comes under the MIT licence. Running it on your own computer costs nothing beyond the computer. On Render the setup in `render.yaml` is a paid web service for the API, a paid Postgres database and a free static site; Render sets and changes its prices, so check its pricing page. [`docs/deploy.md`](https://github.com/billygphillips/studyrig/blob/main/docs/deploy.md) lists the plans and the setup steps. An institute server has no hosting fee and needs someone to maintain it. Participant payments, for example on a recruitment platform, are separate. The party that hosts a copy operates it and holds its data.

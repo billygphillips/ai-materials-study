@@ -1,5 +1,5 @@
 [project]
-name = "ai-materials-study"
+name = "studyrig"
 version = "0.1.0"
 description = "Config-driven platform for running and simulating online studies."
 requires-python = ">=3.12,<3.13"

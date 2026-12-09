@@ -1,4 +1,4 @@
-// Sidebar: the page list is fixed by the docs plan; every page is a stub for now.
+// Sidebar: the page list is fixed by the docs plan; the pages are listed here in reading order.
 
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
 const sidebars = {

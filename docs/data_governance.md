@@ -1,6 +1,6 @@
 # Data governance
 
-What this app stores, where, for how long, and who can delete it. Drafted by an agent; to be edited.
+What this app stores, where, for how long, and who can delete it. This checklist is a starting point; adapt it to your institution's rules.
 The public demo and a real study are very different here, so they are described separately.
 
 ## What is stored

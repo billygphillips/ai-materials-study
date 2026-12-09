@@ -2,10 +2,9 @@
 id: self-hosting
 title: Self-hosting your own copy
 slug: /self-hosting
-draft_by_agent: true
 ---
 
-A real study should run on a copy of the app that you control, not on the public demo. This page shows how to run that copy on your own Linux server with Docker. Everything here lives in the [repository](https://github.com/billygphillips/ai-materials-study); the technical reference is [`docs/deploy.md`](https://github.com/billygphillips/ai-materials-study/blob/main/docs/deploy.md), section "Self-hosting with Docker".
+A real study should run on a copy of the app that you control, not on the public demo. This page shows how to run that copy on your own Linux server with Docker. Everything here lives in the [repository](https://github.com/billygphillips/studyrig); the technical reference is [`docs/deploy.md`](https://github.com/billygphillips/studyrig/blob/main/docs/deploy.md), section "Self-hosting with Docker".
 
 ## Self-hosting or Render?
 
@@ -27,7 +26,7 @@ Both run the same app. Neither is a guarantee of uptime: this setup is one machi
 
 ## Step by step
 
-1. Get the code: make your own copy as described in [Get your own copy](quick-start.md#get-your-own-copy) (a repository made from the template, or a downloaded release), then `cd` into it. To try it unchanged you can also run `git clone https://github.com/billygphillips/ai-materials-study && cd ai-materials-study`; this is the development version until the first release exists.
+1. Get the code: make your own copy as described in [Get your own copy](quick-start.md#get-your-own-copy) (a repository made from the template, or a downloaded release), then `cd` into it. To try it unchanged you can also run `git clone https://github.com/billygphillips/studyrig && cd studyrig`; this is the development version until the first release exists.
 2. Make your settings file: `cp .env.production.example .env`.
 3. Edit `.env`. Set your domain in `SITE_ADDRESS` (`study.example.org`) and `PUBLIC_URL` (`https://study.example.org`). Replace each `change-me` value with a long random secret, made for example with `openssl rand -hex 24`: the database password, `RESEARCHER_TOKEN` and `COMPLETION_SECRET`. Keep the file private. It is git-ignored and must never be committed.
 4. Record the version: put `GIT_COMMIT=<output of git rev-parse --short HEAD>` in `.env`.
@@ -41,13 +40,13 @@ The database and the web server's certificates live in Docker volumes, so `docke
 
 Put your own study config in `config/`, add its path to `STUDY_CONFIGS` in `.env` and run the `up -d --build` command again (study files are copied into the image). Set `mode: live` in the config. The app refuses to start a live study while it uses invented materials or the built-in consent and debrief text, and while `COMPLETION_SECRET` is unset. The `RESEARCHER_TOKEN` is what you type to see the studies list and the data of a live copy.
 
-Before real participants arrive, work through the [data governance checklist](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md), including who may see the data and when it is deleted.
+Before real participants arrive, work through the [data governance checklist](https://github.com/billygphillips/studyrig/blob/main/docs/data_governance.md), including who may see the data and when it is deleted.
 
 ## Embedding, and what is logged
 
 By default only your own site may show the study in a frame. To let a survey platform embed it, put its origin in `FRAME_ANCESTORS` in `.env` (for example `https://survey.example.org`) and run the `up -d` command again.
 
-The app and the bundled web server write no per-request log, and the web server's error log is filtered so it holds no visitor address, query string or header. Docker rotates the logs (10 MB times 3 per service). Your machine, firewall or an upstream proxy may log addresses on their own: check them. Details in [`docs/data_governance.md`](https://github.com/billygphillips/ai-materials-study/blob/main/docs/data_governance.md).
+The app and the bundled web server write no per-request log, and the web server's error log is filtered so it holds no visitor address, query string or header. Docker rotates the logs (10 MB times 3 per service). Your machine, firewall or an upstream proxy may log addresses on their own: check them. Details in [`docs/data_governance.md`](https://github.com/billygphillips/studyrig/blob/main/docs/data_governance.md).
 
 ## Backups
 
@@ -63,14 +62,14 @@ Run this daily during a study (a cron job), and keep copies on another machine. 
 
 A new release can change the app, the config schema, the database and the documents. Update on a copy with no study running, or between sessions, and expect a short stop. Do not update in the middle of data collection without a tested backup.
 
-1. **Read the [CHANGELOG](https://github.com/billygphillips/ai-materials-study/blob/main/CHANGELOG.md)** for every version between yours and the new one. Look for changes to the config, the database, `.env` settings, the Docker files and the export.
+1. **Read the [CHANGELOG](https://github.com/billygphillips/studyrig/blob/main/CHANGELOG.md)** for every version between yours and the new one. Look for changes to the config, the database, `.env` settings, the Docker files and the export.
 2. **Back up the database** and keep the dump where you can reach it. On your own server, see "Backups" above. On Render, make a `pg_dump -Fc` of `ams-db` using the connection string on its dashboard page (the database must allow your address). Use a `pg_dump` at least as new as the server (Postgres 16 here): an older client refuses. Render's own backup features depend on the database plan; check in the dashboard what yours offers, because this repository has not tested them.
 3. **Bring the new release into your copy.** The method depends on how you got it.
-   - A clone or fork of this repository: a fork's `origin` is your fork, which does not receive this repository's new tags. Add this repository as `upstream` once (`git remote add upstream https://github.com/billygphillips/ai-materials-study.git`), then `git fetch upstream --tags` and `git merge vX.Y.Z`. In a plain clone of this repository, `origin` is already this repository, so `git fetch origin --tags` does the same.
+   - A clone or fork of this repository: a fork's `origin` is your fork, which does not receive this repository's new tags. Add this repository as `upstream` once (`git remote add upstream https://github.com/billygphillips/studyrig.git`), then `git fetch upstream --tags` and `git merge vX.Y.Z`. In a plain clone of this repository, `origin` is already this repository, so `git fetch origin --tags` does the same.
    - A repository made with "Use this template" (it shares no history with this one): add the remote as above, then merge the tag.
 
      ```text
-     git remote add upstream https://github.com/billygphillips/ai-materials-study.git
+     git remote add upstream https://github.com/billygphillips/studyrig.git
      git fetch upstream --tags
      git merge --allow-unrelated-histories vX.Y.Z
      ```

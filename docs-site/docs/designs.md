@@ -2,16 +2,13 @@
 id: designs
 title: Designs and counterbalancing
 slug: /designs
-draft_by_agent: true
 ---
 
 import CounterbalanceDiagram from '@site/src/components/CounterbalanceDiagram';
 
 A design says who sees what, and in which order. The template turns the design in your [config file](study-config.md) into a fixed list of **cells**, one per combination of the things you want to vary on purpose, and gives each new participant the next cell in the list. Cycling through the cells evenly is what balances the study. This page explains how the cells are built, how to read the balance report, and which settings the template refuses.
 
-:::note
-This is a draft written by an agent. The cells and tables come from the same code the app runs; the explanations are checked against that code.
-:::
+The cells and tables come from the same code the app runs, and the explanations are checked against that code.
 
 ## When to use this
 

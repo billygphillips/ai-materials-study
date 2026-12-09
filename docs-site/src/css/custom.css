@@ -309,3 +309,9 @@
   color: var(--ci-text);
   margin-top: 0.5rem;
 }
+
+/* Announcement bar: the link uses the darkest brand blue so it reads on the pale blue bar. */
+div[class*='announcementBar'] a {
+  color: #0e4380;
+  text-decoration: underline;
+}
