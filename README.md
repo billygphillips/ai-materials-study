@@ -2,6 +2,8 @@
 
 StudyRig is a template for running experiments where people, or language models, answer multiple-choice puzzles and are scored against the right option. Some conditions show an aid beside the puzzles, written in advance by the researcher. It can be a strategy, a hint, or a solved example. You describe a study in a config file; the template balances the conditions, runs the sessions, records the data, flags sessions that look odd, runs the planned analysis on simulated participants before you launch, and exports the result. The tasks are multiple choice only, and it is not a general survey tool. The demo studies use invented puzzles and are not real research.
 
+Version 0.1.0, a work in progress. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
 Personal project of Billy Phillips, not an official tool of any institution. Built with AI coding assistants; the author directed and reviewed the work.
 
 ## What is built
@@ -72,18 +74,26 @@ On your own copy of this template, not on the demo site. A study set to `mode: l
 - [Data governance checklist](docs/data_governance.md)
 - [Limitations](https://billygphillips.github.io/studyrig/docs/limitations)
 
-## For maintainers
+## What is in this repository
 
-These files are for the people and coding agents that develop the template. Researchers can ignore them, and may delete them in their own copy:
+- `config/`: study configs (YAML); the three demos are examples to copy.
+- `materials/`: puzzles and worked examples (invented demo content).
+- `aids/`: aid libraries (strategies, hints, tips; invented demo content).
+- `api/`: the server (FastAPI) and its database migrations.
+- `engine/`: the study logic: config schema, assignment, scoring, validation.
+- `analysis/`: simulation, planned analysis and power.
+- `agents/`: scripted bots and the language-model participant runner.
+- `cli/`: the `python -m cli` commands (validate, simulate, power, bots, export and more).
+- `web/`: the participant screens and the researcher dashboard (React).
+- `docs-site/`: the documentation site (Docusaurus).
+- `tests/`: Python tests.
+- `docs/`: the deployment guide, the data governance checklist and the generated config schema.
+- `.agents/`: the study setup skill for coding agents.
+- `render.yaml`, `docker-compose.yml`, `docker-compose.prod.yml`: ways to run a copy (Render, local Docker, self-hosting).
+- `AGENTS.md`, `CLAUDE.md`: instructions for a coding agent working in your copy.
+- `CHANGELOG.md`, `CITATION.cff`, `LICENSE`.
 
-- `AGENTS.md`, `CLAUDE.md`: instructions for coding agents working in the repository. Keep `AGENTS.md` if you use a coding agent to set up studies, because it points to the study setup skill.
-- `PROGRESS.md`: the development log.
-- `docs/agents/`: the role and workflow files the instructions above refer to.
-- `docs/architecture.md`: design decisions behind the app.
-- `CHANGELOG.md`: what changed in each release. Read it before updating a copy; delete it only if you never merge new releases.
-- `docs/releasing.md`: how a release is made.
-
-Do not delete `agents/` at the top level (the code for language-model participants and bots; it is not the same as `docs/agents/`), `LICENSE`, `render.yaml` (if you deploy on Render), `.agents/`, `docs-site/`, `docs/deploy.md`, `docs/data_governance.md` or `docs/config.schema.json`: the study setup skill, the docs build and the tests use them. The CI workflows in `.github/workflows/` do not read `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `docs/agents/` or `docs/architecture.md`; they check the docs site, which links to `CHANGELOG.md` on GitHub. If you delete files in a copy that updates from this repository, a later merge may ask you to resolve them again.
+Safe to delete (no test or command reads them): `CHANGELOG.md` (unless you merge new releases; the docs site links to it), `CITATION.cff`, `AGENTS.md` and `CLAUDE.md` (if you do not use a coding agent; keep them if you do, because they point to the study setup skill), and `docker-compose.yml`, `docker-compose.prod.yml` and `scripts/` (if you do not use Docker; also delete the `docker` and `compose-prod` jobs in `.github/workflows/ci.yml`). Keep `agents/` (bots and the language-model runner, imported by the API), `analysis/`, `api/`, `engine/`, `cli/`, `web/`, `config/`, `materials/`, `aids/`, `tests/`, `.agents/`, `LICENSE`, `docs/config.schema.json`, `docs/deploy.md` and `docs/data_governance.md` (links and tests use them), `render.yaml` (a test reads it) and `docs-site/` (tests read it and the docs build in CI checks its links). If you delete files in a copy that updates from this repository, a later merge may ask you to resolve them again.
 
 ## Licence and citation
 

@@ -20,14 +20,14 @@ services:
           property: connectionString
       # Public URL of the frontend, with https:// and no trailing slash.
       # `fromService ... property: host` gives the private-network host, not the public
-      # URL, so Billy pastes this once after the first deploy (docs/deploy.md).
+      # URL, so paste this once after the first deploy (docs/deploy.md).
       - key: CORS_ORIGINS
         sync: false
-      # Secret, filled in by Billy in the dashboard (at least 16 characters, long and random).
+      # Secret, filled in by you in the dashboard (at least 16 characters, long and random).
       # Needed by the studies list once any study is live (docs/deploy.md). Not in the repo.
       - key: RESEARCHER_TOKEN
         sync: false
-      # Secret, filled in by Billy in the dashboard (at least 16 characters, long and random).
+      # Secret, filled in by you in the dashboard (at least 16 characters, long and random).
       # Mixed into every completion code; a live study refuses to start without it. Set it once
       # before a study starts (changing it changes every code). Not in the repo.
       - key: COMPLETION_SECRET

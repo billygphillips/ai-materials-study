@@ -6,7 +6,7 @@ study_id: redirect_demo
 version: 0.1.0
 title: "Do hints raise accuracy on word puzzles?"  # researcher-facing; may state the hypothesis (never shown to participants)
 public_description: "A demonstration study with invented word puzzles. Each participant gets one condition: puzzles with a hint or puzzles without. It compares accuracy between the two groups."
-participant_title: "Solving short word puzzles"  # what participants see; neutral on purpose (drafted, see #69)
+participant_title: "Solving short word puzzles"  # what participants see; neutral on purpose (placeholder text: write your own before a live study)
 
 mode: demo
 explain_mode: true
@@ -37,9 +37,10 @@ flow:
     must_pass: true
     max_attempts: 2
     # false: a failed attempt does not say which questions were wrong. With 4 options and 2
-    # attempts, a guesser cannot pass by elimination (see docs/architecture.md).
+    # attempts, showing which questions were wrong would let a guesser pass by elimination,
+    # so the check would screen no one.
     show_wrong_questions: false
-    questions:  # drafted text, see #69
+    questions:  # placeholder text: write your own before a live study
       - id: q1
         prompt: "How many answer options are correct in each puzzle?"
         options:
@@ -65,9 +66,9 @@ checks:
   honeypot_field: true
   log_events: [paste, copy, blur, visibility]
 
-# max_sessions = planned_n: an honest stopping rule, no second margin. planned_n counts sessions STARTED, and its power
+# max_sessions = planned_n: the study stops at the planned sample size, with no extra margin. planned_n counts sessions STARTED, and its power
 # already allows for the simulated 15% problem participants (about 87% of sessions are kept, so about 122 are analysed).
-# The public demo counts visitor sessions against this cap until demo-data deletion (#54) exists.
+# The public demo counts visitor sessions against this cap (demo visitors' sessions are deleted after 24 hours).
 caps: {max_sessions: 140, starts_per_ip_per_hour: 10}
 
 participants:
