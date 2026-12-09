@@ -1,5 +1,5 @@
 // Every string the participant screens add (the study's own text comes from the API).
-// Drafted by an agent; listed on tracking issue #69 for Billy to edit. Neutral on purpose:
+// Placeholder text; edit it for your study. Neutral on purpose:
 // nothing here says which condition should do better, or where an aid came from.
 export const S = {
   continue: 'Continue',
@@ -84,7 +84,7 @@ export const S = {
     `${used.toLocaleString('en-US')} of ${max.toLocaleString('en-US')} characters`,
   textPlaceholder: 'Type your answer here',
 
-  // Researcher side: the studies list page (issue #58). Also listed on #69.
+  // Researcher side: the studies list page.
   studiesHeading: 'Studies',
   studiesLead:
     'The studies on this copy. Each one tests people or language models on tasks that have a ' +

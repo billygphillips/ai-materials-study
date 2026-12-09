@@ -41,8 +41,7 @@ from api.routes_studies import require_researcher
 from api.studies import LoadedStudy
 from engine.config import StudyConfig, config_hash
 
-# Bounds of the on-demand run, set from the measured time and memory (docs/architecture.md,
-# "The Power section"). Drafted text is listed on tracking issue #69.
+# Bounds of the on-demand run, set from the measured time and memory.
 POWER_MAX_N = 160  # participants in the largest simulated study
 POWER_MIN_N = 20
 POWER_MAX_POINTS = 4  # values of n on the curve
@@ -66,7 +65,7 @@ RULE_ARMS = (
     "Power is the share of simulated studies that do."
 )
 
-# Drafted text, listed on tracking issue #69.
+# User-facing text.
 STALE_CURVE = (
     "The stored power curve has a comparison, '{name}', that this study's config no longer "
     "plans. The curve is out of date: rerun the Reproduce command in the config and replace "

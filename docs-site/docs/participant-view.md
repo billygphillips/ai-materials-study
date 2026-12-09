@@ -54,7 +54,7 @@ After each practice answer the participant is told what they chose and whether i
 
 ![The comprehension check](@site/static/img/walkthroughs/participant/comprehension.jpg)
 
-Questions about the instructions. In the demo there are two, and a participant has two attempts. A failed attempt does not say which questions were wrong. After two failed attempts the session ends with a polite "thank you" screen and the status `screened_out`. **Stored:** each attempt: the option chosen for each question, the questions answered wrongly, and the value `passed` or `failed`.
+Questions about the instructions. In the demo there are two, and a participant has two attempts. A failed attempt does not say which questions were wrong. That is the default (`show_wrong_questions: false`): when there are as many attempts as answer options, telling people which question was wrong lets a guesser pass by elimination, and the check would screen no one. `cli validate` warns if you turn it on with that many attempts. After two failed attempts the session ends with a polite "thank you" screen and the status `screened_out`. **Stored:** each attempt: the option chosen for each question, the questions answered wrongly, and the value `passed` or `failed`.
 
 ### 6. Strategy and worked example
 

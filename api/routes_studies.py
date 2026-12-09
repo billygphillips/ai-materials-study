@@ -39,7 +39,7 @@ researcher_header = APIKeyHeader(
     description="The researcher token (RESEARCHER_TOKEN). Needed when any study is live.",
 )
 
-# Drafted text, listed on tracking issue #69.
+# User-facing text.
 UNAUTHORIZED = "A researcher token is needed. Send it in the X-Researcher-Token header."
 DATA_POLICY = {
     "demo": "This is a demo copy: all study materials are invented, no personal data is "

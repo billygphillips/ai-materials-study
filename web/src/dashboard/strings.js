@@ -1,5 +1,5 @@
-// Every string the study dashboard adds (issue #94). Drafted by an agent; listed on tracking
-// issue #69 for Billy to edit. Numbers and ids come from the API and are shown as plain text.
+// Every string the study dashboard adds; edit them here. Numbers and ids come from the API
+// and are shown as plain text.
 export const D = {
   // Frame
   studyLabel: 'Study',

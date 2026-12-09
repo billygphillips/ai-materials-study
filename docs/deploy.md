@@ -4,8 +4,8 @@ The whole app (API, Postgres, frontend) is described in `render.yaml` at the rep
 Self-hosting on your own server with Docker instead: see "Self-hosting with Docker" below and the docs page "Self-hosting your own copy" (`docs-site/docs/self-hosting.md`).
 Expected cost: API about $7/month, Postgres about $6.30/month ($6 plan plus 1 GB storage), static site free, so about $13.30/month. Paid services do not spin down.
 
-## One-time setup (Billy)
-Precondition: the PR that adds `render.yaml` is merged, so `main` contains it.
+## One-time setup
+Precondition: `render.yaml` is on the branch Render deploys (normally `main`).
 
 1. Sign up at https://render.com and use a **Hobby** workspace (workspace fee $0; you pay only for compute).
 2. Billing: add a card (Account Settings, Billing).
@@ -156,7 +156,7 @@ The left-most `X-Forwarded-For` entry is never used: a client can write any list
 
 **The Render default.** `render.yaml` sets `CLIENT_IP_MODE=header` and `CLIENT_IP_HEADER=CF-Connecting-IP` (with `TRUSTED_PROXIES` left at 1 for the fallback). The API is a public web service and nothing else calls it over the private network (the database only accepts the API, the static site is a browser), so no private caller can send the header. If you add a service that calls the API over the private network, that service can set the header to anything: give it its own limits or do not use header mode.
 
-**Manual check on the live service (still to do; needs Billy's go-ahead).** The code was written from Render's documentation only; nothing was sent to the live API. Run this once, from one machine plus a phone, against `hints_demo` (`mode: demo`, 10 starts per address per hour). Note the start time (UTC) first.
+**Manual check on the live service (still to do; do it before the first live study).** The code was written from Render's documentation only; nothing was sent to the live API. Run this once, from one machine plus a phone, against `hints_demo` (`mode: demo`, 10 starts per address per hour). Note the start time (UTC) first.
 1. **Second network first.** On a phone on mobile data (not your Wi-Fi), open the demo and start `hints_demo` once, or send one start with curl using the participant id `iptest-phone`. It must succeed (201). If the machine's twelve requests below come first and fill a shared bucket, the phone would be refused, so do this before step 2. Then read the `ams-api` logs (Render dashboard, Logs) and search for `header` / `missing`: the one-time warning `client address header CF-Connecting-IP is missing ...` must NOT be there. If it is there, the header is not arriving and visitors are being told apart by the right-most `X-Forwarded-For` entry instead (still separated, still not forgeable, but not what the design expects): do not change the mode; note it and open a follow-up issue.
 2. From your machine send twelve starts with forged `X-Forwarded-For` and `CF-Connecting-IP` and new participant ids:
 ```
@@ -172,7 +172,7 @@ DELETE FROM responses WHERE session_id IN (SELECT id FROM sessions WHERE study_i
 DELETE FROM sessions WHERE study_id = 'hints_demo' AND participant_type = 'human_demo' AND participant_id LIKE 'iptest%' AND created_at BETWEEN '<start>' AND '<end>';
 ```
 Run the `SELECT count(*)` version of the `WHERE` first and check that the number is the one you sent (up to 13); a demo visitor who happened to type an id starting with `iptest` in the same window would match too, so look at the rows before deleting.
-6. **Record the result** in this section of `docs/deploy.md` (date, what you saw for steps 1 to 3, any change made) and in the "Last session" entry of `PROGRESS.md`. For any outcome other than the expected one (a warning in the logs, a shared bucket, a trusted forged value), open a follow-up issue before changing anything else.
+6. **Record the result** in this section of `docs/deploy.md` (date, what you saw for steps 1 to 3, any change made). For any outcome other than the expected one (a warning in the logs, a shared bucket, a trusted forged value), open a follow-up issue before changing anything else.
 
 ## The participant allowlist
 `participants.allowlist` (ids written in the config) or `participants.allowlist_file` (a text file, one id per line, blank lines and `#` comments ignored; path relative to the repo root like the materials paths) limits who may start. Set at most one. When set, `POST /api/studies/{id}/sessions` answers `403 {"detail":"this study is not open to this participant id"}` for every id not on the list, the same words for every refusal: no hint of the list, its length or near misses. Ids are trimmed first (as the start already does) and compared exactly, case included. The check comes after the per-address rate limit, so guessing ids is limited too, and uses a set lookup so a long list takes as long as a short one. It uses the id from the study link (`participants.id_param`), the same one the session is stored under. Agent routes are not affected (they have their own token). The list is loaded when the API starts: change the list, restart or redeploy.

@@ -7,7 +7,7 @@ study_id: strategy_demo
 version: 0.1.0
 title: "Does a written strategy raise accuracy on reasoning puzzles?"  # researcher-facing; may state the hypothesis (never shown to participants)
 public_description: "A demonstration study with invented reasoning puzzles of three types. Each participant solves all three types, with a strategy for some types and none for the others. It compares each person's accuracy with and without a strategy."
-participant_title: "Solving short reasoning puzzles"  # what participants see; neutral on purpose (drafted, see #69)
+participant_title: "Solving short reasoning puzzles"  # what participants see; neutral on purpose (placeholder text: write your own before a live study)
 
 mode: demo          # demo allows fake materials; live refuses them (the launch guard)
 explain_mode: true  # show explanations of the design (always off in live mode)
@@ -36,10 +36,11 @@ flow:
   comprehension_check:
     must_pass: true
     max_attempts: 2
-    # false: a failed attempt does not say which questions were wrong. With 4 options and 2
-    # attempts, a guesser cannot pass by elimination (see docs/architecture.md).
+    # false: a failed attempt does not say which questions were wrong (the default). Showing them
+    # is safe only while max_attempts is below the number of options (here 2 < 4); with as many
+    # attempts as options a guesser could pass by elimination, and cli validate warns.
     show_wrong_questions: false
-    questions:  # drafted text, see #69
+    questions:  # placeholder text: write your own before a live study
       - id: q1
         prompt: "What happens if you do not pass the comprehension check within 2 attempts?"
         options:
@@ -68,9 +69,9 @@ checks:
   honeypot_field: true
   log_events: [paste, copy, blur, visibility]
 
-# max_sessions = planned_n: an honest stopping rule, no second margin. planned_n counts sessions STARTED, and its power
+# max_sessions = planned_n: the study stops at the planned sample size, with no extra margin. planned_n counts sessions STARTED, and its power
 # already allows for the simulated 15% problem participants (about 87% of sessions are kept, so about 139 are analysed).
-# The public demo counts visitor sessions against this cap until demo-data deletion (#54) exists.
+# The public demo counts visitor sessions against this cap (demo visitors' sessions are deleted after 24 hours).
 caps: {max_sessions: 160, starts_per_ip_per_hour: 20}
 
 participants:

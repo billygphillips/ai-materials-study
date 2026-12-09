@@ -1,7 +1,7 @@
 # Demo study: which kind of written help works best? Within-subjects, three task types, three arms.
 # Every participant solves all three task types. One type comes with an AI-written strategy, one with
 # a generic one-line tip and one with no aid; which type gets which arm rotates across participants
-# (9 cells: 3 task orders x 3 rotations). All aids here are invented demo text drafted by agents
+# (9 cells: 3 task orders x 3 rotations). All aids here are invented demo text
 # (flagged is_fake); no aid is labelled human-written, because none is.
 # Paths below are relative to the repo root (run commands from there).
 # Check this file with: uv run python -m cli validate config/arms_demo.yaml
@@ -10,7 +10,7 @@ study_id: arms_demo
 version: 0.1.0
 title: "Does an AI-written strategy help more than a generic tip, or than no aid?"  # researcher-facing; may state the hypothesis (never shown to participants)
 public_description: "A demonstration study with invented reasoning puzzles of three types. Each participant solves all three types, one with an AI-written strategy, one with a generic one-line tip and one with no aid. It compares accuracy between the three arms within each person."
-participant_title: "Solving short reasoning puzzles"  # what participants see; neutral on purpose (drafted, see #69)
+participant_title: "Solving short reasoning puzzles"  # what participants see; neutral on purpose (placeholder text: write your own before a live study)
 
 mode: demo          # demo allows fake materials; live refuses them (the launch guard)
 explain_mode: true  # show explanations of the design (always off in live mode)
@@ -29,7 +29,7 @@ materials:
   problems: materials/puzzles.yaml                # invented puzzles
   aid_kind: text
   aid_display: both                    # an aid step before each aided block, and the text beside each puzzle
-  aid_label: "Tip"            # participant-facing; the one label every arm shares, so it does not reveal which kind of aid it is (drafted, see #69)
+  aid_label: "Tip"            # participant-facing; the one label every arm shares, so it does not reveal which kind of aid it is (placeholder text: write your own before a live study)
   aid_selection: random_within_task
 
 # Aid arms: each has its own library and a declared source. Participants never see the source.
@@ -52,10 +52,11 @@ flow:
   comprehension_check:
     must_pass: true
     max_attempts: 2
-    # false: a failed attempt does not say which questions were wrong. With 4 options and 2
-    # attempts, a guesser cannot pass by elimination (see docs/architecture.md).
+    # false: a failed attempt does not say which questions were wrong (the default). Showing them
+    # is safe only while max_attempts is below the number of options (here 2 < 4); with as many
+    # attempts as options a guesser could pass by elimination, and cli validate warns.
     show_wrong_questions: false
-    questions:  # drafted text, see #69
+    questions:  # placeholder text: write your own before a live study
       - id: q1
         prompt: "What happens if you do not pass the comprehension check within 2 attempts?"
         options:
@@ -84,7 +85,7 @@ checks:
   honeypot_field: true
   log_events: [paste, copy, blur, visibility]
 
-# max_sessions = planned_n: an honest stopping rule, no second margin. planned_n counts sessions STARTED; its power already
+# max_sessions = planned_n: the study stops at the planned sample size, with no extra margin. planned_n counts sessions STARTED; its power already
 # allows for the simulated 15% problem participants.
 caps: {max_sessions: 252, starts_per_ip_per_hour: 20}
 
@@ -99,7 +100,7 @@ exclusions:
 
 analysis:
   primary: arm_contrasts_bootstrap_ci_holm
-  # The logistic model pools the aid arms as "aided" (it is not arm-aware yet, #118); it is listed as pooled, not as a planned comparison.
+  # The logistic model pools the aid arms as "aided" (it is not arm-aware yet); it is listed as pooled, not as a planned comparison.
   secondary: [logit_clustered_by_participant_pooled_across_arms, response_time_by_condition]
   # planned_n = sessions started (not analysed): 252 = 28 full cycles of the 9 cells, so the design is exactly balanced.
   # Power for the smallest declared contrast (ai_strategy vs generic_tip, 8 pp) with Holm's correction over all three planned

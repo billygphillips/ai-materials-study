@@ -51,7 +51,7 @@ agent_header = APIKeyHeader(
     description="The agent token (AGENT_TOKEN). Separate from the researcher token.",
 )
 
-# Drafted text, listed on tracking issue #69.
+# User-facing text.
 UNAUTHORIZED = "An agent token is needed. Send it in the X-Agent-Token header."
 NOT_AN_AGENT_SESSION = "this session does not belong to an agent"
 

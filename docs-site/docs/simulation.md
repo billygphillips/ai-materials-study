@@ -106,6 +106,8 @@ At the planned n of 160, 81.2% of 500 simulated studies found the effect. The si
 
 {/* END generated: worked example */}
 
+Why the demo caps equal the planned n: in the demo configs `caps.max_sessions` is set to `analysis.planned_n`, so the study stops at the sample size the power calculation justified, with no extra margin. `planned_n` counts sessions started, not sessions analysed. The simulation already includes about 15% problem participants (inattentive, too fast, quitting, undeclared bots), so the 80% power allows for the roughly 13% of sessions the exclusion rules remove. The effect size, the baseline accuracy, the variation between people and the share of problem participants are assumptions, not data; change them in the `Reproduce:` command and rerun it for your own study. Changing `planned_n` or the cap changes the config hash.
+
 <CiDiagram />
 
 The interval is a range of effects that fit the simulated data. About 95 times in 100 simulated studies it would contain the true effect; in any one study it either does or does not, so one run shows only that the analysis can recover an effect, not how often.

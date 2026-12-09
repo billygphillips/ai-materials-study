@@ -4,8 +4,9 @@
 !.env.example
 !.env.production.example
 
-# Private material (never committed; see AGENTS.md)
-private/
+# Private material (never committed). No trailing slash, so a symlink named private is ignored too.
+private
+CLAUDE.local.md
 
 # Python
 .venv/
