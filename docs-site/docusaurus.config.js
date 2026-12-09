@@ -88,7 +88,7 @@ const config = {
       },
       footer: {
         style: 'light',
-        copyright: 'Personal project, not an official tool of any institution. Released under the MIT licence.',
+        copyright: 'Personal project of Billy Phillips, not an official tool of any institution. Released under the MIT licence.',
       },
       prism: {
         theme: prismThemes.github,
