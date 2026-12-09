@@ -1,4 +1,5 @@
-// Every string the explain panel adds; edit them here. (The one-sentence purpose of each step comes from the API.)
+// Every string the explain panel adds; edit them here. (The one-sentence purpose of each step
+// comes from the API.)
 const puzzleEmpty = (scratch) =>
   'Nothing has been recorded for this step yet. It is stored when you submit your answer, with: step_kind, task_type, aided, aid_source, response_ms (the option you choose' +
   (scratch ? ' and the text you type in the scratch pad are' : ' is') +
