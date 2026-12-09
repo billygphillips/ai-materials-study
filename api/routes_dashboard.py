@@ -76,7 +76,7 @@ MAX_BOOTSTRAP = 2000  # bootstrap resamples per interval
 DEFAULT_BOOTSTRAP = 1000
 MAX_SHARE = 0.5  # largest share of any one kind of problem participant
 
-# Drafted text, listed on tracking issue #69.
+# User-facing text.
 BUSY = "A simulation is already running on this server. Try again in a moment."
 TOO_MANY = "Too many simulations from this address. Try again later."
 NOT_FOUND = "No study with that id."
@@ -841,7 +841,7 @@ class DataResponse(BaseModel):
 
 DATA_BOOTSTRAP = 500  # resamples for the accuracy intervals (fixed, seeded)
 
-# Drafted text, listed on tracking issue #69.
+# User-facing text.
 READ_BUSY = "Another data page or export is being prepared on this server. Try again in a moment."
 READ_TOO_MANY = "Too many data pages or exports from this address. Try again later."
 

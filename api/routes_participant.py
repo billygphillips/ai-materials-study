@@ -45,7 +45,7 @@ from engine.step_text import explain_decisions, explain_decisions_by_kind, expla
 router = APIRouter(prefix="/api", tags=["participant"])
 bearer = HTTPBearer(auto_error=False, description="The session token returned by the start route.")
 
-# Participant types that belong to the agent routes. Drafted text, listed on tracking issue #69.
+# Participant types that belong to the agent routes. User-facing text.
 AGENT_TYPES = ("bot", "llm_agent")
 AGENT_SESSION_ON_PARTICIPANT_ROUTE = "this session belongs to an agent: use the agent route"
 

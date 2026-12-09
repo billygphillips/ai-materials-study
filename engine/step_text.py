@@ -1,4 +1,4 @@
-"""The text of the participant steps other than the instructions (drafted by an agent, see #69).
+"""The text of the participant steps other than the instructions.
 
 Like the instructions, this text is the same for every condition of a study: it never mentions
 an aid, never says which condition should do better and never says where an aid came from. In

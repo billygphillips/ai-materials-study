@@ -65,7 +65,7 @@ RULE_ARMS = (
     "Power is the share of simulated studies that do."
 )
 
-# Drafted text, listed on tracking issue #69.
+# User-facing text.
 STALE_CURVE = (
     "The stored power curve has a comparison, '{name}', that this study's config no longer "
     "plans. The curve is out of date: rerun the Reproduce command in the config and replace "

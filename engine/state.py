@@ -860,8 +860,8 @@ class PublicState(FrozenModel):
     text: str | None = Field(
         default=None,
         description="Participant-facing text of the step. On the instructions step: "
-        "generated from the config, or the study's own text. Other text steps: drafted "
-        "text from engine/step_text.py.",
+        "generated from the config, or the study's own text. Other text steps: the "
+        "built-in text from engine/step_text.py, or the study's own text (flow.step_text).",
     )
     item: PublicItem | None = None
     worked_example: PublicWorkedExample | None = Field(

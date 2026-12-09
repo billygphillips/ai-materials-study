@@ -7,7 +7,8 @@ Instructions for a coding agent working in a researcher's copy of StudyRig, a te
 Follow `.agents/skills/study-setup/SKILL.md`. It is the full instruction; do not work from a summary. Its key rules:
 
 - Ask the researcher the design questions (within or between, aid arms, comparisons, items, sample size) before choosing anything.
-- Never set `mode: live`, remove an `is_fake` or `is_demo` flag, or invent an aid `source` unless the researcher asks or supplies the material.
+- Never set `mode: live` unless the researcher asks. Never remove an `is_fake` or `is_demo` flag to make validation pass; if a live study needs real materials, the researcher supplies them. Never invent an aid `source`.
+- Run `cli llm-run` only with `--dry-run`, and never read or print API keys or `.env`. Never run `cli completion-codes` (it prints participant ids; the researcher runs it).
 - Show the whole output of `cli validate` every time, and say what it means.
 - Choose the sample size from a full-size `cli power` run with stated assumptions, never from a quick run.
 - Never read `.env`, use a real database, deploy, or commit secrets, participant data, exports or database files.

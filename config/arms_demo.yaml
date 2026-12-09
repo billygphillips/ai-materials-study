@@ -52,9 +52,9 @@ flow:
   comprehension_check:
     must_pass: true
     max_attempts: 2
-    # false: a failed attempt does not say which questions were wrong. With 4 options and 2
-    # attempts, showing which questions were wrong would let a guesser pass by elimination,
-    # so the check would screen no one.
+    # false: a failed attempt does not say which questions were wrong (the default). Showing them
+    # is safe only while max_attempts is below the number of options (here 2 < 4); with as many
+    # attempts as options a guesser could pass by elimination, and cli validate warns.
     show_wrong_questions: false
     questions:  # placeholder text: write your own before a live study
       - id: q1
